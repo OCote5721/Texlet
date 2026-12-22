@@ -1,0 +1,164 @@
+package main
+
+import (
+	_ "embed"
+	"encoding/json"
+	"log"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sync"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+)
+
+//go:embed build/windows/AppIcon.ico
+var appIcon []byte
+
+func windowsColorRef(r, g, b uint8) *uint32 {
+	value := uint32(r) | uint32(g)<<8 | uint32(b)<<16
+	return &value
+}
+
+func windowsTheme(mode string) application.Theme {
+	switch mode {
+	case "dark":
+		return application.Dark
+	case "light":
+		return application.Light
+	default:
+		return application.SystemDefault
+	}
+}
+
+func windowsThemeSettings() application.ThemeSettings {
+	darkBar, darkText, darkMuted, darkBorder := windowsColorRef(0x2a, 0x29, 0x27), windowsColorRef(0xf1, 0xf0, 0xee), windowsColorRef(0xa9, 0xa6, 0xa2), windowsColorRef(0x39, 0x38, 0x36)
+	lightBar, lightText, lightMuted, lightBorder := windowsColorRef(0xee, 0xed, 0xeb), windowsColorRef(0x24, 0x23, 0x21), windowsColorRef(0x57, 0x55, 0x53), windowsColorRef(0xd4, 0xd2, 0xcf)
+	return application.ThemeSettings{
+		DarkModeActive:    &application.WindowTheme{TitleBarColour: darkBar, TitleTextColour: darkText, BorderColour: darkBorder},
+		DarkModeInactive:  &application.WindowTheme{TitleBarColour: darkBar, TitleTextColour: darkMuted, BorderColour: darkBorder},
+		LightModeActive:   &application.WindowTheme{TitleBarColour: lightBar, TitleTextColour: lightText, BorderColour: lightBorder},
+		LightModeInactive: &application.WindowTheme{TitleBarColour: lightBar, TitleTextColour: lightMuted, BorderColour: lightBorder},
+	}
+}
+
+//go:embed app.json
+var metadata []byte
+
+type Product struct {
+	Name       string `json:"name"`
+	Identifier string `json:"identifier"`
+	Executable string `json:"executable"`
+	Version    string `json:"version"`
+	Build      int    `json:"build"`
+	Channel    string `json:"channel"`
+	Tray       bool   `json:"tray"`
+}
+
+var product Product
+
+type DesktopService struct {
+	app               *application.App
+	window, trayPopup *application.WebviewWindow
+	profile           string
+	mica              bool
+	mu                sync.RWMutex
+	prefs             Settings
+	startupWarning    string
+}
+
+func main() {
+	if err := json.Unmarshal(metadata, &product); err != nil {
+		log.Fatal(err)
+	}
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if product.Identifier == "" || filepath.Base(product.Identifier) != product.Identifier || product.Identifier == ".." {
+		log.Fatal("Invalid identifier")
+	}
+	s := &DesktopService{profile: filepath.Join(dir, product.Identifier)}
+	s.prefs, err = readSettings(s.profile)
+	if err != nil {
+		s.startupWarning = "未能读取设置，正在使用默认值。" + err.Error()
+	}
+	show := func() {
+		if s.window != nil {
+			s.window.UnMinimise()
+			s.window.Show()
+			s.window.Focus()
+		}
+	}
+	var icon []byte
+	if runtime.GOOS != "darwin" {
+		icon = appIcon
+	}
+	app := application.New(application.Options{
+		Name: product.Name, Description: product.Name, Icon: icon,
+		Services: []application.Service{application.NewService(s)},
+		Assets:   application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
+		Windows:  application.WindowsOptions{DisableQuitOnLastWindowClosed: product.Tray},
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: product.Identifier, OnSecondInstanceLaunch: func(application.SecondInstanceData) { show() },
+		},
+	})
+	s.app = app
+	options := application.WebviewWindowOptions{
+		Title: product.Name, Width: 820, Height: 600, MinWidth: 610, MinHeight: 420,
+		URL: "/", EnableFileDrop: true,
+		Mac:              application.MacWindow{TitleBar: application.MacTitleBarHiddenInset},
+		Windows:          application.WindowsWindow{Theme: windowsTheme(s.prefs.Theme), DisableMenu: true, CustomTheme: windowsThemeSettings()},
+		BackgroundColour: initialBackgroundColour(s.prefs.Theme),
+	}
+	s.mica = configureBackdrop(&options)
+	win := app.Window.NewWithOptions(options)
+	s.window = win
+	win.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
+		if e.Context().DropTargetDetails() == nil {
+			return
+		}
+		for _, path := range e.Context().DroppedFiles() {
+			if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+				app.Event.Emit("file:selected", filepath.Clean(path))
+				return
+			}
+		}
+		app.Event.Emit("file:invalid")
+	})
+	closeWindow := func() {
+		if product.Tray && s.Settings().HideOnClose {
+			win.Hide()
+		} else {
+			app.Quit()
+		}
+	}
+	// The tray may own a second hidden window. Closing only the main
+	// window would leave the process running without a usable UI.
+	win.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		e.Cancel()
+		application.InvokeAsync(closeWindow)
+	})
+	if runtime.GOOS == "darwin" {
+		menu := app.NewMenu()
+		mainMenu := menu.AddSubmenu(product.Name)
+		mainMenu.Add("关于 " + product.Name).OnClick(func(*application.Context) { show(); app.Event.Emit("navigation:open", "about") })
+		mainMenu.Add("隐藏 " + product.Name).SetAccelerator("CmdOrCtrl+h").SetRole(application.Hide)
+		mainMenu.Add("退出 " + product.Name).SetAccelerator("CmdOrCtrl+q").OnClick(func(*application.Context) { app.Quit() })
+		file := menu.AddSubmenu("文件")
+		file.Add("显示主窗口").OnClick(func(*application.Context) { show() })
+		file.Add("关闭窗口").SetAccelerator("CmdOrCtrl+w").OnClick(func(*application.Context) { closeWindow() })
+		edit := menu.AddSubmenu("编辑")
+		edit.AddRole(application.Undo).AddRole(application.Redo)
+		edit.AddRole(application.Cut).AddRole(application.Copy).AddRole(application.Paste).AddRole(application.SelectAll)
+		app.Menu.SetApplicationMenu(menu)
+		app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) { show() })
+	}
+	if product.Tray {
+		s.installTray(show)
+	}
+	if err := app.Run(); err != nil {
+		log.Fatal(err)
+	}
+}

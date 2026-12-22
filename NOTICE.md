@@ -1,0 +1,7 @@
+# 代码来源与许可
+
+本模板自 [DownKyi Next](https://github.com/OCote5721/DownkyiNext) 的 v0.1.0-beta-build50（6946a53b59538df6bd100d57697b9723d8e4fe81）提取并修改。保留原项目的 [GNU GPL v3 许可全文](LICENSE)。原项目注明其基于 [leiurayer/DownKyi](https://github.com/leiurayer/downkyi) 重构。
+
+本次修改包括拆分桌面服务、去除下载与账号业务、替换示例资源、增加独立设置、页面示例和动态构建元数据。来源信息保留在本文件，不作为应用品牌显示。
+
+第三方组件采用各自许可。Go 与前端的依赖清单见 src/go.mod 和 src/frontend/package-lock.json。对外分发前，请复核所用组件的许可、声明和对应源码提供方式。

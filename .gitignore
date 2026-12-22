@@ -1,0 +1,15 @@
+.DS_Store
+._*
+Thumbs.db
+/tmp/
+/release/
+*.log
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local, unmodified upstream sources
+/references/

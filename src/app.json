@@ -1,0 +1,9 @@
+{
+  "name": "TeXlet",
+  "identifier": "io.github.texlet",
+  "executable": "TeXlet",
+  "version": "0.1.0",
+  "build": 1,
+  "channel": "DEV",
+  "tray": false
+}
