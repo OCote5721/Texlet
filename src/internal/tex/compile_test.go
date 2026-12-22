@@ -151,6 +151,12 @@ func TestCompileLocal(t *testing.T) {
 		return a
 	}
 	normal := run(src, 20)
+	a4 := src
+	a4.Preamble = strings.Replace(preamble, "10pt", "10pt,a4paper", 1)
+	other := run(a4, 20)
+	if normal.BaselineBP == nil || other.BaselineBP == nil || math.Abs(*normal.BaselineBP-*other.BaselineBP) > 0.1 {
+		t.Fatal("document paper size shifted the cropped baseline")
+	}
 	src.Color = "#ffffff"
 	white := run(src, 10)
 	if normal.BaselineBP == nil || white.BaselineBP == nil || math.Abs((normal.WidthBP-1)-2*(white.WidthBP-1)) > 0.1 ||

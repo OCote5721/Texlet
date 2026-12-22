@@ -36,11 +36,14 @@ func prepare(s Source) (document, error) {
 	if strings.TrimSpace(s.Body) == "" {
 		return document{}, errors.New("公式正文为空")
 	}
+	// XeTeX uses pdfpageheight for savepos, while xdvipdfmx reads papersize.
+	// Keep both on the same coordinate system even for an A4 document class.
+	sheet := fmt.Sprintf(`\pdfpagewidth=%[1]dbp\pdfpageheight=%[2]dbp\relax\special{papersize=%[1]dbp,%[2]dbp}%%`, paperWidthBP, paperHeightBP)
 	content := lines(s.Preamble)
 	d := document{preambleEnd: len(content)}
 	content = append(content, `\pagestyle{empty}`, `\begin{document}`,
 		`\typeout{TEXLET-SIZE=\csname f@size\endcsname}`,
-		fmt.Sprintf(`\special{papersize=%dbp,%dbp}%%`, paperWidthBP, paperHeightBP))
+		sheet)
 	if s.Color != "" && s.Color != "#000000" {
 		if len(s.Color) != 7 || s.Color[0] != '#' {
 			return document{}, errors.New("颜色应为 #RRGGBB")
