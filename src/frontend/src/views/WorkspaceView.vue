@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted, ref, type Ref } from 'vue'
-import { DesktopService } from '../bridge'
+import { inject, onMounted, onUnmounted, ref, type Ref } from 'vue'
+import { useFormula } from '../useFormula'
+import { DesktopService, type Settings } from '../bridge'
 import { useCompilation } from '../useCompilation'
 import FormulaPreview from '../components/FormulaPreview.vue'
 import SourceEditor from '../components/SourceEditor.vue'
@@ -8,19 +9,11 @@ import ModeSelector from '../components/ModeSelector.vue'
 import FormulaControls from '../components/FormulaControls.vue'
 
 const platform = inject<Ref<string>>('platform')!
-const props = defineProps<{ initialPreamble: string; sample: boolean }>()
-// One independent draft per WebView. Settings only seed new sessions.
-const body = ref(props.sample ? 'E=mc^2' : '')
-const preamble = ref(props.initialPreamble)
-const mode = ref('Display')
-const size = ref(20)
-const color = ref('#000000')
+const props = defineProps<{ initial: Settings; sample: boolean }>()
+const { body, preamble, requested, mode, size, color, draft } = useFormula(props.initial, props.sample)
 const preview = ref<InstanceType<typeof FormulaPreview>>()
 const editor = ref<InstanceType<typeof SourceEditor>>()
 
-const draft = computed(() => ({
-  body: body.value, preamble: preamble.value, mode: mode.value, size: size.value, color: color.value,
-}))
 const { busy, cancelling, preview: result, stale, failure, compile, cancel } = useCompilation(draft, DesktopService)
 
 function command(action: string) {
@@ -65,7 +58,7 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut, true))
         @locate="(section, line) => editor?.locate(section, line)" />
       <SourceEditor ref="editor" :math="mode !== 'Text'" v-model:source="body" v-model:preamble="preamble" />
     </div>
-    <ModeSelector v-model:mode="mode" />
+    <ModeSelector v-model="requested" :applied="mode" />
     <FormulaControls v-model:size="size" v-model:color="color" :busy="busy" :cancelling="cancelling"
       @compile="compile" @cancel="cancel" />
   </main>

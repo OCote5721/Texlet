@@ -6,6 +6,19 @@
 
 以 [LaTeXiT 官方下载页](https://www.chachatelier.fr/latexit/latexit-downloads.php?lang=en) 的 2.16.6 源码为基准。压缩包 SHA-256 为 `056a3790ec3944b3848664bf6bfff7fb29d03ef10fffa3780382dec26ca82797`。本地可将解压后的源码目录放在 `references/LaTeXiT-2.16.6/`。该目录由 Git 忽略，正常构建无需下载。
 
+## Build 5 字体与裁切对照
+
+在 macOS 27.0.1 ARM64 上检查 LaTeXiT 2.16.6 源码包 `Resources/latexit-resources.graffle/image17.pdf` 至 `image20.pdf`。这四份文件由 LaTeXiT 于 2012 年生成，不能据此推断生成版本。只读检查批注中的字号与模式。另用手写的四个希腊字母命令、TeXlet 默认导言区、Align 和 36 pt 通过本机 TeX Live 2025 XeLaTeX 生成保留字体的 PDF。未将文件中的源码或导言区送入编译器。
+
+| 样本 | 字体名称 | 历史页框（bp） | TeXlet 页框（bp） |
+|---|---|---|---|
+| 17 · Π | CMR10 | 26 × 25 | 25.624 × 25.365 |
+| 18 · Σ | CMR10 | 22 × 25 | 23.291 × 25.494 |
+| 19 · Ω | CMR10 | 24 × 27 | 23.745 × 26.272 |
+| 20 · α | CMMI10 | 22 × 17 | 21.218 × 17.265 |
+
+`pdffonts` 显示去掉子集前缀后字体名称一致，历史文件为 Type 1，TeXlet 为 Type 1C。`pdftocairo` 在 1440 dpi 下渲染透明背景，按非零透明度测量，四组笔画宽高差均不超过 1 像素（0.05 bp）。页框单边尺寸最大差约 1.29 bp，主要来自留白。暂保留现有裁切保护余量。这里只比较字形与边界，原版互读及 Office 往返均待验证。
+
 ## 载体与读写入口
 
 | 载体 | 原版行为 | 源码定位 |

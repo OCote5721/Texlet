@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 )
 
@@ -15,28 +17,42 @@ const defaultPreamble = `\documentclass[10pt]{article}
 \usepackage{xcolor}`
 
 type Settings struct {
-	XeLaTeXPath       string `json:"xelatexPath"`
-	GhostscriptPath   string `json:"ghostscriptPath"`
-	DefaultPreamble   string `json:"defaultPreamble"`
-	ExportFormat      string `json:"exportFormat"`
-	ExportScale       int    `json:"exportScale"`
-	IncludeBackground bool   `json:"includeBackground"`
-	EmbedSource       bool   `json:"embedSource"`
-	Theme             string `json:"theme"`
-	HideOnClose       bool   `json:"hideOnClose"`
+	XeLaTeXPath       string  `json:"xelatexPath"`
+	GhostscriptPath   string  `json:"ghostscriptPath"`
+	DefaultPreamble   string  `json:"defaultPreamble"`
+	DefaultMode       string  `json:"defaultMode"`
+	DefaultSize       float64 `json:"defaultSize"`
+	DefaultColor      string  `json:"defaultColor"`
+	ExportFormat      string  `json:"exportFormat"`
+	ExportScale       int     `json:"exportScale"`
+	IncludeBackground bool    `json:"includeBackground"`
+	EmbedSource       bool    `json:"embedSource"`
+	Theme             string  `json:"theme"`
+	HideOnClose       bool    `json:"hideOnClose"`
 }
 
 func defaults() Settings {
 	return Settings{
 		DefaultPreamble: defaultPreamble,
-		ExportFormat:    "pdf-outlined", ExportScale: 100, EmbedSource: true,
+		DefaultMode:     "Display", DefaultSize: 20, DefaultColor: "#000000",
+		ExportFormat: "pdf-outlined", ExportScale: 100, EmbedSource: true,
 		Theme: "system", HideOnClose: product.Tray,
 	}
 }
 
 func (s *DesktopService) DefaultSettings() Settings { return defaults() }
 
+var formulaColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
 func (v Settings) valid() bool {
+	switch v.DefaultMode {
+	case "Auto", "Display", "Inline", "Align", "Text":
+	default:
+		return false
+	}
+	if v.DefaultSize < 1 || v.DefaultSize > 512 || math.Mod(v.DefaultSize, 0.5) != 0 || !formulaColor.MatchString(v.DefaultColor) {
+		return false
+	}
 	return (v.Theme == "light" || v.Theme == "system" || v.Theme == "dark") &&
 		(v.ExportFormat == "pdf-outlined" || v.ExportFormat == "pdf" || v.ExportFormat == "png") &&
 		v.ExportScale >= 1 && v.ExportScale <= 1000
@@ -55,7 +71,7 @@ func readSettings(dir string) (Settings, error) {
 		return defaults(), err
 	}
 	if !v.valid() {
-		return defaults(), fmt.Errorf("主题或导出选项无效")
+		return defaults(), fmt.Errorf("公式默认值、主题或导出选项无效")
 	}
 	if !product.Tray {
 		v.HideOnClose = false
@@ -65,7 +81,7 @@ func readSettings(dir string) (Settings, error) {
 
 func writeSettings(dir string, v Settings) error {
 	if !v.valid() {
-		return fmt.Errorf("主题或导出选项无效")
+		return fmt.Errorf("公式默认值、主题或导出选项无效")
 	}
 	return writeJSON(dir, "settings.json", v)
 }

@@ -17,7 +17,7 @@ const platform = ref('')
 provide('platform', platform)
 const app = ref<Product>()
 const prefs = ref<Settings>()
-const section = ref('外观')
+const section = ref('常规')
 const error = ref('')
 const saving = ref(false)
 const reset = ref(false)
@@ -78,7 +78,7 @@ const offSettings = Events.On('settings:changed', e => {
 const offOpen = Events.On('settings:open', e => {
   if (!isSettings) return
   if (e.data === true) section.value = '关于'
-  else if (section.value === '关于') section.value = '外观'
+  else if (section.value === '关于') section.value = '常规'
 })
 
 onMounted(async () => {
@@ -115,10 +115,10 @@ onUnmounted(() => {
         <SettingsView :key="settingsGeneration" v-model:section="section" :app="app" :settings="prefs" :saving="saving"
           visible :windows="windows" :fluent="useFluent" @save="save" @reset="reset=true"/>
       </main>
-      <WorkspaceView v-else ref="workspace" :initial-preamble="prefs.defaultPreamble" :sample="editorNumber === '1'" />
+      <WorkspaceView v-else ref="workspace" :initial="prefs" :sample="editorNumber === '1'" />
     </template>
     <WarningDialog v-if="reset" :platform="platform" title="恢复默认设置？"
-      message="外观、默认导言区、编译路径和导出偏好将恢复为初始值。已打开的公式保持不变。"
+      message="公式默认值、外观、默认导言区、编译路径和导出偏好将恢复为初始值。已打开的公式保持不变。"
       confirm-label="恢复" @cancel="reset=false" @confirm="save()"/>
   </div>
 </template>

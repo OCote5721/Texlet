@@ -6,7 +6,7 @@
 
 - TextPane.vue 接收 v-model 字符串、label、autofocus 和 math 属性。texEditor.ts 定义 CodeMirror 6 的语法、历史和快捷键。切换数学模式只替换语言配置，不重建编辑状态。
 - SourceEditor.vue 使用 v-show 折叠导言区。正文和导言区独立维护光标、滚动和撤销历史。
-- WorkspaceView.vue 在窗口初始化时读取 initialPreamble。sample 控制首窗源码预填。useCompilation.ts 提交快照、取消任务和标识过期预览。FormulaPreview.vue 显示结果和可展开的错误日志，SourceEditor.locate 按区域定位行号。缩放与导言区菜单命令只发送到当前编辑窗口。
+- WorkspaceView.vue 通过 useFormula.ts 从 initial 复制新窗口的默认设置。ModeSelector.vue 用 v-model 保存选择，applied 显示实际模式。sample 控制首窗源码预填。useCompilation.ts 提交快照、取消任务和标识过期预览。FormulaPreview.vue 显示结果和可展开的错误日志，SourceEditor.locate 按区域定位行号。缩放与导言区菜单命令只发送到当前编辑窗口。
 - CompilerSettings.vue 在编译标签页探测和选择本机工具。路径保存后下次编译生效。
 
 ## 输入与选择
@@ -42,7 +42,7 @@ const count = ref(3)
 ```
 
 - SelectMenu 支持字符串、数值和布尔值。键盘移动只预览，确认时提交。表单可监听 change。
-- SettingNumber 使用整数，越界时恢复并通过 SettingStatus 提示。用 active 停止隐藏页面的临时编辑，resetKey 改变时可清除草稿。
+- SettingNumber 的 stepSize 默认为 1，公式字号使用 0.5。越界时恢复并通过 SettingStatus 提示。用 active 停止隐藏页面的临时编辑，resetKey 改变时可清除草稿。
 - ToggleRow 使用 App.vue 提供的 fluent 状态，Windows 在 Web Components 准备完成后切换。未加载 Fluent 时使用系统控件。
 - PathLabel 的 path 属性接收完整路径。给父容器设 min-width:0，让中间折叠生效。
 

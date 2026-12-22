@@ -8,7 +8,7 @@
     "build:dev": "vue-tsc && vite build --minify false --mode development",
     "build": "vue-tsc && vite build --mode production",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test tests/texEditor.test.mjs tests/compile.test.mjs"
+    "test": "node --experimental-strip-types --test tests/texEditor.test.mjs tests/compile.test.mjs tests/formula.test.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

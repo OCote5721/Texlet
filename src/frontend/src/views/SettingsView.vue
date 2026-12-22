@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { Product, Settings } from '../bridge'
+import { modes } from '../useFormula'
 import CompilerSettings from '../components/CompilerSettings.vue'
 import TextPane from '../components/TextPane.vue'
 import SelectMenu from '../components/SelectMenu.vue'
@@ -18,15 +19,15 @@ const formats = [
   {value:'pdf', label:'PDF'},
   {value:'png', label:'PNG'},
 ]
-const tabs = computed(()=>props.app.tray ? ['常规','外观','编辑','编译','导出','关于'] : ['外观','编辑','编译','导出','关于'])
-if (!tabs.value.includes(section.value)) section.value='外观'
+const modeOptions = ['Auto', ...modes].map(value => ({ value, label: value }))
+const tabs = ['常规','外观','编辑','编译','导出','关于']
 const preamble = ref(props.settings.defaultPreamble)
 watch(() => props.settings.defaultPreamble, (next, previous) => {
   if (preamble.value === previous) preamble.value = next
 })
 const pivot=ref<HTMLElement>()
 const line=ref<HTMLElement>()
-const index=computed(()=>tabs.value.indexOf(section.value))
+const index=computed(()=>tabs.indexOf(section.value))
 useSlidingIndicator(pivot,line,()=>index.value,()=>props.windows && props.visible,16)
 const slide=ref('')
 watch(index,(now,old)=>{slide.value=now>old?'from-right':'from-left'})
@@ -45,13 +46,31 @@ const leaving=useCrossfade(section,key=>document.getElementById('pane-'+key),
       <div v-for="key in tabs" v-show="section===key || leaving===key" :key="key"
         :id="'pane-'+key" class="settings-scroll" :inert="section!==key" :data-slide="slide">
         <template v-if="key==='常规'">
-          <h2>窗口行为</h2>
+          <h2>新建公式</h2>
           <div class="settings-group">
-            <ToggleRow :fluent="fluent" :model-value="settings.hideOnClose" :disabled="saving"
-              :label="windows?'关闭窗口时隐藏到托盘':'关闭窗口时保留在菜单栏'"
-              @update:model-value="$emit('save',{...settings, hideOnClose:$event})"/>
+            <div class="setting-row">
+              <span>默认模式</span>
+              <SelectMenu :model-value="settings.defaultMode" :options="modeOptions" aria-label="默认模式" :disabled="saving"
+                @update:model-value="$emit('save',{...settings, defaultMode:$event})"/>
+            </div>
+            <SettingNumber label="默认字号（pt）" :model-value="settings.defaultSize" :min="1" :max="512" :step-size="0.5"
+              :active="section===key" :disabled="saving" @update:model-value="$emit('save',{...settings, defaultSize:$event})"/>
+            <label class="setting-row">
+              <span>默认颜色</span>
+              <input type="color" class="default-color" :value="settings.defaultColor" :disabled="saving"
+                @change="$emit('save',{...settings, defaultColor:($event.target as HTMLInputElement).value})" />
+            </label>
           </div>
-          <p class="subtle">关闭主窗口后，可通过{{windows?'托盘':'菜单栏'}}图标重新打开。选择「退出」会完全退出应用。</p>
+          <p class="subtle">仅影响新窗口。Auto 根据正文选择排版模式，仍需手动编译。</p>
+          <template v-if="app.tray">
+            <h2>窗口行为</h2>
+            <div class="settings-group">
+              <ToggleRow :fluent="fluent" :model-value="settings.hideOnClose" :disabled="saving"
+                :label="windows?'关闭窗口时隐藏到托盘':'关闭窗口时保留在菜单栏'"
+                @update:model-value="$emit('save',{...settings, hideOnClose:$event})"/>
+            </div>
+            <p class="subtle">关闭主窗口后，可通过{{windows?'托盘':'菜单栏'}}图标重新打开。选择「退出」会完全退出应用。</p>
+          </template>
         </template>
         <template v-else-if="key==='外观'">
           <h2>界面</h2>
@@ -113,5 +132,8 @@ const leaving=useCrossfade(section,key=>document.getElementById('pane-'+key),
 </template>
 
 <style scoped>
+.setting-row input.default-color { width: 46px; height: 24px; padding: 3px; }
+.default-color::-webkit-color-swatch-wrapper { padding: 0; }
+.default-color::-webkit-color-swatch { border-radius: 3px; border: 1px solid #0002; }
 .default-preamble { height: clamp(100px, 100vh - 250px, 260px); }
 </style>

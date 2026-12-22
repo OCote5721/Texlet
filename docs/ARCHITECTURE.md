@@ -8,8 +8,8 @@ Go 模块 `texlet.local/app` 使用 Wails 3.0.0，前端为 Vue 3、TypeScript �
 
 1. `src/main.go` 通过 go:embed 读取 app.json。系统配置根目录由 os.UserConfigDir 返回，子目录采用应用标识符。读取配置后创建单实例应用、WebView、系统菜单及可选托盘。
 2. `src/frontend/src/main.ts` 根据 URL 装载主窗口或 Windows 托盘浮窗。App.vue 通过 bridge.ts 访问 DesktopService，获取应用信息和设置。托盘窗口只加载 TrayMenu.vue。
-3. `src/frontend/src/views/` 提供工作区和设置视图。App.vue 以 ?settings 区分设置窗口。组件共享 platform 注入及 CSS 变量。设置界面把更改发给 App.vue，保存成功后更新界面。Go 同步原生外观并广播 settings:changed。WorkspaceView 在挂载时复制一次默认导言区。每份临时草稿及其模式、字号、颜色和缩放只在当前 WebView 内存中维护。正文与导言区各有自己的 CodeMirror EditorState，折叠不销毁历史。首窗只预填源码。
-4. `src/settings.go` 用默认值补齐旧记录，检查主题、导出格式及比例后向同一目录临时文件写入，刷新并替换 settings.json。失败时保留旧状态并在界面提示。配置损坏时使用默认值，在用户主动保存前不重写原文件。
+3. `src/frontend/src/views/` 提供工作区和设置视图。App.vue 以 ?settings 区分设置窗口。组件共享 platform 注入及 CSS 变量。设置界面把更改发给 App.vue，保存成功后更新界面。Go 同步原生外观并广播 settings:changed。WorkspaceView 挂载时通过 useFormula.ts 复制一次默认导言区、模式、字号和颜色。每份临时草稿及其模式、字号、颜色和缩放只在当前 WebView 内存中维护。正文与导言区各有自己的 CodeMirror EditorState，折叠不销毁历史。首窗只预填源码。
+4. `src/settings.go` 用默认值补齐旧记录，检查模式、字号、颜色、主题、导出格式及比例后向同一目录临时文件写入，刷新并替换 settings.json。失败时保留旧状态并在界面提示。配置损坏时使用默认值，在用户主动保存前不重写原文件。
 
 ### 平台边界
 
@@ -31,6 +31,12 @@ window.go 管理编辑窗口列表和本次进程内单调递增的编号。每�
 - build/metadata.mjs 读取 app.json，在产物目录生成 plist 或 Windows 资源数据，不要将生成结果回填到源码。Windows 的 syso 按架构生成并由 Git 忽略。
 - build/project.mjs 统一校验应用身份。DEV 渠道由 build/stamp.mjs 生成 Go 链接参数，关于页按本地时间显示构建时间及可用的 Git 短提交号。打包后按平台记录实际可执行文件的 SHA-256，macOS 在签名后取值。
 - build/promote.mjs 核对打包记录与当前源码，准备并验证本地交付包。新批次归档上一批，同一 Build 可补包或指定替换。详见[本地交付](DELIVERY.md)。
+
+## 工作台模式识别（Step 3.4）
+
+`useFormula.ts` 将用户选择和实际模式分开。编辑器在本地同步判断正文，提交编译时只把具体模式写入快照。无需在每次按键时调用 Go 服务。关闭 Auto 时固定当前推断结果，点击具体模式可直接退出 Auto。代码高亮与编译请求共用同一实际模式。新窗口的 `defaultMode` 可为 Auto 或具体模式，`defaultSize` 与工作台同为半点步长，`defaultColor` 为 `#RRGGBB`。
+
+按 LaTeXiT 2.16.6 `MyDocument.m` 1320–1374、2382–2406 的顺序检查原始正文。成对美元符号内含非空内容、`\[...\]` 或同名成对环境优先选 Text，然后由 `&` 或 `\\` 选 Align，其余为 Display。环境名用扫描匹配，避免未闭合输入带来的正则回溯。此规则不解析注释、转义或环境是否必须在数学模式下运行。Inline 仅手选。
 
 ## XeLaTeX 首轮排版
 

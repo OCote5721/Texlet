@@ -119,3 +119,43 @@ func TestDefaultPreamble(t *testing.T) {
 		}
 	}
 }
+
+func TestFormulaDefaults(t *testing.T) {
+	dir := t.TempDir()
+	// Build 4 preferences, including an intentionally blank preamble.
+	old := `{"defaultPreamble":"","theme":"dark","exportScale":125,"xelatexPath":"/tools/xelatex"}`
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(old), 0600); err != nil {
+		t.Fatal(err)
+	}
+	v, err := readSettings(dir)
+	if err != nil || v.DefaultMode != "Display" || v.DefaultSize != 20 || v.DefaultColor != "#000000" ||
+		v.DefaultPreamble != "" || v.Theme != "dark" || v.ExportScale != 125 || v.XeLaTeXPath != "/tools/xelatex" {
+		t.Fatal(v, err)
+	}
+	for _, mode := range []string{"Align", "Display", "Inline", "Text", "Auto"} {
+		v.DefaultMode, v.DefaultSize, v.DefaultColor = mode, 22.5, "#A9b6F2"
+		if err := writeSettings(dir, v); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := readSettings(dir); err != nil || got != v {
+			t.Fatal(got, err)
+		}
+	}
+	for _, bad := range []struct {
+		mode  string
+		size  float64
+		color string
+	}{
+		{"auto", 20, "#123456"}, {"", 20, "#123456"}, {"Text", 0, "#123456"}, {"Inline", 512.5, "#123456"},
+		{"Align", 14.25, "#123456"}, {"Display", 20, "#abcdef00"}, {"Display", 20, "#12345z"}, {"Auto", 20, "ffffff"},
+	} {
+		invalid := v
+		invalid.DefaultMode, invalid.DefaultSize, invalid.DefaultColor = bad.mode, bad.size, bad.color
+		if writeSettings(dir, invalid) == nil {
+			t.Errorf("saved invalid settings %+v", bad)
+		}
+	}
+	if got, err := readSettings(dir); err != nil || got != v {
+		t.Fatal("invalid update replaced saved settings")
+	}
+}
