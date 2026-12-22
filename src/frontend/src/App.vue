@@ -48,7 +48,7 @@ async function save(next?: Settings) {
 
 function keyboard(e: KeyboardEvent) {
   if (e.isComposing || e.defaultPrevented || reset.value) return
-  if (e.ctrlKey && e.key === ',' && !e.altKey && !e.shiftKey) {
+  if (platform.value !== 'darwin' && e.ctrlKey && !e.metaKey && e.key === ',' && !e.altKey && !e.shiftKey) {
     e.preventDefault()
     void desktop.OpenSettings(false)
   }

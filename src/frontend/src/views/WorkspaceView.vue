@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { inject, onMounted, onUnmounted, ref, type Ref } from 'vue'
 import FormulaPreview from '../components/FormulaPreview.vue'
 import SourceEditor from '../components/SourceEditor.vue'
 import ModeSelector from '../components/ModeSelector.vue'
 import FormulaControls from '../components/FormulaControls.vue'
 
+const platform = inject<Ref<string>>('platform')!
 const body = ref('E=mc^2')
 const preamble = ref(String.raw`\documentclass[10pt]{article}
 \usepackage{amsmath}
@@ -30,10 +31,11 @@ defineExpose({ command })
 // Native menu equivalents take precedence on macOS. Also accept the unshifted = key.
 function shortcut(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey === e.metaKey) return
+  if (e.metaKey !== (platform.value === 'darwin')) return
   let action: string
   if (e.key === '+' || e.key === '=') action = 'zoom-in'
-  else if (e.key === '-') action = 'zoom-out'
-  else if (e.key === '0') action = 'zoom-reset'
+  else if (!e.shiftKey && e.key === '-') action = 'zoom-out'
+  else if (!e.shiftKey && e.key === '0') action = 'zoom-reset'
   else if (e.shiftKey && e.key.toLowerCase() === 'p') action = 'preamble'
   else return
   e.preventDefault()

@@ -35,7 +35,7 @@ defineExpose({ adjust })
   border: 1px solid color-mix(in srgb, var(--preview-paper) 80%, black);
   overflow: hidden;
 }
-.canvas { position: absolute; inset: 0; display: flex; overflow: auto; }
+.canvas { position: absolute; inset: 0; display: flex; overflow: auto; color-scheme: light; }
 .canvas img { margin: auto; flex: none; height: auto; }
 .zoom {
   position: absolute; right: 9px; bottom: 9px; display: flex; align-items: center;

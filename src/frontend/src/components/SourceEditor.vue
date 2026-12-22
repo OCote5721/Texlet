@@ -29,7 +29,7 @@ function toggle() {
   if (height.value) {
     previous = height.value
     height.value = 0
-  } else resize(previous)
+  } else resize(Math.max(21, previous))
 }
 function start(e: PointerEvent) {
   if (e.button !== 0 || pointer !== null) return
