@@ -1,0 +1,40 @@
+# LaTeXiT 兼容性研究
+
+**状态** 本文记录源码调研与验证方案。当前桌面工程尚未实现公式编解码。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
+
+## 参考版本
+
+以 [LaTeXiT 官方下载页](https://www.chachatelier.fr/latexit/latexit-downloads.php?lang=en) 的 2.16.6 源码为基准。压缩包 SHA-256 为 `056a3790ec3944b3848664bf6bfff7fb29d03ef10fffa3780382dec26ca82797`。本地可将解压后的源码目录放在 `references/LaTeXiT-2.16.6/`。该目录由 Git 忽略，正常构建无需下载。
+
+## 载体与读写入口
+
+| 载体 | 原版行为 | 源码定位 |
+| --- | --- | --- |
+| PDF 对象与批注 | 支持带转义的正文与导言区字段，以及作者为 fr.chachatelier.pierre.LaTeXiT 的批注归档。按文件实际内容识别 | LaTeXProcessor.m 290–575、LatexitEquation.m 647 起 |
+| 普通 PDF | 可另用不可见文本保存元数据 | LaTeXProcessor.m 670–699 |
+| 轮廓字体 PDF | 可见字形转为路径，另用不可见曲线编码数据 | LaTeXProcessor.m 629–669、2366–2477 |
+| PNG / TIFF / JPEG | EXIF UserComment，载荷包括 Base64、压缩数据和 Apple 键值归档 | LatexitEquation.m 1810–1835、LaTeXProcessor.m 2841 |
+| SVG | latexit 前缀的 XML 注释 | LatexitEquation.m 1840–1856、LaTeXProcessor.m 2880 |
+
+两种 PDF 的不可见图形选项默认开启，见 PreferencesController.m 285–286。可见字形转曲和写入不可见元数据是不同操作。仅有字形路径无法还原原始 LaTeX。
+
+### 不可见曲线
+
+LaTeXProcessor.m 577–669 将字典序列化为二进制 plist，按 Compressor.m 的格式压缩并转成 Base64。标签中的 SHA-1 摘要作用于 Base64 文本，只用于兼容校验，不能证明来源可信。
+
+轮廓字体 PDF 将标签的 UTF-8 字节按六个一组映射到两个控制点和一个终点，末组不足补零。整条路径缩小到百万分之一并透明描边。LatexitEquation.m 252–301、396–431 从 PDF 曲线操作数收集坐标，闭合路径时尝试将有效整数恢复成字节并校验。研究时要保留原始操作数，图形库应用矩阵后的坐标可能已经发生变化。
+
+### TeXlet 扩展原则（待验证）
+
+以完整正文、导言区、模式、字号、前景与背景色、基线和标题为兼容核心。内部维护一份公式快照，按载体映射到原版字段。以兼容超集为目标，扩展只写入原版能容忍的位置。先验证原版能否忽略未知字段、重新导出后哪些扩展会丢失。必要时允许多个载体冗余保存同一快照。反序列化仅提取已知的数据类型，不执行载荷中的代码或程序路径。
+
+## 回读验收矩阵
+
+| 路径 | 要验证的结果 |
+| --- | --- |
+| TeXlet 导出后重新打开 | 普通 PDF、轮廓字体 PDF、PNG 的正文与导言区一致，Unicode、多行、透明背景、字号与模式均可恢复 |
+| LaTeXiT → TeXlet 及反向 | 分别测试文件、剪贴板和拖放，记录原版版本与导出选项。验证源码可编辑，修改并手动编译后仍可互读 |
+| Mac LaTeXiT → Mac PowerPoint → 保存 PPTX → Windows x64 PowerPoint → TeXlet | 以轮廓字体 PDF 为主。分别检查重开后的视觉效果、剪贴板格式、PPTX 内部媒体与取回的源码。补测反向路径 |
+| 缺失或损坏 | 纯截图、元数据被清理、摘要错误、截断或过大载荷均不自动编译、不覆盖草稿，给出可理解的提示 |
+
+PowerPoint 可能把 PDF 转换成 EMF，参见 [LaTeXiT-metadata-Win](https://github.com/LaTeXiT-metadata/LaTeXiT-metadata-Win)。透明路径也可能被移除或改写。测试报告须注明操作系统、Office 版本、插入方式和实际载体。直接读取 PPTX 内部资源成功不能代替从剪贴板或拖放中取回的验证。使用自制的非敏感测试材料。

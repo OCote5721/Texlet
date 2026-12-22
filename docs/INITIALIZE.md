@@ -1,4 +1,6 @@
-# 从模板创建自己的应用
+# 模板初始化说明（归档）
+
+> 以下说明来自 WailsDesktopStarter 0.1.0，描述原始模板。TeXlet 已完成初始化。日常开发请从[项目首页](../README.md)开始，不要重复执行本页的替换步骤。
 
 把 ZIP 解压到一个新的空目录。可以先原样试跑。只有准备作为新项目开发时才执行本页。不要在模板 ZIP 或原始工程里批量替换。
 
@@ -45,7 +47,7 @@ go vet ./...
 - 占位图标可直接使用。更新时同时替换 `src/frontend/public/mark.svg`、`src/build/darwin/AppIcon.icns` 和 `src/build/windows/AppIcon.ico`。macOS 菜单栏另用 tray_darwin.m 的系统符号。
 - 从 HomeView.vue 开始替换业务。想保留三页结构时，直接把 GalleryView.vue 换成业务页最省事。
 - 改导航时一起检查 App.vue 的 tabs、快捷键、toolbar_darwin.go 的索引、toolbar_darwin.m 的标签及宽度、tray.go、tray_darwin.m、tray_windows.go 和 TrayMenu.vue。减少页面数量时同步调整原生索引上限和更多菜单的命令编号。
-- 加字段时修改 settings.go 的 Settings、defaults、验证和测试，然后在 SettingsView.vue 中使用生成类型。参考 [组件速查](docs/COMPONENTS.md)。
+- 加字段时修改 settings.go 的 Settings、defaults、验证和测试，然后在 SettingsView.vue 中使用生成类型。参考 [组件速查](COMPONENTS.md)。
 - 更新 README、运行说明和项目规则，保留许可与来源。初始化完成后可将本文移至 docs 并修正链接。
 
 ## 4. 核对结果

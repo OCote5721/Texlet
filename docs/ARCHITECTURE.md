@@ -1,0 +1,56 @@
+# TeXlet 架构
+
+## 已实现的桌面基线
+
+Go 模块 `texlet.local/app` 使用 Wails 3.0.0，前端为 Vue 3、TypeScript 和 Vite。macOS 启用 CGO 与 AppKit，Windows 关闭 CGO，使用 WebView2。当前只创建一个主窗口，托盘关闭。以下路径相对仓库根目录或 src。
+
+### 从启动读到页面
+
+1. `src/main.go` 通过 go:embed 读取 app.json。系统配置根目录由 os.UserConfigDir 返回，子目录采用应用标识符。读取配置后创建单实例应用、WebView、系统菜单及可选托盘。
+2. `src/frontend/src/main.ts` 根据 URL 装载主窗口或 Windows 托盘浮窗。App.vue 通过 bridge.ts 访问 DesktopService，获取应用信息和设置。托盘窗口只加载 TrayMenu.vue。
+3. `src/frontend/src/views/` 存放可替换的示例页面。组件共享 platform 注入及 CSS 变量。设置界面把更改发给 App.vue，保存成功后更新界面。模拟任务只有计时器，不写入文件。
+4. `src/settings.go` 用默认值补齐旧记录，检查主题后向同一目录临时文件写入，刷新并替换 settings.json。失败时保留旧状态并在界面提示。配置损坏时使用默认值，在用户主动保存前不重写原文件。
+
+### 平台边界
+
+| 入口 | 职责 |
+| --- | --- |
+| desktopservice.go | 导航同步、系统菜单、确认弹窗的 Go 绑定 |
+| toolbar_darwin.go / .m | macOS 26 及以上使用 AppKit 分段导航。不可用时回退到 Vue 顶栏 |
+| menu_darwin.go / .m | NSMenu 和 NSAlert。确认结果通过 cgo.Handle 返回 |
+| toolbar_windows.go | 按系统能力和透明度配置启用 Mica，回退实色背景 |
+| tray.go 与 tray_* | 单击显示主窗口，菜单经 navigation:open 导航，退出调用应用退出入口 |
+| tray_windows.go | 独立的 Acrylic 浮窗、焦点收起和屏幕边缘定位。按住 Shift 右击可使用原生托盘菜单 |
+
+主窗口的关闭按钮与关闭菜单共用 closeWindow。启用后台保留时只隐藏主窗口，其他情况显式退出。不要依赖隐藏托盘浮窗自行销毁。
+
+### 生成物与开发模式
+
+- `wails3 dev` 由 build/config.yml 驱动。Go 开发构建使用 assets_dev.go，前端由 Vite 提供。macOS 开发 bundle 额外允许本地网络。更改 app.json 后重启开发进程。
+- `wails3 package` 通过 Taskfile.yml 分发到平台任务。build/Taskfile.yml 安装 npm 依赖、生成 Wails 绑定并编译前端。production 构建用 assets_production.go 嵌入 dist。
+- build/metadata.mjs 读取 app.json，在产物目录生成 plist 或 Windows 资源数据，不要将生成结果回填到源码。Windows 的 syso 按架构生成并由 Git 忽略。
+
+## 目标架构（待实现）
+
+**单进程、多窗口。** Go 主进程共享编译调度、全局偏好、文件转换与系统交互。每个编辑窗口有独立会话。Vue 负责输入、预览、快捷键和焦点，不持有其他窗口的草稿。未来的编译进程只处理单次请求。业务逻辑放入可独立测试的 Go 包，Wails 绑定只暴露界面需要的操作。
+
+| 数据 | 生命周期 | 责任 |
+| --- | --- | --- |
+| Equation | 可持久化 | 正文、完整导言区、模式、字号、颜色、引擎偏好。编译时取快照 |
+| Artifact | 对应一次成功编译 | 输入快照、裁剪后的 PDF、物理尺寸与基线。可缓存派生导出文件 |
+| EditorSession | 每个窗口独立 | 草稿、修订号、当前任务、最近结果、错误及撤销上下文 |
+
+**一致性示例。** 用户编译了 `x^2` 后把草稿改为 `x^3`，预览仍属于前一次编译。拖出旧结果时，嵌入的源码必须是 `x^2`。界面标出预览已过期。迟到的编译结果不能覆盖更新的结果，也不能发给另一窗口。
+
+### 手动编译流程
+
+1. 用户触发编译时对公式取快照。编译接口接收可取消的上下文和输入快照，返回产物或可读的诊断信息。首个实现调用已安装的 TeX，优先研究 pdfLaTeX、XeLaTeX、LuaLaTeX。
+2. 为任务分配独立临时目录。生成完整文档，编译为 PDF，精确裁剪并记录基线。关闭会话时取消任务，待预览与拖放不再引用产物后清理。
+3. 默认导出轮廓字体 PDF。转曲、缩放等操作完成后再写入兼容元数据。预览和同格式的复制、拖出、导出复用最终文件。其他格式从同一次编译派生。
+4. 编译失败保留草稿与最近的成功结果，错误提示与日志可复制。没有成功结果时不允许导出。
+
+### 进程隔离与依赖
+
+导入时只解析数据，限制文件大小、解压量和解析深度。引擎可执行文件及参数由本机受控配置决定。默认关闭 Shell Escape，设置超时与资源限制，允许取消整个任务进程树。独立临时目录和关闭 Shell Escape 仍不足以隔离不可信 TeX。
+
+后续分别评估 macOS XPC 服务与 App Sandbox、Windows AppContainer 配合 Job Object、Linux 命名空间方案。验证 TeX 宏包、字体、缓存的最小权限访问，以及网络和私人文件隔离。验证完成前只编译可信输入。按需随应用分发辅助工具，锁定其来源、版本、许可与校验信息。基线不附带 TeX 发行版或 PDF 工具。
