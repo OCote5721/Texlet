@@ -5,13 +5,14 @@ import { modes } from '../useFormula'
 import CompilerSettings from '../components/CompilerSettings.vue'
 import TextPane from '../components/TextPane.vue'
 import SelectMenu from '../components/SelectMenu.vue'
+import SettingStatus from '../components/SettingStatus.vue'
 import SettingNumber from '../components/SettingNumber.vue'
 import ToggleRow from '../components/ToggleRow.vue'
 import { useSlidingIndicator } from '../fluent/useSlidingIndicator'
 import { useCrossfade } from '../useCrossfade'
 
 const props = defineProps<{ app:Product, settings:Settings, saving:boolean, windows:boolean, fluent:boolean, visible:boolean }>()
-defineEmits<{ save:[value:Settings], reset:[] }>()
+const emit = defineEmits<{ save:[value:Settings], reset:[] }>()
 const section=defineModel<string>('section',{required:true})
 const themes=[{value:'system',label:'跟随系统'},{value:'light',label:'浅色'},{value:'dark',label:'深色'}]
 const formats = [
@@ -21,6 +22,16 @@ const formats = [
 ]
 const modeOptions = ['Auto', ...modes].map(value => ({ value, label: value }))
 const tabs = ['常规','外观','编辑','编译','导出','关于']
+const colorWarning = ref(false)
+function saveColor(event: Event) {
+  const input = event.target as HTMLInputElement
+  const hex = input.value.trim().replace(/^#/, '').toLowerCase()
+  colorWarning.value = !/^[0-9a-f]{6}$/.test(hex)
+  input.value = colorWarning.value ? props.settings.defaultColor : '#' + hex
+  if (!colorWarning.value && input.value !== props.settings.defaultColor) {
+    emit('save', { ...props.settings, defaultColor: input.value })
+  }
+}
 const preamble = ref(props.settings.defaultPreamble)
 watch(() => props.settings.defaultPreamble, (next, previous) => {
   if (preamble.value === previous) preamble.value = next
@@ -55,11 +66,17 @@ const leaving=useCrossfade(section,key=>document.getElementById('pane-'+key),
             </div>
             <SettingNumber label="默认字号（pt）" :model-value="settings.defaultSize" :min="1" :max="512" :step-size="0.5"
               :active="section===key" :disabled="saving" @update:model-value="$emit('save',{...settings, defaultSize:$event})"/>
-            <label class="setting-row">
-              <span>默认颜色</span>
-              <input type="color" class="default-color" :value="settings.defaultColor" :disabled="saving"
-                @change="$emit('save',{...settings, defaultColor:($event.target as HTMLInputElement).value})" />
-            </label>
+            <div class="setting-row">
+              <label for="default-color-hex">默认颜色</label>
+              <div class="color-fields">
+                <input id="default-color-hex" type="text" spellcheck="false" aria-label="默认颜色十六进制值"
+                  :value="settings.defaultColor" :disabled="saving" @change="saveColor" @input="colorWarning=false"
+                  @keydown.enter.prevent="($event.target as HTMLInputElement).blur()" />
+                <input type="color" aria-label="选择默认颜色" :value="settings.defaultColor"
+                  :disabled="saving" @change="saveColor" />
+              </div>
+            </div>
+            <SettingStatus v-if="colorWarning" :status="{ error: true, message: '请输入六位十六进制颜色，如 #0066DA。已恢复原值。' }" />
           </div>
           <p class="subtle">仅影响新窗口。Auto 根据正文选择排版模式，仍需手动编译。</p>
           <template v-if="app.tray">
@@ -132,8 +149,10 @@ const leaving=useCrossfade(section,key=>document.getElementById('pane-'+key),
 </template>
 
 <style scoped>
-.setting-row input.default-color { width: 46px; height: 24px; padding: 3px; }
-.default-color::-webkit-color-swatch-wrapper { padding: 0; }
-.default-color::-webkit-color-swatch { border-radius: 3px; border: 1px solid #0002; }
+.color-fields { display: flex; align-items: center; gap: 8px; }
+.color-fields input[type=text] { width: 83px; font: 12px ui-monospace, monospace; }
+.color-fields input[type=color] { width: 46px; height: 24px; padding: 3px; }
+.color-fields input::-webkit-color-swatch-wrapper { padding: 0; }
+.color-fields input::-webkit-color-swatch { border-radius: 3px; border: 1px solid #0002; }
 .default-preamble { height: clamp(100px, 100vh - 250px, 260px); }
 </style>
