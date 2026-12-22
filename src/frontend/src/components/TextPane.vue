@@ -30,6 +30,13 @@ watch(value, next => {
   // Only a replacement from outside the editor should reset its history.
   if (view && next !== view.state.doc.toString()) view.setState(state())
 })
+function locate(line: number) {
+  if (!view || line < 1 || line > view.state.doc.lines) return
+  const { from, to } = view.state.doc.line(line)
+  view.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true })
+  view.focus()
+}
+defineExpose({ locate })
 onBeforeUnmount(() => view?.destroy())
 </script>
 

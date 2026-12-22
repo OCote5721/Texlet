@@ -8,7 +8,7 @@ Go 模块 `texlet.local/app` 使用 Wails 3.0.0，前端为 Vue 3、TypeScript �
 
 1. `src/main.go` 通过 go:embed 读取 app.json。系统配置根目录由 os.UserConfigDir 返回，子目录采用应用标识符。读取配置后创建单实例应用、WebView、系统菜单及可选托盘。
 2. `src/frontend/src/main.ts` 根据 URL 装载主窗口或 Windows 托盘浮窗。App.vue 通过 bridge.ts 访问 DesktopService，获取应用信息和设置。托盘窗口只加载 TrayMenu.vue。
-3. `src/frontend/src/views/` 提供工作区和设置视图。App.vue 以 ?settings 区分设置窗口。组件共享 platform 注入及 CSS 变量。设置界面把更改发给 App.vue，保存成功后更新界面。Go 同步原生外观并广播 settings:changed。WorkspaceView 在挂载时复制一次默认导言区。每份临时草稿及其模式、字号、颜色和缩放只在当前 WebView 内存中维护。正文与导言区各有自己的 CodeMirror EditorState，折叠不销毁历史。矢量样本由 LaTeX 与 dvisvgm 离线生成。
+3. `src/frontend/src/views/` 提供工作区和设置视图。App.vue 以 ?settings 区分设置窗口。组件共享 platform 注入及 CSS 变量。设置界面把更改发给 App.vue，保存成功后更新界面。Go 同步原生外观并广播 settings:changed。WorkspaceView 在挂载时复制一次默认导言区。每份临时草稿及其模式、字号、颜色和缩放只在当前 WebView 内存中维护。正文与导言区各有自己的 CodeMirror EditorState，折叠不销毁历史。首窗只预填源码。
 4. `src/settings.go` 用默认值补齐旧记录，检查主题、导出格式及比例后向同一目录临时文件写入，刷新并替换 settings.json。失败时保留旧状态并在界面提示。配置损坏时使用默认值，在用户主动保存前不重写原文件。
 
 ### 平台边界
@@ -32,9 +32,9 @@ window.go 管理编辑窗口列表和本次进程内单调递增的编号。每�
 - build/project.mjs 统一校验应用身份。DEV 渠道由 build/stamp.mjs 生成 Go 链接参数，关于页按本地时间显示构建时间及可用的 Git 短提交号。打包后按平台记录实际可执行文件的 SHA-256，macOS 在签名后取值。
 - build/promote.mjs 核对打包记录与当前源码，准备并验证本地交付包。新批次归档上一批，同一 Build 可补包或指定替换。详见[本地交付](DELIVERY.md)。
 
-## XeLaTeX 首轮排版（内部实现）
+## XeLaTeX 首轮排版
 
-`internal/tex` 可单独测试，尚无 Wails 服务入口。XeLaTeX 可执行路径与排版输入分开传递。显式路径必须为绝对路径，缺省时查找 PATH，macOS 也检查 `/Library/TeX/texbin/xelatex`。保留符号链接名，子进程搜索路径包含该程序所在目录，以便找到 xdvipdfmx。
+`internal/tex` 可脱离 Wails 单独测试。XeLaTeX 可执行路径与排版输入分开传递。显式路径必须为绝对路径，缺省时查找 PATH，macOS 也检查 `/Library/TeX/texbin/xelatex`。保留符号链接名，子进程搜索路径包含该程序所在目录，以便找到 xdvipdfmx。
 
 每次排版生成独立工作目录。默认关闭 Shell Escape 和首行格式选择，最长 20 秒，调用方可提前取消。macOS 使用独立进程组，Windows 暂只取消直接子进程。仅返回最近 128 KiB 进程输出，PDF 读入上限为 32 MiB，返回后清理目录。这些限制未覆盖磁盘和内存用量，也未实现系统沙盒。只允许可信测试输入。
 
@@ -49,6 +49,14 @@ window.go 管理编辑窗口列表和本次进程内单调递增的编号。每�
 pdfcpu 使用无状态配置，在原内容流前后加入变换并同步更新 MediaBox、CropBox。保留原字形和矢量绘制。当前仅支持预期纸面的单页文档，拒绝旋转、非标准页框、UserUnit、批注及链接。输出单边上限为 14400 bp。qpdf 仅用于开发对照，不属于运行时依赖。
 
 缩放系数为目标字号除以实际字号。四边保护余量取 0.5 bp 和 0.04 bp 乘缩放系数中的较大值。单行基线按 `(原页基线 − 墨迹下界) × 缩放系数 + 保护余量` 换算，允许基线在可见区域之外。返回的 Artifact 保存本次正文、导言区、模式、颜色、字号及最终 PDF 尺寸。此阶段输出保留字体，转曲和兼容元数据仍待接入。
+
+### 工作台预览（Step 3.3）
+
+`compile.go` 使用 Wails 上下文中的调用窗口查找会话。每窗同一时间只运行一个任务。提交时冻结修订号和源码参数，工具路径取自本机设置。关窗取消对应任务，应用退出等待清理完成。仅成功生成预览后替换该窗口的 PDF 和输入快照。`useCompilation.ts` 根据修订号标出过期结果，抑制旧版本的定位信息。
+
+Ghostscript 从裁切后的 PDF 渲染透明 PNG，避免依赖系统 PDF 插件。100% 时每个 PDF bp 对应 1 个界面像素。通常按 576 dpi 渲染，超大公式根据 8192 像素单边和约 420 万像素总量下调分辨率。预览渲染限时 10 秒，PNG 数据上限 20 MiB。临时目录按阶段释放，原 PDF 保留在 Go 内存中。缩放仅改变显示尺寸。
+
+**隔离实验**　在 macOS 27.0.1 ARM64、TeX Live 2025 和 Ghostscript 10.08.0 环境下，单独用 `sandbox-exec` 对测试进程限制外连和一个模拟私人目录。对照组可读测试文件、可连接本机回环端口，限制组两项均返回 EPERM。相同限制下，桌面服务测试的 xeCJK、FandolSong、矩阵、白字、诊断和取消均通过，未残留 texlet 临时目录。实验只验证指定资源，不覆盖其他用户文件和完整系统权限。开发包未加载实验策略，仍限可信源码。
 
 ## 编译核心的目标架构
 

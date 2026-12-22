@@ -111,6 +111,7 @@ func (s *DesktopService) createEditor() {
 	opts.BackgroundColour = initialBackgroundColour(theme)
 	opts.Windows.Theme = windowsTheme(theme)
 	win := s.app.Window.NewWithOptions(opts)
+	s.jobs.open(win)
 	s.editors.add(win)
 	restoreFrame(win, size, ((number-1)%6)*22)
 	win.OnWindowEvent(events.Common.WindowDidResize, func(*application.WindowEvent) {
@@ -126,6 +127,7 @@ func (s *DesktopService) createEditor() {
 	})
 	win.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if !s.editors.closeLast(win) {
+			s.jobs.close(win)
 			return
 		}
 		e.Cancel()

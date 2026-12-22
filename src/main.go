@@ -65,6 +65,7 @@ type DesktopService struct {
 	app                    *application.App
 	preferences, trayPopup *application.WebviewWindow
 	editors                editorWindows
+	jobs                   compileJobs
 	profile                string
 	mica                   bool
 	mu                     sync.RWMutex
@@ -114,6 +115,7 @@ func main() {
 	s.mica = configureBackdrop(&s.editors.options)
 	s.createEditor()
 	s.rememberSize(size)
+	app.OnShutdown(s.jobs.shutdown)
 	options := s.editors.options
 	options.Name = "settings"
 	options.Title, options.URL, options.Hidden = "设置", "/?settings", true

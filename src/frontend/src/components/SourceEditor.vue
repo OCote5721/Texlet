@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import TextPane from './TextPane.vue'
 
 defineProps<{ math: boolean }>()
@@ -57,13 +57,22 @@ function finish(e: PointerEvent) {
   const px = startHeight + e.clientY - startY
   resize(px < 3 ? 0 : px)
 }
-defineExpose({ toggle })
+const header = ref<InstanceType<typeof TextPane>>()
+const body = ref<InstanceType<typeof TextPane>>()
+async function locate(section: string, line: number) {
+  if (section === '导言区') {
+    if (displayed.value < 40) resize(Math.max(60, previous))
+    await nextTick()
+    header.value?.locate(line)
+  } else if (section === '正文') body.value?.locate(line)
+}
+defineExpose({ toggle, locate })
 </script>
 
 <template>
   <section ref="panel" class="editor" aria-label="公式编辑">
     <div v-show="displayed" class="preamble" :style="{ '--preamble-height': displayed + 'px' }">
-      <TextPane v-model="preamble" label="导言区" />
+      <TextPane ref="header" v-model="preamble" label="导言区" />
     </div>
     <div class="handle" role="separator" tabindex="0" aria-label="导言区高度"
       :aria-valuenow="displayed" :aria-valuemax="limit" aria-valuemin="0"
@@ -72,7 +81,7 @@ defineExpose({ toggle })
       @pointercancel="finish" @lostpointercapture="finish" @dblclick="toggle"
       @keydown.enter.prevent="toggle" @keydown.space.prevent="toggle"
       @keydown.down.prevent="resize(displayed+24)" @keydown.up.prevent="resize(displayed-24)" />
-    <TextPane v-model="source" class="body" label="公式正文" :math="math" autofocus />
+    <TextPane ref="body" v-model="source" class="body" label="公式正文" :math="math" autofocus />
   </section>
 </template>
 

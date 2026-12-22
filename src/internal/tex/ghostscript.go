@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"os/exec"
@@ -86,16 +87,26 @@ func parseInk(log string) (inkBox, error) {
 }
 
 func measureInk(ctx context.Context, path string, pdf []byte) (inkBox, string, error) {
+	log, err := runGS(ctx, path, pdf, nil, "-sDEVICE=bbox", "-c", "<< /WhiteIsOpaque true >> setpagedevice", "-f", "-")
+	if err != nil {
+		return inkBox{}, log, fmt.Errorf("Ghostscript 测量失败 · %w", err)
+	}
+	box, err := parseInk(log)
+	return box, log, err
+}
+
+func runGS(ctx context.Context, path string, pdf []byte, stdout io.Writer, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	dir, err := os.MkdirTemp("", "texlet-gs-")
 	if err != nil {
-		return inkBox{}, "", err
+		return "", err
 	}
 	defer os.RemoveAll(dir)
 	// Only the locally typeset PDF goes through this command, never an imported image.
-	cmd := exec.CommandContext(ctx, path, "-q", "-dBATCH", "-dNOPAUSE", "-dSAFER", "-dNOPLATFONTS", "-sDEVICE=bbox",
-		"-c", "<< /WhiteIsOpaque true >> setpagedevice", "-f", "-")
+	base := []string{"-q", "-dBATCH", "-dNOPAUSE", "-dSAFER", "-dNOPLATFONTS"}
+	cmd := exec.CommandContext(ctx, path, append(base, args...)...)
+	cmd.Stdout = stdout
 	cmd.Dir = dir
 	cmd.Env = append(cmd.Environ(), "GS_OPTIONS=", "TMPDIR="+dir, "TEMP="+dir, "TMP="+dir)
 	cmd.Stdin = bytes.NewReader(pdf)
@@ -104,13 +115,8 @@ func measureInk(ctx context.Context, path string, pdf []byte) (inkBox, string, e
 	var output trace
 	cmd.Stderr = &output
 	err = cmd.Run()
-	log := string(output)
 	if ctx.Err() != nil {
-		return inkBox{}, log, ctx.Err()
+		err = ctx.Err()
 	}
-	if err != nil {
-		return inkBox{}, log, fmt.Errorf("Ghostscript 测量失败 · %w", err)
-	}
-	box, err := parseInk(log)
-	return box, log, err
+	return string(output), err
 }

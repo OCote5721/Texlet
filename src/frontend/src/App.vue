@@ -118,7 +118,7 @@ onUnmounted(() => {
       <WorkspaceView v-else ref="workspace" :initial-preamble="prefs.defaultPreamble" :sample="editorNumber === '1'" />
     </template>
     <WarningDialog v-if="reset" :platform="platform" title="恢复默认设置？"
-      message="外观、默认导言区和导出偏好将恢复为初始值。已打开的公式保持不变。"
+      message="外观、默认导言区、编译路径和导出偏好将恢复为初始值。已打开的公式保持不变。"
       confirm-label="恢复" @cancel="reset=false" @confirm="save()"/>
   </div>
 </template>

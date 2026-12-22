@@ -1,15 +1,14 @@
 <script setup lang="ts">
-const auto = defineModel<boolean>('auto', {required:true})
 const mode = defineModel<string>('mode', {required:true})
 const modes = ['Align','Display','Inline','Text']
 </script>
 
 <template>
   <div class="mode-row">
-    <button class="auto" :aria-pressed="auto" title="自动识别模式（当前仅保存选择）" @click="auto=!auto">Auto</button>
+    <button class="auto" disabled title="自动识别尚未开放，请手动选择模式">Auto</button>
     <div class="segments" role="group" aria-label="公式模式">
-      <button v-for="item in modes" :key="item" :aria-pressed="!auto && mode===item"
-        @click="mode=item; auto=false">{{item}}</button>
+      <button v-for="item in modes" :key="item" :aria-pressed="mode===item"
+        @click="mode=item">{{item}}</button>
     </div>
   </div>
 </template>
@@ -22,8 +21,6 @@ const modes = ['Align','Display','Inline','Text']
   line-height: 18px; border: 0; border-radius: 5px;
 }
 .auto { min-width: 40px; box-shadow: inset 0 0 0 1px var(--border); background: transparent; }
-.auto[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); box-shadow: none; }
-.auto[aria-pressed=true] + .segments { color: var(--muted); }
 .segments { flex: 1; background: var(--control); padding: 1px; border-radius: 6px; }
 .segments button { flex: 1; position: relative; height: 20px; background: transparent; }
 .segments button[aria-pressed=false] + button[aria-pressed=false]::before {

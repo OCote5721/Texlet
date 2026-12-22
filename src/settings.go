@@ -15,6 +15,8 @@ const defaultPreamble = `\documentclass[10pt]{article}
 \usepackage{xcolor}`
 
 type Settings struct {
+	XeLaTeXPath       string `json:"xelatexPath"`
+	GhostscriptPath   string `json:"ghostscriptPath"`
 	DefaultPreamble   string `json:"defaultPreamble"`
 	ExportFormat      string `json:"exportFormat"`
 	ExportScale       int    `json:"exportScale"`

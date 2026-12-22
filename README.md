@@ -2,7 +2,9 @@
 
 TeXlet 是面向科研写作和演示文稿的独立桌面公式编辑器项目。先在 macOS ARM64 上验证从 PowerPoint 取回 LaTeXiT 公式、修改源码并放回幻灯片的完整流程，再完善 Windows x64 版本。
 
-**0.1.0 DEV · Build 3 · 多窗口编辑。** 每个公式窗口都有独立的 CodeMirror 6 正文和导言区。首窗保留可缩放的静态示例，新建窗口为空白。编辑不会刷新预览，关闭公式窗口即丢弃该窗口的草稿。编译、图片回读和导出尚未接入，运行时无需安装 TeX。
+**0.1.0 DEV · Build 4 · 手动编译。** 首窗预填 `E=mc^2`。点击「LaTeX」或按 ⌘Enter，用本机 XeLaTeX 编译并预览裁切后的 PDF。编辑不会自动编译，关窗即丢弃该窗口的草稿和预览。Auto、图片回读和导出尚未开放。
+
+编译需要 XeLaTeX、amsmath、amssymb、xcolor 和 Ghostscript。应用会自动探测，找不到时可在「设置 → 编译」中选择或填写完整路径。缺少工具仍可编辑。**系统沙盒尚未启用，只编译可信的正文与导言区。**
 
 ## 从源码构建
 
@@ -24,10 +26,10 @@ wails3 package
 
 日常试用请打开 `release/TeXlet.app`。普通构建和打包只更新 `tmp/bin/`。本地提交后，在 `src/` 重新执行 `wails3 package` 和 `node build/promote.mjs` 才会更新当前验收包。历史批次保存在 `archive/`，同批复打与补包见[本地交付](docs/DELIVERY.md)。
 
-编译核心目前仅供独立测试，尚未接入工作台。普通测试无需安装 TeX 或 Ghostscript。要在 Mac 上验证实际排版和裁切，请安装 XeLaTeX、amsmath、amssymb、xcolor 和 Ghostscript，在 `src/` 执行以下命令。两个开关可分别启用首轮排版测试和完整编译测试。隔离方案尚未完成，仅使用内置可信样例。
+普通测试无需安装 TeX 或 Ghostscript。在 `src/` 执行以下命令，验证实际排版、裁切、桌面编译服务及预览。装有 xeCJK 和 FandolSong 的环境可额外设置 `TEXLET_TEST_CJK=1`，验证中文混排和矩阵并发编译。
 
 ```sh
-TEXLET_TEST_XELATEX=1 TEXLET_TEST_COMPILE=1 go test -count=1 -race -v ./internal/tex
+TEXLET_TEST_XELATEX=1 TEXLET_TEST_COMPILE=1 go test -count=1 -race -v ./...
 ```
 
 | 平台 | 当前用途 | 构建和验证边界 |
@@ -55,6 +57,8 @@ done
 ## 使用和配置
 
 按 ⌘N 新建公式，⌘W 关闭当前窗口。正文、导言区、撤销历史、公式参数和缩放按窗口独立。⌘/ 可切换行注释。在「设置 → 编辑」中修改并保存默认导言区后，仅新窗口使用新设置。
+
+编译时点击「取消」可中止任务。修改公式后保留上次结果并标记过期。出错时可展开「详情」查看日志，点击「定位」选中对应的导言区或正文行。
 
 拖动或双击正文上方的小横线展开导言区。鼠标移入预览右下角可缩放，点击百分比复位。macOS 的「显示」菜单提供相同操作。按 ⌘⇧P 切换导言区，⌘+、⌘−、⌘0 缩放或复位预览，⌘, 打开设置。Windows 将 ⌘ 换成 Ctrl。
 

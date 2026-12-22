@@ -1,0 +1,181 @@
+package main
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"sync"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"texlet.local/app/internal/tex"
+)
+
+type CompileRequest struct {
+	Preamble string  `json:"preamble"`
+	Body     string  `json:"body"`
+	Mode     string  `json:"mode"`
+	Color    string  `json:"color"`
+	Size     float64 `json:"size"`
+	Revision int     `json:"revision"`
+}
+
+type CompileResult struct {
+	Image     string  `json:"image"`
+	Width     float64 `json:"width"`
+	Height    float64 `json:"height"`
+	Message   string  `json:"message"`
+	Log       string  `json:"log"`
+	Section   string  `json:"section"`
+	Line      int     `json:"line"`
+	Revision  int     `json:"revision"`
+	Cancelled bool    `json:"cancelled"`
+}
+
+// Only a registered editor can submit a job. The window comes from Wails,
+// never from a client-supplied window number or the currently focused window.
+type compileSession struct {
+	cancel   context.CancelFunc
+	latest   tex.Artifact
+	revision int
+}
+
+type compileJobs struct {
+	mu       sync.Mutex
+	running  sync.WaitGroup
+	sessions map[*application.WebviewWindow]*compileSession
+	stopped  bool
+}
+
+func (j *compileJobs) open(win *application.WebviewWindow) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.stopped {
+		return
+	}
+	if j.sessions == nil {
+		j.sessions = make(map[*application.WebviewWindow]*compileSession)
+	}
+	j.sessions[win] = &compileSession{}
+}
+
+func (j *compileJobs) close(win *application.WebviewWindow) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if session := j.sessions[win]; session != nil && session.cancel != nil {
+		session.cancel()
+	}
+	delete(j.sessions, win)
+}
+
+func (j *compileJobs) shutdown() {
+	j.mu.Lock()
+	j.stopped = true
+	for _, session := range j.sessions {
+		if session.cancel != nil {
+			session.cancel()
+		}
+	}
+	clear(j.sessions)
+	j.mu.Unlock()
+	j.running.Wait()
+}
+
+func caller(ctx context.Context) *application.WebviewWindow {
+	w, _ := ctx.Value(application.WindowKey).(*application.WebviewWindow)
+	return w
+}
+
+func (s *DesktopService) CancelCompile(ctx context.Context) {
+	j := &s.jobs
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if session := j.sessions[caller(ctx)]; session != nil && session.cancel != nil {
+		session.cancel()
+	}
+}
+
+func (s *DesktopService) Compile(ctx context.Context, req CompileRequest) (result CompileResult) {
+	j := &s.jobs
+	win := caller(ctx)
+	j.mu.Lock()
+	session := j.sessions[win]
+	if session == nil || session.cancel != nil {
+		j.mu.Unlock()
+		return CompileResult{Revision: req.Revision, Message: "当前窗口已关闭或正在编译"}
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	session.cancel = cancel
+	j.running.Add(1)
+	j.mu.Unlock()
+
+	var artifact tex.Artifact
+	defer func() {
+		j.mu.Lock()
+		if ctx.Err() != nil || j.sessions[win] != session {
+			result = CompileResult{Revision: req.Revision, Cancelled: true}
+		} else if result.Image != "" {
+			session.latest = artifact
+			session.revision = req.Revision
+		}
+		session.cancel = nil
+		j.mu.Unlock()
+		cancel()
+		j.running.Done()
+	}()
+
+	prefs := s.Settings()
+	c := tex.Compiler{XeLaTeX: tex.XeLaTeX{Path: prefs.XeLaTeXPath}, GhostscriptPath: prefs.GhostscriptPath}
+	source := tex.Source{Preamble: req.Preamble, Body: req.Body, Mode: req.Mode, Color: req.Color}
+	result.Revision = req.Revision
+	var err error
+	artifact, result.Log, err = c.Compile(ctx, source, req.Size)
+	if err == nil {
+		var image []byte
+		var log string
+		image, log, err = c.Preview(ctx, artifact)
+		if log != "" {
+			result.Log += "\n[Preview]\n" + log
+		}
+		if err == nil {
+			result.Image = "data:image/png;base64," + base64.StdEncoding.EncodeToString(image)
+			result.Width, result.Height = artifact.WidthBP, artifact.HeightBP
+			return result
+		}
+	}
+	result.Message = err.Error()
+	if errors.Is(err, context.DeadlineExceeded) {
+		result.Message = "编译超时，请检查公式和导言区后重试"
+	}
+	var diag *tex.Diagnostic
+	if errors.As(err, &diag) {
+		result.Section, result.Line = diag.Section, diag.Line
+	}
+	return result
+}
+
+type ToolStatus struct {
+	Path  string `json:"path"`
+	Error string `json:"error"`
+}
+
+func (s *DesktopService) CheckTool(tool, path string) ToolStatus {
+	var p string
+	var err error
+	switch tool {
+	case "xelatexPath":
+		p, err = tex.FindXeLaTeX(path)
+	case "ghostscriptPath":
+		p, err = tex.FindGhostscript(path)
+	default:
+		return ToolStatus{Error: "未知工具"}
+	}
+	if err != nil {
+		return ToolStatus{Error: err.Error()}
+	}
+	return ToolStatus{Path: p}
+}
+
+func (s *DesktopService) ChooseTool() (string, error) {
+	return s.app.Dialog.OpenFile().AttachToWindow(s.preferences).SetTitle("选择命令行程序").
+		CanChooseFiles(true).CanChooseDirectories(false).ResolvesAliases(false).PromptForSingleSelection()
+}

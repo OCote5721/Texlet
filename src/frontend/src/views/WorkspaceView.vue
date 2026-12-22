@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { inject, onMounted, onUnmounted, ref, type Ref } from 'vue'
+import { computed, inject, onMounted, onUnmounted, ref, type Ref } from 'vue'
+import { DesktopService } from '../bridge'
+import { useCompilation } from '../useCompilation'
 import FormulaPreview from '../components/FormulaPreview.vue'
 import SourceEditor from '../components/SourceEditor.vue'
 import ModeSelector from '../components/ModeSelector.vue'
@@ -11,14 +13,19 @@ const props = defineProps<{ initialPreamble: string; sample: boolean }>()
 const body = ref(props.sample ? 'E=mc^2' : '')
 const preamble = ref(props.initialPreamble)
 const mode = ref('Display')
-const auto = ref(false)
 const size = ref(20)
 const color = ref('#000000')
 const preview = ref<InstanceType<typeof FormulaPreview>>()
 const editor = ref<InstanceType<typeof SourceEditor>>()
 
+const draft = computed(() => ({
+  body: body.value, preamble: preamble.value, mode: mode.value, size: size.value, color: color.value,
+}))
+const { busy, cancelling, preview: result, stale, failure, compile, cancel } = useCompilation(draft, DesktopService)
+
 function command(action: string) {
   switch (action) {
+    case 'compile': void compile(); break
     case 'preamble': editor.value?.toggle(); break
     case 'zoom-in': preview.value?.adjust(1); break
     case 'zoom-out': preview.value?.adjust(-1); break
@@ -32,26 +39,35 @@ function shortcut(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey === e.metaKey) return
   if (e.metaKey !== (platform.value === 'darwin')) return
   let action: string
-  if (e.key === '+' || e.key === '=') action = 'zoom-in'
+  if (!e.shiftKey && e.key === 'Enter') action = 'compile'
+  else if (e.key === '+' || e.key === '=') action = 'zoom-in'
   else if (!e.shiftKey && e.key === '-') action = 'zoom-out'
   else if (!e.shiftKey && e.key === '0') action = 'zoom-reset'
   else if (e.shiftKey && e.key.toLowerCase() === 'p') action = 'preamble'
   else return
   e.preventDefault()
-  if (!e.repeat || action !== 'preamble') command(action)
+  if (action === 'compile') {
+    // Commit a pending font size before taking the snapshot. CodeMirror also
+    // binds Mod-Enter, so stop the command before it inserts a new line.
+    if (e.target instanceof HTMLInputElement && e.target.type === 'number') e.target.blur()
+    e.stopPropagation()
+  }
+  if (!e.repeat || action.startsWith('zoom-')) command(action)
 }
-onMounted(() => window.addEventListener('keydown', shortcut))
-onUnmounted(() => window.removeEventListener('keydown', shortcut))
+onMounted(() => window.addEventListener('keydown', shortcut, true))
+onUnmounted(() => window.removeEventListener('keydown', shortcut, true))
 </script>
 
 <template>
   <main class="workbench">
     <div class="panels">
-      <FormulaPreview ref="preview" :sample="sample" />
-      <SourceEditor ref="editor" :math="auto || mode !== 'Text'" v-model:source="body" v-model:preamble="preamble" />
+      <FormulaPreview ref="preview" :result="result" :stale="stale" :failure="failure"
+        @locate="(section, line) => editor?.locate(section, line)" />
+      <SourceEditor ref="editor" :math="mode !== 'Text'" v-model:source="body" v-model:preamble="preamble" />
     </div>
-    <ModeSelector v-model:mode="mode" v-model:auto="auto" />
-    <FormulaControls v-model:size="size" v-model:color="color" />
+    <ModeSelector v-model:mode="mode" />
+    <FormulaControls v-model:size="size" v-model:color="color" :busy="busy" :cancelling="cancelling"
+      @compile="compile" @cancel="cancel" />
   </main>
 </template>
 

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 const size = defineModel<number>('size', {required:true})
 const color = defineModel<string>('color', {required:true})
-const compileHint = '编译引擎尚未接入，修改源码不会更新预览'
+defineProps<{ busy: boolean; cancelling: boolean }>()
+defineEmits<{ compile: []; cancel: [] }>()
 
 function update(event: Event) {
   const input = event.target as HTMLInputElement
@@ -20,9 +21,11 @@ function update(event: Event) {
       </span>
     </label>
     <label>颜色 <input type="color" v-model="color" aria-label="公式颜色"/></label>
-    <span class="compile" :title="compileHint" tabindex="0" :aria-label="compileHint">
-      <button disabled aria-label="LaTeX，编译引擎尚未接入">LaTeX</button>
-    </span>
+    <button class="compile" :disabled="cancelling" :class="{ busy }"
+      :title="busy ? '取消编译' : '使用 XeLaTeX 编译可信源码（⌘ / Ctrl + Enter）'"
+      @click="busy ? $emit('cancel') : $emit('compile')">
+      {{ cancelling ? '取消中…' : busy ? '取消' : 'LaTeX' }}
+    </button>
   </footer>
 </template>
 
@@ -44,13 +47,18 @@ footer input[type=number] {
 footer input[type=color] { width: 46px; padding: 3px; }
 input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
 input[type=color]::-webkit-color-swatch { border-radius: 3px; border: 1px solid #0002; }
-.compile { margin-left: auto; position: relative; display: flex; }
-.compile button {
+.compile {
+  margin-left: auto; width: 76px; padding: 0 6px; font-size: 12px; font-weight: 500;
   background: var(--accent); color: var(--accent-fg); border-radius: 5px; height: 24px;
-  padding: 0 16px; font-weight: 500; font-size: 12px; pointer-events: none;
 }
-.compile:focus-visible::before {
-  content: attr(title); position: absolute; bottom: 110%; right: 0; white-space: nowrap;
-  background: var(--text); color: var(--input); padding: 4px 8px; border-radius: 6px;
+.compile:hover:enabled { background: color-mix(in srgb, var(--accent), black 8%); }
+.compile.busy, .compile.busy:hover { color: var(--text); background: var(--control); }
+.busy:enabled::before {
+  content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px;
+  border-radius: 50%; border: 1.5px solid var(--muted); border-right-color: transparent;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .busy:enabled::before { animation: spin .85s linear infinite; }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 </style>

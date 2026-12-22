@@ -2,10 +2,11 @@
 
 ## 未发布 · TeXlet 0.1.0 DEV
 
-### 内部开发
+### Build 4
 
-- Step 3.2 通过 Ghostscript 测量公式，使用 pdfcpu 完成 PDF 裁切、缩放和基线换算。暂未开放工作台编译。
-- Step 3.1 新增独立的 XeLaTeX 首轮排版与错误定位测试。尚未接入桌面应用，Build 3 验收包保持不变。
+- Step 3.3 工作台支持手动 XeLaTeX 编译、取消和真实预览。编辑后标记过期，失败保留上次结果，可展开日志并定位错误行。
+- 「设置 → 编译」自动探测 XeLaTeX 和 Ghostscript，可选择本机程序或恢复自动探测。当前只支持四种手动模式，Auto 留待 Step 3.4。
+- Step 3.1–3.2 完成独立的排版核心。Ghostscript 测量笔画，pdfcpu 裁切和缩放 PDF，保留字体和单行基线。
 
 ### Build 3
 
