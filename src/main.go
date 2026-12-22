@@ -145,18 +145,22 @@ func main() {
 		edit.AddRole(application.Undo).AddRole(application.Redo)
 		edit.AddRole(application.Cut).AddRole(application.Copy).AddRole(application.Paste).AddRole(application.SelectAll)
 		view := menu.AddSubmenu("显示")
-		addCommand := func(label, shortcut, command string) {
-			view.Add(label).SetAccelerator(shortcut).OnClick(func(*application.Context) {
+		addCommand := func(menu *application.Menu, label, shortcut, command string) {
+			menu.Add(label).SetAccelerator(shortcut).OnClick(func(*application.Context) {
 				if win := app.Window.Current(); win != nil && s.editors.contains(win) {
 					win.DispatchWailsEvent(&application.CustomEvent{Name: "workspace:command", Data: command})
 				}
 			})
 		}
-		addCommand("展开或收起导言区", "CmdOrCtrl+Shift+p", "preamble")
+		file.AddSeparator()
+		addCommand(file, "导出预览为 PDF…", "CmdOrCtrl+s", "save")
+		edit.AddSeparator()
+		addCommand(edit, "复制预览为 PDF", "CmdOrCtrl+Shift+c", "copy")
+		addCommand(view, "展开或收起导言区", "CmdOrCtrl+Shift+p", "preamble")
 		view.AddSeparator()
-		addCommand("放大预览", "CmdOrCtrl+plus", "zoom-in")
-		addCommand("缩小预览", "CmdOrCtrl+-", "zoom-out")
-		addCommand("恢复预览原始大小", "CmdOrCtrl+0", "zoom-reset")
+		addCommand(view, "放大预览", "CmdOrCtrl+plus", "zoom-in")
+		addCommand(view, "缩小预览", "CmdOrCtrl+-", "zoom-out")
+		addCommand(view, "恢复预览原始大小", "CmdOrCtrl+0", "zoom-reset")
 		// Give AppKit a Windows menu so it can list and switch between editors.
 		windows := menu.AddSubmenu("窗口")
 		menu.FindByLabel("窗口").SetRole(application.WindowMenu)

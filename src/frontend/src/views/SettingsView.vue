@@ -18,7 +18,7 @@ const themes=[{value:'system',label:'跟随系统'},{value:'light',label:'浅色
 const formats = [
   {value:'pdf-outlined', label:'PDF（轮廓字体）'},
   {value:'pdf', label:'PDF'},
-  {value:'png', label:'PNG'},
+  {value:'png', label:'PNG（暂不可用）', disabled:true},
 ]
 const modeOptions = ['Auto', ...modes].map(value => ({ value, label: value }))
 const tabs = ['常规','外观','编辑','编译','导出','关于']
@@ -120,24 +120,17 @@ const leaving=useCrossfade(section,key=>document.getElementById('pane-'+key),
             </div>
             <SettingNumber label="导出比例（%）" :model-value="settings.exportScale" :min="1" :max="1000"
               :active="section===key" :disabled="saving" @update:model-value="$emit('save',{...settings,exportScale:$event})"/>
-            <ToggleRow label="包含背景颜色" :fluent="fluent" :model-value="settings.includeBackground"
+            <ToggleRow label="添加白色背景" :fluent="fluent" :model-value="settings.includeBackground"
               :disabled="saving" @update:model-value="$emit('save',{...settings,includeBackground:$event})"/>
-            <ToggleRow label="嵌入公式源码" :fluent="fluent" :model-value="settings.embedSource"
-              :disabled="saving" @update:model-value="$emit('save',{...settings,embedSource:$event})"/>
           </div>
-          <p class="subtle">当前版本仅保存偏好，导出功能尚未接入。</p>
+          <p v-if="settings.exportFormat==='png'" class="error">请先选择 PDF 格式，当前版本尚不支持 PNG。</p>
+          <p class="subtle">保存、复制和拖出使用相同的导出设置。PDF 暂不嵌入可编辑源码，请另行保留正文和导言区。</p>
         </template>
         <div v-else class="about-heading">
           <img src="/mark.svg" width="96" height="96" alt=""/>
           <h2>{{app.name}}</h2>
           <div class="version-row">
-            <strong>{{app.version}}</strong>
-            <span class="channel" :data-channel="app.channel.toLowerCase()">{{app.channel}}</span>
-            <span class="subtle">Build {{app.build}}</span>
-          </div>
-          <div v-if="app.channel==='DEV' && app.builtAt" class="version-row subtle">
-            <span v-if="app.revision">Git {{ app.revision }}</span>
-            <time :datetime="app.builtAt">{{ new Date(app.builtAt).toLocaleString() }}</time>
+            <span>{{ app.version }} {{ app.channel }} (Build {{ app.build }})</span>
           </div>
         </div>
         <div v-if="key!=='关于'" class="reset-section">
@@ -149,6 +142,7 @@ const leaving=useCrossfade(section,key=>document.getElementById('pane-'+key),
 </template>
 
 <style scoped>
+.about-heading { min-height: 100%; align-content: center; }
 .color-fields { display: flex; align-items: center; gap: 8px; }
 .color-fields input[type=text] { width: 83px; font: 12px ui-monospace, monospace; }
 .color-fields input[type=color] { width: 46px; height: 24px; padding: 3px; }

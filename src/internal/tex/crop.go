@@ -30,21 +30,7 @@ func crop(ctx context.Context, page Page, box inkBox, sizePT float64) (Artifact,
 	if !(tr.width > 0 && tr.height > 0 && tr.width <= 14400 && tr.height <= 14400) {
 		return Artifact{}, errors.New("裁切后的 PDF 页面尺寸无效或过大，请缩小字号或分行")
 	}
-	cfg, err := api.LoadConfiguration(api.ConfigurationOptions{Mode: api.ConfigurationModeStateless})
-	if err != nil {
-		return Artifact{}, err
-	}
-	pdf, err := api.ReadContext(ctx, bytes.NewReader(page.PDF), cfg)
-	if err != nil {
-		return Artifact{}, fmt.Errorf("读取排版 PDF 失败 · %w", err)
-	}
-	if err = api.ValidateContext(ctx, pdf); err != nil {
-		return Artifact{}, fmt.Errorf("排版 PDF 校验失败 · %w", err)
-	}
-	if pdf.PageCount != 1 {
-		return Artifact{}, errors.New("只支持裁切单页公式")
-	}
-	p, _, attrs, err := pdf.PageDict(ctx, 1, false)
+	pdf, p, attrs, err := readPage(ctx, page.PDF)
 	if err != nil {
 		return Artifact{}, err
 	}
@@ -54,22 +40,11 @@ func crop(ctx context.Context, page Page, box inkBox, sizePT float64) (Artifact,
 	if p["Annots"] != nil {
 		return Artifact{}, errors.New("当前无法同步缩放 PDF 批注或链接")
 	}
-	if err = wrapContents(pdf, p, tr); err != nil {
+	data, err := writePage(ctx, pdf, p, tr, false)
+	if err != nil {
 		return Artifact{}, err
 	}
-	p["MediaBox"] = types.NewNumberArray(0, 0, tr.width, tr.height)
-	p["CropBox"] = types.NewNumberArray(0, 0, tr.width, tr.height)
-	for _, key := range []string{"BleedBox", "TrimBox", "ArtBox"} {
-		delete(p, key)
-	}
-	var buf bytes.Buffer
-	if err = api.WriteContext(ctx, pdf, &buf); err != nil {
-		return Artifact{}, fmt.Errorf("写入裁切 PDF 失败 · %w", err)
-	}
-	if buf.Len() > maxPDF {
-		return Artifact{}, errors.New("裁切后的 PDF 超过大小限制")
-	}
-	out := Artifact{PDF: buf.Bytes(), WidthBP: tr.width, HeightBP: tr.height}
+	out := Artifact{PDF: data, WidthBP: tr.width, HeightBP: tr.height}
 	if page.BaselineBP != nil {
 		// A raised or lowered formula may have its baseline outside the ink box.
 		y := *page.BaselineBP*tr.scale + tr.ty
@@ -83,8 +58,49 @@ func expectedSheet(rect *types.Rectangle) bool {
 		math.Abs(rect.UR.X-paperWidthBP) < 0.01 && math.Abs(rect.UR.Y-paperHeightBP) < 0.01
 }
 
+func readPage(ctx context.Context, data []byte) (*model.Context, types.Dict, *model.InheritedPageAttrs, error) {
+	cfg, err := api.LoadConfiguration(api.ConfigurationOptions{Mode: api.ConfigurationModeStateless})
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	pdf, err := api.ReadContext(ctx, bytes.NewReader(data), cfg)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("读取排版 PDF 失败 · %w", err)
+	}
+	if err = api.ValidateContext(ctx, pdf); err != nil {
+		return nil, nil, nil, fmt.Errorf("排版 PDF 校验失败 · %w", err)
+	}
+	if pdf.PageCount != 1 {
+		return nil, nil, nil, errors.New("只支持裁切单页公式")
+	}
+	p, _, attrs, err := pdf.PageDict(ctx, 1, false)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return pdf, p, attrs, nil
+}
+
+func writePage(ctx context.Context, pdf *model.Context, p types.Dict, tr transform, white bool) ([]byte, error) {
+	if err := wrapContents(pdf, p, tr, white); err != nil {
+		return nil, err
+	}
+	p["MediaBox"] = types.NewNumberArray(0, 0, tr.width, tr.height)
+	p["CropBox"] = types.NewNumberArray(0, 0, tr.width, tr.height)
+	for _, key := range []string{"BleedBox", "TrimBox", "ArtBox"} {
+		delete(p, key)
+	}
+	var buf bytes.Buffer
+	if err := api.WriteContext(ctx, pdf, &buf); err != nil {
+		return nil, fmt.Errorf("写入裁切 PDF 失败 · %w", err)
+	}
+	if buf.Len() > maxPDF {
+		return nil, errors.New("裁切后的 PDF 超过大小限制")
+	}
+	return buf.Bytes(), nil
+}
+
 // Surround the original streams without parsing or rewriting their operators.
-func wrapContents(pdf *model.Context, p types.Dict, tr transform) error {
+func wrapContents(pdf *model.Context, p types.Dict, tr transform, white bool) error {
 	obj, err := pdf.Dereference(p["Contents"])
 	if err != nil {
 		return err
@@ -109,7 +125,11 @@ func wrapContents(pdf *model.Context, p types.Dict, tr transform) error {
 		}
 		return pdf.IndRefForNewObject(*sd)
 	}
-	start, err := add(fmt.Sprintf("q %.12f 0 0 %.12f %.12f %.12f cm\n", tr.scale, tr.scale, tr.tx, tr.ty))
+	prefix := ""
+	if white {
+		prefix = fmt.Sprintf("q 1 g 0 0 %.12f %.12f re f Q\n", tr.width, tr.height)
+	}
+	start, err := add(prefix + fmt.Sprintf("q %.12f 0 0 %.12f %.12f %.12f cm\n", tr.scale, tr.scale, tr.tx, tr.ty))
 	if err != nil {
 		return err
 	}

@@ -20,6 +20,7 @@ type CompileRequest struct {
 }
 
 type CompileResult struct {
+	ResultID  int     `json:"resultID"`
 	Image     string  `json:"image"`
 	Width     float64 `json:"width"`
 	Height    float64 `json:"height"`
@@ -34,9 +35,12 @@ type CompileResult struct {
 // Only a registered editor can submit a job. The window comes from Wails,
 // never from a client-supplied window number or the currently focused window.
 type compileSession struct {
-	cancel   context.CancelFunc
-	latest   tex.Artifact
-	revision int
+	resultID     int
+	output       preparedPDF
+	cancelOutput context.CancelFunc
+	cancel       context.CancelFunc
+	latest       tex.Artifact
+	revision     int
 }
 
 type compileJobs struct {
@@ -58,11 +62,20 @@ func (j *compileJobs) open(win *application.WebviewWindow) {
 	j.sessions[win] = &compileSession{}
 }
 
+func (session *compileSession) stop() {
+	if session.cancel != nil {
+		session.cancel()
+	}
+	if session.cancelOutput != nil {
+		session.cancelOutput()
+	}
+}
+
 func (j *compileJobs) close(win *application.WebviewWindow) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if session := j.sessions[win]; session != nil && session.cancel != nil {
-		session.cancel()
+	if session := j.sessions[win]; session != nil {
+		session.stop()
 	}
 	delete(j.sessions, win)
 }
@@ -71,9 +84,7 @@ func (j *compileJobs) shutdown() {
 	j.mu.Lock()
 	j.stopped = true
 	for _, session := range j.sessions {
-		if session.cancel != nil {
-			session.cancel()
-		}
+		session.stop()
 	}
 	clear(j.sessions)
 	j.mu.Unlock()
@@ -109,12 +120,16 @@ func (s *DesktopService) Compile(ctx context.Context, req CompileRequest) (resul
 	j.mu.Unlock()
 
 	var artifact tex.Artifact
+	var output preparedPDF
 	defer func() {
 		j.mu.Lock()
 		if ctx.Err() != nil || j.sessions[win] != session {
 			result = CompileResult{Revision: req.Revision, Cancelled: true}
 		} else if result.Image != "" {
 			session.latest = artifact
+			session.resultID++
+			result.ResultID = session.resultID
+			session.output = output
 			session.revision = req.Revision
 		}
 		session.cancel = nil
@@ -132,7 +147,18 @@ func (s *DesktopService) Compile(ctx context.Context, req CompileRequest) (resul
 	if err == nil {
 		var image []byte
 		var log string
-		image, log, err = c.Preview(ctx, artifact)
+		// Prepare the default transfer before the first mouse drag. An export
+		// failure must not prevent previewing a valid typeset page.
+		display := artifact
+		if key, e := prefs.exportKey(); e == nil {
+			if ready, e := key.prepare(ctx, artifact); e == nil {
+				output = ready
+				if key.opts.Scale == 100 && !key.opts.WhiteBackground {
+					display.PDF = output.data
+				}
+			}
+		}
+		image, log, err = c.Preview(ctx, display)
 		if log != "" {
 			result.Log += "\n[Preview]\n" + log
 		}

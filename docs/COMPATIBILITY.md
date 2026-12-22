@@ -6,6 +6,14 @@
 
 以 [LaTeXiT 官方下载页](https://www.chachatelier.fr/latexit/latexit-downloads.php?lang=en) 的 2.16.6 源码为基准。压缩包 SHA-256 为 `056a3790ec3944b3848664bf6bfff7fb29d03ef10fffa3780382dec26ca82797`。本地可将解压后的源码目录放在 `references/LaTeXiT-2.16.6/`。该目录由 Git 忽略，正常构建无需下载。
 
+## Build 6 PDF 图形导出
+
+参照 LaTeXiT 2.16.6 的 `MyImageView.m`（729–800）与 `LatexitEquation.m`（2774–2854）。本次只验证图形输出，TeXlet 自读、LaTeXiT 双向互读与 PowerPoint 保存重开后回读均未验证。
+
+- 在 macOS 27.0.1 ARM64 上用本项目的 12 份 XeLaTeX 样本分别导出普通 PDF、轮廓字体 PDF 和 150% 白底轮廓字体 PDF。36 份文件均通过 qpdf 检查。pdffonts 在普通版中检测到字体，在两组轮廓版中未检测到字体。用 pdftocairo 在 432 dpi 下检查默认透明版，普通与轮廓字体两版的画布像素尺寸一致，非透明区域各边界相差至多 1 像素。
+- 隔离实例通过原生保存面板和专用剪贴板导出的同一次编译结果逐字节一致。实测 ⌘S、⌘⇧C 和预览右键菜单。另用独立程序验证 AppKit 可识别 PDF 数据与文件承诺，写文件回调生成相同内容，遇到同名文件不覆盖。
+- 界面自动化未产生持续按键的指针移动事件，尚未完成真实跨应用拖放验收。需分别拖至访达和 PowerPoint，并记录实际接收格式。其他平台暂时只提供保存文件。
+
 ## Build 5 字体与裁切对照
 
 在 macOS 27.0.1 ARM64 上检查 LaTeXiT 2.16.6 源码包 `Resources/latexit-resources.graffle/image17.pdf` 至 `image20.pdf`。这四份文件由 LaTeXiT 于 2012 年生成，不能据此推断生成版本。只读检查批注中的字号与模式。另用手写的四个希腊字母命令、TeXlet 默认导言区、Align 和 36 pt 通过本机 TeX Live 2025 XeLaTeX 生成保留字体的 PDF。未将文件中的源码或导言区送入编译器。

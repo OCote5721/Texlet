@@ -23,7 +23,7 @@ wails3 package
 node build/promote.mjs
 ```
 
-3. 打开 `release/TeXlet.app` 或对应平台的解压包，在「设置 → 关于」核对版本、Build、Git 短提交号和本地时间。核对 BUILD_INFO.md 的平台、UTC 时间、SHA-256、上一批链接。可通过 `--checks "已通过 Go 测试，未做桌面验收。"` 添加真实的验证结果，也可事后补充记录。
+3. 打开 `release/TeXlet.app` 或对应平台的解压包，在「设置 → 关于」核对品牌、版本、渠道与 Build。核对 BUILD_INFO.md 的平台、Git 短提交号、UTC 时间、SHA-256、上一批链接。可通过 `--checks "已通过 Go 测试，未做桌面验收。"` 添加真实的验证结果，也可事后补充记录。
 
 macOS ARM64 为优先验收平台。Mac 上交叉编译的 Windows EXE 只用于构建验证，Windows ZIP 需在 Windows 上打包和校验。ARM64 仅按需用于 Parallels Desktop 的实验性 UI 检查。
 

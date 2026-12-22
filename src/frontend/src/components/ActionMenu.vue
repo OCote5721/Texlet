@@ -12,6 +12,8 @@ const icons: Record<string, string> = {
   toolbox: 'M3 7h18v13H3zM8 7V4h8v3M3 12h18M9 11v3h6v-3',
   quit: 'M12 2v10M6 5a9 9 0 1 0 12 0',
   folder: 'M2 5h7l2 2h11v12H2z',
+  'square.and.arrow.up': 'M8 9H4v12h16V9h-4M12 15V2m-5 5 5-5 5 5',
+  'doc.on.doc': 'M9 8h11v13H9zM5 16H3V3h11v2',
   trash: trashPath,
   paperclip: 'M20 11 11 20a5 5 0 0 1-7-7L14 3a3.5 3.5 0 0 1 5 5L9 18a2 2 0 0 1-3-3l9-9',
   'checkmark.circle': 'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M7.5 12l3 3 6-6',

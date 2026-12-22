@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue'
-import type { CompileResult } from '../bridge'
+import { computed, onUnmounted, ref, watch } from 'vue'
+import ActionMenu from './ActionMenu.vue'
+import { DesktopService, type CompileResult } from '../bridge'
 const props = defineProps<{
+  mac: boolean
   result?: CompileResult
   stale: boolean
   failure?: Pick<CompileResult, 'message' | 'section' | 'line' | 'log'>
@@ -20,17 +22,88 @@ function adjust(step: number) {
   window.clearTimeout(timer)
   timer = window.setTimeout(() => { feedback.value = false }, 1000)
 }
-onUnmounted(() => window.clearTimeout(timer))
-defineExpose({ adjust })
+const notice = ref('')
+const problem = ref(false)
+const transferring = ref(false)
+let hideNotice: number | undefined
+function inform(text: string, error = false) {
+  window.clearTimeout(hideNotice)
+  notice.value = text
+  problem.value = error
+  hideNotice = window.setTimeout(() => { notice.value = '' }, error ? 6000 : 1600)
+}
+async function transfer(action: 'copy' | 'save' | 'drag') {
+  if (transferring.value) return
+  if (!props.result) return inform('请先编译公式', true)
+  transferring.value = true
+  try {
+    const message = await DesktopService.ExportPreview(props.result.resultID, action)
+    if (message) inform(message)
+  } catch (err) {
+    inform(err instanceof Error ? err.message : String(err), true)
+  } finally {
+    transferring.value = false
+  }
+}
+
+const anchor = ref<HTMLButtonElement>()
+const fallback = ref(false)
+const actions = computed(() => [
+  { title: '导出预览为 PDF…', icon: 'square.and.arrow.up', disabled: false, divider: false },
+  ...(props.mac ? [{ title: '复制预览为 PDF', icon: 'doc.on.doc', disabled: false, divider: false }] : []),
+])
+function choose(index: number) {
+  fallback.value = false
+  if (index === 0 || index === 1) void transfer(index === 0 ? 'save' : 'copy')
+}
+async function menu(e: MouseEvent) {
+  if (!props.result || !anchor.value || transferring.value) return
+  if (fallback.value) return choose(-1)
+  const rect = anchor.value.getBoundingClientRect()
+  const popup = e.type === 'contextmenu'
+  const x = popup ? e.clientX : rect.right
+  const top = popup ? e.clientY : rect.top
+  const bottom = popup ? e.clientY : rect.bottom
+  if (props.mac) {
+    try {
+      const index = await DesktopService.OpenActionMenu(0, x, top, bottom, actions.value)
+      if (index !== -2) return choose(index)
+    } catch { /* Use the in-window menu if native presentation is unavailable. */ }
+  }
+  fallback.value = true
+}
+
+let start: { id: number; x: number; y: number } | undefined
+function down(e: PointerEvent) {
+  if (!props.mac || !props.result || e.button !== 0 || e.ctrlKey) return
+  const target = e.currentTarget as HTMLElement
+  target.setPointerCapture(e.pointerId)
+  start = { id: e.pointerId, x: e.clientX, y: e.clientY }
+}
+function move(e: PointerEvent) {
+  if (!start || start.id !== e.pointerId || !(e.buttons & 1)) return
+  if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 4) return
+  start = undefined
+  const target = e.currentTarget as HTMLElement
+  target.releasePointerCapture(e.pointerId)
+  void transfer('drag')
+}
+
+onUnmounted(() => { window.clearTimeout(timer); window.clearTimeout(hideNotice) })
+defineExpose({ adjust, transfer })
 </script>
 
 <template>
   <section class="preview" aria-label="公式预览" :class="{ failed: failure }">
-    <div class="canvas">
+    <div class="canvas" :class="{ draggable: result && mac }"
+      :title="result ? (mac ? '拖出 PDF，或右键选择复制和导出' : '右键导出 PDF') : undefined"
+      @pointerdown="down" @pointermove="move" @lostpointercapture="start=undefined"
+      @contextmenu.prevent="menu">
       <img v-if="result" :src="result.image" alt="XeLaTeX 排版结果" draggable="false"
         :style="{ width: result.width * zoom / 100 + 'px', height: result.height * zoom / 100 + 'px' }">
     </div>
-    <span v-if="stale" class="stale" role="status">预览已过期</span>
+    <span v-if="notice" class="notice" :class="{ problem }" role="status">{{ notice }}</span>
+    <span v-else-if="stale" class="stale" role="status">预览已过期</span>
     <div v-if="failure" class="diagnostic" role="alert">
       <div class="summary">
         <span :title="failure.message">{{ failure.message }}</span>
@@ -40,11 +113,14 @@ defineExpose({ adjust })
       </div>
       <pre v-if="expanded" tabindex="0">{{ failure.message + '\n' + failure.log }}</pre>
     </div>
-    <div v-if="result && !expanded" class="zoom" :class="{ feedback }" role="group" aria-label="预览缩放">
+    <div v-if="result && !expanded" class="zoom" :class="{ feedback: feedback || fallback }" role="group" aria-label="预览缩放与导出">
       <button :disabled="zoom<=25" aria-label="缩小" @click="adjust(-1)">−</button>
       <button title="恢复实际大小" aria-live="polite" @click="adjust(0)">{{ zoom }}%</button>
       <button :disabled="zoom>=400" aria-label="放大" @click="adjust(1)">+</button>
+      <button ref="anchor" title="导出预览" aria-label="导出预览" aria-haspopup="menu" :disabled="transferring"
+        @click="menu">⋯</button>
     </div>
+    <ActionMenu v-if="fallback && anchor" :anchor="anchor" :items="actions" @choose="choose" @close="fallback=false" />
   </section>
 </template>
 
@@ -58,11 +134,18 @@ defineExpose({ adjust })
 }
 .canvas { position: absolute; inset: 0; display: flex; overflow: auto; color-scheme: light; }
 .canvas img { margin: auto; flex: none; height: auto; }
-.stale, .diagnostic {
+.canvas.draggable { cursor: grab; }
+.canvas.draggable:active { cursor: grabbing; }
+.stale, .diagnostic, .notice {
   position: absolute; background: color-mix(in srgb, var(--surface) 96%, transparent);
   font-size: 11px; box-shadow: 0 1px 4px #0002;
 }
 .stale { right: 7px; top: 7px; border-radius: 5px; padding: 2px 6px; color: var(--muted); }
+.notice {
+  left: 50%; top: 7px; transform: translateX(-50%); width: max-content; max-width: 94%;
+  padding: 3px 8px; border-radius: 5px; overflow-wrap: anywhere; pointer-events: none;
+}
+.notice.problem { color: var(--danger); }
 .diagnostic { bottom: 0; width: 100%; max-height: 90%; display: flex; flex-direction: column; }
 .summary { padding: 3px 6px 3px 9px; display: flex; align-items: center; gap: 5px; }
 .summary span {

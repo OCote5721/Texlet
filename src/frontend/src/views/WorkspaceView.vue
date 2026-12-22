@@ -18,6 +18,7 @@ const { busy, cancelling, preview: result, stale, failure, compile, cancel } = u
 
 function command(action: string) {
   switch (action) {
+    case 'save': case 'copy': void preview.value?.transfer(action); break
     case 'compile': void compile(); break
     case 'preamble': editor.value?.toggle(); break
     case 'zoom-in': preview.value?.adjust(1); break
@@ -33,6 +34,8 @@ function shortcut(e: KeyboardEvent) {
   if (e.metaKey !== (platform.value === 'darwin')) return
   let action: string
   if (!e.shiftKey && e.key === 'Enter') action = 'compile'
+  else if (!e.shiftKey && e.key.toLowerCase() === 's') action = 'save'
+  else if (platform.value === 'darwin' && e.shiftKey && e.key.toLowerCase() === 'c') action = 'copy'
   else if (e.key === '+' || e.key === '=') action = 'zoom-in'
   else if (!e.shiftKey && e.key === '-') action = 'zoom-out'
   else if (!e.shiftKey && e.key === '0') action = 'zoom-reset'
@@ -54,7 +57,7 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut, true))
 <template>
   <main class="workbench">
     <div class="panels">
-      <FormulaPreview ref="preview" :result="result" :stale="stale" :failure="failure"
+      <FormulaPreview ref="preview" :result="result" :stale="stale" :mac="platform==='darwin'" :failure="failure"
         @locate="(section, line) => editor?.locate(section, line)" />
       <SourceEditor ref="editor" :math="mode !== 'Text'" v-model:source="body" v-model:preamble="preamble" />
     </div>

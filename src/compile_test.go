@@ -114,6 +114,10 @@ func TestDesktopCompileLocal(t *testing.T) {
 	s.prefs.XeLaTeXPath = ""
 	result := s.Compile(ctx, req)
 	check(result, false)
+	initial, err := s.previewPDF(ctx, result.ResultID)
+	if err != nil || result.ResultID == 0 || !bytes.Equal(initial, s.jobs.sessions[w].output.data) || bytes.Equal(initial, s.jobs.sessions[w].latest.PDF) {
+		t.Fatal("expected a prepared outlined PDF", err)
+	}
 	second := req
 	second.Color = "#ffffff"
 	second.Body = `\begin{pmatrix}1&2\\3&4\end{pmatrix}`
@@ -134,6 +138,22 @@ func TestDesktopCompileLocal(t *testing.T) {
 	}
 	if !bytes.HasPrefix(s.jobs.sessions[w].latest.PDF, []byte("%PDF-")) {
 		t.Fatal("missing vector PDF")
+	}
+	if got, err := s.previewPDF(ctx, result.ResultID); err != nil || !bytes.Equal(got, initial) {
+		t.Fatal("failed compile or another window changed the export", err)
+	}
+	s.prefs.ExportFormat = "pdf"
+	if got, err := s.previewPDF(ctx, result.ResultID); err != nil || !bytes.Equal(got, s.jobs.sessions[w].latest.PDF) {
+		t.Fatal("did not switch to plain PDF", err)
+	}
+	s.prefs.ExportScale = 150
+	s.prefs.IncludeBackground = true
+	scaled, err := s.previewPDF(ctx, result.ResultID)
+	if err != nil || bytes.Equal(scaled, s.jobs.sessions[w].latest.PDF) {
+		t.Fatal("did not apply changed export settings", err)
+	}
+	if got, err := s.previewPDF(ctx, result.ResultID); err != nil || !bytes.Equal(got, scaled) {
+		t.Fatal("did not reuse the scaled PDF", err)
 	}
 
 	// Cancel a real in-flight process without waiting for the XeLaTeX timeout.
