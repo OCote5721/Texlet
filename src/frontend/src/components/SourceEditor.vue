@@ -81,7 +81,7 @@ defineExpose({ toggle })
 .preamble {
   flex: none; overflow: hidden; height: var(--preamble-height);
   /* Give the first line and both borders priority over vertical padding. */
-  --pane-inset: clamp(0px, (var(--preamble-height) - 23px) / 2, 8px);
+  --pane-inset: clamp(0px, (var(--preamble-height) - 18px) / 2, 2px);
 }
 .preamble > .text-pane { height: 100%; }
 .body { flex: 1; }

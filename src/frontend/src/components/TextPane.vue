@@ -43,13 +43,14 @@ onBeforeUnmount(() => view?.destroy())
   border: 1px solid var(--border); border-radius: 5px; background: var(--input);
 }
 .text-pane:focus-within { border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
+[data-platform='darwin'] .text-pane { --editor-font: Monaco, Menlo; }
 .text-pane :deep(.cm-editor) { height: 100%; outline: none; }
 .text-pane :deep(.cm-scroller) {
-  font: 14px/21px ui-monospace, Menlo, Consolas, monospace;
+  font: 12px/16px var(--editor-font, Consolas), ui-monospace, monospace;
   overscroll-behavior: none; overflow: auto;
 }
-.text-pane :deep(.cm-content) { padding: var(--pane-inset, 8px) 0; caret-color: var(--accent); }
-.text-pane :deep(.cm-line) { padding: 0 9px; }
+.text-pane :deep(.cm-content) { padding: var(--pane-inset, 2px) 0; caret-color: var(--accent); }
+.text-pane :deep(.cm-line) { padding: 0 5px; }
 .text-pane :deep(.cm-gutters) {
   color: var(--muted); font-size: 11px;
   background: color-mix(in srgb, var(--panel) 52%, var(--input));

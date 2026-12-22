@@ -27,7 +27,10 @@ func lines(s string) []string {
 	return strings.Split(strings.ReplaceAll(s, "\r", "\n"), "\n")
 }
 
-const paperWidthBP = 2400
+const (
+	paperWidthBP  = 2400
+	paperHeightBP = 792
+)
 
 func prepare(s Source) (document, error) {
 	if strings.TrimSpace(s.Body) == "" {
@@ -36,7 +39,8 @@ func prepare(s Source) (document, error) {
 	content := lines(s.Preamble)
 	d := document{preambleEnd: len(content)}
 	content = append(content, `\pagestyle{empty}`, `\begin{document}`,
-		fmt.Sprintf(`\special{papersize=%dbp,792bp}%%`, paperWidthBP))
+		`\typeout{TEXLET-SIZE=\csname f@size\endcsname}`,
+		fmt.Sprintf(`\special{papersize=%dbp,%dbp}%%`, paperWidthBP, paperHeightBP))
 	if s.Color != "" && s.Color != "#000000" {
 		if len(s.Color) != 7 || s.Color[0] != '#' {
 			return document{}, errors.New("颜色应为 #RRGGBB")

@@ -20,6 +20,7 @@ import (
 // the original page. Align and Text deliberately have no single baseline.
 type Page struct {
 	PDF        []byte
+	BaseSizePT float64
 	BaselineBP *float64
 }
 
@@ -125,11 +126,28 @@ func (x XeLaTeX) Typeset(ctx context.Context, s Source) (Page, string, error) {
 	if err != nil {
 		return Page{}, log, err
 	}
+	size, err := documentSize(log)
+	if err != nil {
+		return Page{}, log, err
+	}
 	data, err := readPDF(filepath.Join(dir, "formula.pdf"))
 	if err != nil {
 		return Page{}, log, err
 	}
-	return Page{data, baseline}, log, nil
+	return Page{PDF: data, BaseSizePT: size, BaselineBP: baseline}, log, nil
+}
+
+// Query the effective LaTeX size, including custom classes and e.g. 10.95pt
+// for article's 11pt option, rather than guessing it from the preamble.
+var sizeMarker = regexp.MustCompile(`(?m)^TEXLET-SIZE=([0-9]+(?:\.[0-9]+)?)\s*$`)
+
+func documentSize(log string) (float64, error) {
+	if match := sizeMarker.FindStringSubmatch(log); match != nil {
+		if size, err := strconv.ParseFloat(match[1], 64); err == nil && size > 0 {
+			return size, nil
+		}
+	}
+	return 0, errors.New("无法读取导言区生效的字号")
 }
 
 var pageSummary = regexp.MustCompile(`(?m)^Output written on formula\.pdf \(1 page[),]`)
