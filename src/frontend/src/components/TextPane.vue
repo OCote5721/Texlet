@@ -28,7 +28,8 @@ onMounted(() => { if (props.autofocus) field.value?.focus() })
   overflow: hidden; border: 1px solid var(--border); border-radius: 8px;
   background: var(--input); font: 14px/21px ui-monospace, Menlo, Consolas, monospace;
 }
-.text-pane:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.text-pane:focus-within { border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
+.text-pane:has(textarea:focus-visible) .gutter { color: var(--text); }
 .gutter {
   overflow: hidden; min-width: 34px; text-align: right; color: var(--muted);
   font-size: 11px; background: color-mix(in srgb, var(--panel) 52%, var(--input));

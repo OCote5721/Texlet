@@ -34,6 +34,7 @@ input:not([type='checkbox']), textarea, [contenteditable='true'], pre,
 
 .app-shell {
   color-scheme: light;
+  --preview-paper: #f5f5f3;
   --task-fill: #fff;
   --task-edge: #d2d1ce;
   --task-shadow: #201e1910;
@@ -74,6 +75,7 @@ input:not([type='checkbox']), textarea, [contenteditable='true'], pre,
 .app-shell[data-theme='light'] { color-scheme: light; }
 .app-shell[data-theme='dark'] {
   color-scheme: dark;
+  --preview-paper: #b8b8b8;
   --task-fill: #363533;
   --task-edge: #504f4c;
   --task-shadow: #0003;
@@ -106,6 +108,7 @@ input:not([type='checkbox']), textarea, [contenteditable='true'], pre,
 @media (prefers-color-scheme: dark) {
   .app-shell[data-theme='system'] {
     color-scheme: dark;
+    --preview-paper: #b8b8b8;
     --task-fill: #363533;
     --task-edge: #504f4c;
     --task-shadow: #0003;

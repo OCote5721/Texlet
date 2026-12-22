@@ -16,13 +16,16 @@ const modes = ['Align','Display','Inline','Text']
 
 <style scoped>
 .mode-row, .segments { display: flex; align-items: center; }
-.mode-row { gap: 10px; }
-.mode-row button { font-size: 13px; padding: 0 4px; line-height: 22px; border: 0; }
-.auto { min-width: 45px; color: var(--muted); box-shadow: inset 0 0 0 1px var(--border); background: transparent; }
+.mode-row { gap: 8px; }
+.mode-row button {
+  min-height: 0; height: 22px; font-size: 12px; padding: 0 4px;
+  line-height: 18px; border: 0; border-radius: 5px;
+}
+.auto { min-width: 40px; color: var(--muted); box-shadow: inset 0 0 0 1px var(--border); background: transparent; }
 .auto[aria-pressed=true] { background: var(--accent); color: white; box-shadow: none; }
-.segments { flex: 1; background: var(--control); padding: 2px; border-radius: 8px; }
-.segments button { flex: 1; background: transparent; }
+.segments { flex: 1; background: var(--control); padding: 1px; border-radius: 6px; }
+.segments button { flex: 1; height: 20px; background: transparent; }
 .segments button[aria-pressed=true] {
-  font-weight: 550; background: var(--selected); box-shadow: 0 1px 3px #0002, 0 0 0 .5px #0001;
+  font-weight: 500; background: var(--selected); box-shadow: 0 1px 1px #0002;
 }
 </style>
