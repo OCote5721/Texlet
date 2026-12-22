@@ -24,6 +24,8 @@ wails3 package
 
 日常试用请打开 `release/TeXlet.app`。普通构建和打包只更新 `tmp/bin/`。本地提交后，在 `src/` 重新执行 `wails3 package` 和 `node build/promote.mjs` 才会更新当前验收包。历史批次保存在 `archive/`，同批复打与补包见[本地交付](docs/DELIVERY.md)。
 
+编译核心目前仅供独立测试。在安装了 XeLaTeX、amsmath、amssymb 和 xcolor 的 Mac 上，可在 `src/` 运行 `TEXLET_TEST_XELATEX=1 go test -count=1 -race -v ./internal/tex`。普通测试无需安装 TeX。仅使用内置可信样例，隔离方案尚未完成。
+
 | 平台 | 当前用途 | 构建和验证边界 |
 | --- | --- | --- |
 | macOS 13+ | P0 · ARM64 本机试用与原版对照 | 本机打包 TeXlet.app，临时签名，未经公证 |

@@ -2,6 +2,10 @@
 
 ## 未发布 · TeXlet 0.1.0 DEV
 
+### 内部开发
+
+- Step 3.1 新增独立的 XeLaTeX 首轮排版与错误定位测试。尚未接入桌面应用，Build 3 验收包保持不变。
+
 ### Build 3
 
 - 同步 WailsDesktopStarter 0.1.1 本地交付工具，隔离日常构建和验收包，记录校验值并归档历史批次。沿用 Build 3。
