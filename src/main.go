@@ -62,13 +62,14 @@ var product Product
 var revision, builtAt string // Set by the linker for DEV builds.
 
 type DesktopService struct {
-	app                            *application.App
-	window, preferences, trayPopup *application.WebviewWindow
-	profile                        string
-	mica                           bool
-	mu                             sync.RWMutex
-	prefs                          Settings
-	startupWarning                 string
+	app                    *application.App
+	preferences, trayPopup *application.WebviewWindow
+	editors                editorWindows
+	profile                string
+	mica                   bool
+	mu                     sync.RWMutex
+	prefs                  Settings
+	startupWarning         string
 }
 
 func main() {
@@ -88,13 +89,7 @@ func main() {
 	if err != nil {
 		s.startupWarning = "未能读取设置，正在使用默认值。" + err.Error()
 	}
-	show := func() {
-		if s.window != nil {
-			s.window.UnMinimise()
-			s.window.Show()
-			s.window.Focus()
-		}
-	}
+	show := s.showEditor
 	var icon []byte
 	if runtime.GOOS != "darwin" {
 		icon = appIcon
@@ -110,18 +105,17 @@ func main() {
 	})
 	s.app = app
 	size := readWindowSize(s.profile)
-	options := application.WebviewWindowOptions{
-		Title: product.Name, Width: size.Width, Height: size.Height, MinWidth: minWidth, MinHeight: minHeight,
-		URL:              "/",
+	s.editors.size = size
+	s.editors.options = application.WebviewWindowOptions{
+		MinWidth: minWidth, MinHeight: minHeight,
 		Windows:          application.WindowsWindow{Theme: windowsTheme(s.prefs.Theme), DisableMenu: true, CustomTheme: windowsThemeSettings()},
 		BackgroundColour: initialBackgroundColour(s.prefs.Theme),
 	}
-	s.mica = configureBackdrop(&options)
-	win := app.Window.NewWithOptions(options)
-	s.window = win
-	restoreFrame(win, size)
+	s.mica = configureBackdrop(&s.editors.options)
+	s.createEditor()
 	s.rememberSize(size)
-
+	options := s.editors.options
+	options.Name = "settings"
 	options.Title, options.URL, options.Hidden = "设置", "/?settings", true
 	options.Width, options.Height = 500, 410
 	options.MinWidth, options.MinHeight = 420, 360
@@ -129,19 +123,6 @@ func main() {
 	s.preferences.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		e.Cancel()
 		application.InvokeAsync(func() { s.preferences.Hide() })
-	})
-	closeWindow := func() {
-		if product.Tray && s.Settings().HideOnClose {
-			win.Hide()
-		} else {
-			app.Quit()
-		}
-	}
-	// The tray may own a second hidden window. Closing only the main
-	// window would leave the process running without a usable UI.
-	win.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		e.Cancel()
-		application.InvokeAsync(closeWindow)
 	})
 	if runtime.GOOS == "darwin" {
 		menu := app.NewMenu()
@@ -151,7 +132,8 @@ func main() {
 		mainMenu.Add("隐藏 " + product.Name).SetAccelerator("CmdOrCtrl+h").SetRole(application.Hide)
 		mainMenu.Add("退出 " + product.Name).SetAccelerator("CmdOrCtrl+q").OnClick(func(*application.Context) { app.Quit() })
 		file := menu.AddSubmenu("文件")
-		file.Add("显示主窗口").OnClick(func(*application.Context) { show() })
+		file.Add("新建公式").SetAccelerator("CmdOrCtrl+n").OnClick(func(*application.Context) { s.NewEditor() })
+		file.Add("显示编辑窗口").OnClick(func(*application.Context) { show() })
 		file.Add("关闭窗口").SetAccelerator("CmdOrCtrl+w").OnClick(func(*application.Context) {
 			if current := app.Window.Current(); current != nil {
 				current.Close()
@@ -163,8 +145,8 @@ func main() {
 		view := menu.AddSubmenu("显示")
 		addCommand := func(label, shortcut, command string) {
 			view.Add(label).SetAccelerator(shortcut).OnClick(func(*application.Context) {
-				if app.Window.Current() == win {
-					win.EmitEvent("workspace:command", command)
+				if win := app.Window.Current(); win != nil && s.editors.contains(win) {
+					win.DispatchWailsEvent(&application.CustomEvent{Name: "workspace:command", Data: command})
 				}
 			})
 		}
@@ -173,6 +155,13 @@ func main() {
 		addCommand("放大预览", "CmdOrCtrl+plus", "zoom-in")
 		addCommand("缩小预览", "CmdOrCtrl+-", "zoom-out")
 		addCommand("恢复预览原始大小", "CmdOrCtrl+0", "zoom-reset")
+		// Give AppKit a Windows menu so it can list and switch between editors.
+		windows := menu.AddSubmenu("窗口")
+		menu.FindByLabel("窗口").SetRole(application.WindowMenu)
+		windows.Add("最小化").SetRole(application.Minimise).SetAccelerator("CmdOrCtrl+m")
+		windows.Add("缩放").SetRole(application.Zoom)
+		windows.AddSeparator()
+		windows.Add("全部移到前面").SetRole(application.BringAllToFront)
 		app.Menu.SetApplicationMenu(menu)
 		app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) { show() })
 	}

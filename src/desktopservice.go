@@ -10,7 +10,9 @@ func (s *DesktopService) OpenSettings(about bool) {
 
 func (s *DesktopService) SyncAppearance() {
 	theme := s.Settings().Theme
-	s.applyTheme(s.window, theme)
+	for _, win := range s.editors.snapshot() {
+		s.applyTheme(win, theme)
+	}
 	s.applyTheme(s.preferences, theme)
 }
 

@@ -1,44 +1,61 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { EditorView } from '@codemirror/view'
+import { changeLanguage, texState } from '../texEditor'
 
-const props = defineProps<{ label: string; autofocus?: boolean }>()
-const value = defineModel<string>({required: true})
-const field = ref<HTMLTextAreaElement>()
-const scroll = ref(0)
-const lines = computed(() => value.value.split('\n').length)
+const props = defineProps<{ label: string; autofocus?: boolean; math?: boolean }>()
+const value = defineModel<string>({ required: true })
+const host = ref<HTMLElement>()
+let view: EditorView | undefined
 
-onMounted(() => { if (props.autofocus) field.value?.focus() })
+function state() {
+  return texState(value.value, !!props.math, [
+    EditorView.contentAttributes.of({
+      'aria-label': props.label, 'aria-multiline': 'true', spellcheck: 'false',
+      autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off',
+    }),
+    EditorView.updateListener.of(update => {
+      if (update.docChanged) value.value = update.state.doc.toString()
+    }),
+  ])
+}
+onMounted(() => {
+  view = new EditorView({ state: state(), parent: host.value })
+  if (props.autofocus) view.focus()
+})
+watch(() => props.math, () => {
+  view?.dispatch({ effects: changeLanguage(!!props.math) })
+})
+watch(value, next => {
+  // Only a replacement from outside the editor should reset its history.
+  if (view && next !== view.state.doc.toString()) view.setState(state())
+})
+onBeforeUnmount(() => view?.destroy())
 </script>
 
 <template>
-  <div class="text-pane">
-    <div class="gutter" aria-hidden="true">
-      <div :style="{transform: 'translateY(-' + scroll + 'px)'}">
-        <div v-for="n in lines" :key="n">{{n}}</div>
-      </div>
-    </div>
-    <textarea ref="field" v-model="value" :aria-label="label" wrap="off" spellcheck="false"
-      autocapitalize="off" autocomplete="off" autocorrect="off" @scroll="scroll=field?.scrollTop ?? 0" />
-  </div>
+  <div ref="host" class="text-pane" />
 </template>
 
 <style scoped>
 .text-pane {
-  display: flex; min-height: 0; min-width: 0;
-  overflow: hidden; border: 1px solid var(--border); border-radius: 5px;
-  background: var(--input); font: 14px/21px ui-monospace, Menlo, Consolas, monospace;
+  min-height: 0; min-width: 0; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 5px; background: var(--input);
 }
 .text-pane:focus-within { border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
-.text-pane:has(textarea:focus-visible) .gutter { color: var(--text); }
-.gutter {
-  overflow: hidden; min-width: 34px; text-align: right; color: var(--muted);
-  font-size: 11px; background: color-mix(in srgb, var(--panel) 52%, var(--input));
+.text-pane :deep(.cm-editor) { height: 100%; outline: none; }
+.text-pane :deep(.cm-scroller) {
+  font: 14px/21px ui-monospace, Menlo, Consolas, monospace;
+  overscroll-behavior: none; overflow: auto;
+}
+.text-pane :deep(.cm-content) { padding: var(--pane-inset, 8px) 0; caret-color: var(--accent); }
+.text-pane :deep(.cm-line) { padding: 0 9px; }
+.text-pane :deep(.cm-gutters) {
+  color: var(--muted); font-size: 11px;
+  background: color-mix(in srgb, var(--panel) 52%, var(--input));
   border-right: 1px solid var(--divider);
 }
-.gutter > div { padding: var(--pane-inset, 8px) 8px 0; }
-.text-pane textarea {
-  width: 0; min-height: 0; flex: 1; resize: none; padding: var(--pane-inset, 8px) 10px; background: transparent;
-  font: inherit; border: none; outline: none; tab-size: 2; color: var(--text);
-  white-space: pre; overflow: auto; overscroll-behavior: none; caret-color: var(--accent);
-}
+.text-pane :deep(.cm-lineNumbers .cm-gutterElement) { min-width: 28px; padding-inline: 6px; }
+.text-pane:focus-within :deep(.cm-gutters) { color: var(--text); }
+.text-pane :deep(.cm-matchingBracket) { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 </style>

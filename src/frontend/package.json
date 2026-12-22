@@ -7,11 +7,18 @@
     "dev": "vite",
     "build:dev": "vue-tsc && vite build --minify false --mode development",
     "build": "vue-tsc && vite build --mode production",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types --test tests/texEditor.test.mjs"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/legacy-modes": "^6.5.5",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.4",
     "@fluentui/tokens": "1.0.0-alpha.25",
     "@fluentui/web-components": "3.2.7",
+    "@lezer/highlight": "^1.2.5",
     "@wailsio/runtime": "3.0.0",
     "vue": "^3.2.45"
   },

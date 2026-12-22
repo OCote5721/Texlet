@@ -9,7 +9,13 @@ import (
 	"runtime"
 )
 
+const defaultPreamble = `\documentclass[10pt]{article}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}`
+
 type Settings struct {
+	DefaultPreamble   string `json:"defaultPreamble"`
 	ExportFormat      string `json:"exportFormat"`
 	ExportScale       int    `json:"exportScale"`
 	IncludeBackground bool   `json:"includeBackground"`
@@ -19,7 +25,11 @@ type Settings struct {
 }
 
 func defaults() Settings {
-	return Settings{ExportFormat: "pdf-outlined", ExportScale: 100, EmbedSource: true, Theme: "system", HideOnClose: product.Tray}
+	return Settings{
+		DefaultPreamble: defaultPreamble,
+		ExportFormat:    "pdf-outlined", ExportScale: 100, EmbedSource: true,
+		Theme: "system", HideOnClose: product.Tray,
+	}
 }
 
 func (s *DesktopService) DefaultSettings() Settings { return defaults() }
@@ -90,6 +100,7 @@ func (s *DesktopService) SaveSettings(v Settings) error {
 	}
 	s.mu.Unlock()
 	if err == nil {
+		s.SyncAppearance()
 		s.app.Event.Emit("settings:changed", v)
 	}
 	return err

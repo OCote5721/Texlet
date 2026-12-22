@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue'
+defineProps<{ sample: boolean }>()
 const zoom = ref(100)
 const feedback = ref(false)
 let timer: number | undefined
@@ -17,7 +18,7 @@ defineExpose({ adjust })
 <template>
   <section class="preview" aria-label="静态公式预览">
     <div class="canvas">
-      <img src="/sample.svg" alt="E 等于 m c 平方" draggable="false" :style="{width: zoom + 'px'}">
+      <img v-if="sample" src="/sample.svg" alt="E 等于 m c 平方" draggable="false" :style="{width: zoom + 'px'}">
     </div>
     <div class="zoom" :class="{ feedback }" role="group" aria-label="预览缩放">
       <button :disabled="zoom<=25" aria-label="缩小" @click="adjust(-1)">−</button>

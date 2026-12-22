@@ -25,7 +25,11 @@ func (s *DesktopService) openActionMenu(session int, right, top, bottom float64,
 	payload := C.CString(string(data))
 	defer C.free(unsafe.Pointer(payload))
 	return application.InvokeSyncWithResult(func() int {
-		return int(C.showTeXletActionMenu(s.window.NativeWindow(), C.int(session), C.double(right), C.double(top), C.double(bottom), payload))
+		parent := s.app.Window.Current()
+		if parent == nil {
+			return -2
+		}
+		return int(C.showTeXletActionMenu(parent.NativeWindow(), C.int(session), C.double(right), C.double(top), C.double(bottom), payload))
 	})
 }
 
@@ -57,7 +61,7 @@ func (s *DesktopService) confirmAction(title, message, confirm, cancel, alternat
 		}
 		parent := s.app.Window.Current()
 		if parent == nil {
-			parent = s.window
+			parent = s.preferences
 		}
 		C.showTeXletAlert(parent.NativeWindow(), t, m, yes, no, alt, info, C.uintptr_t(handle))
 	})

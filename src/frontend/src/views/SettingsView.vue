@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { Product, Settings } from '../bridge'
+import TextPane from '../components/TextPane.vue'
 import SelectMenu from '../components/SelectMenu.vue'
 import SettingNumber from '../components/SettingNumber.vue'
 import ToggleRow from '../components/ToggleRow.vue'
@@ -16,8 +17,12 @@ const formats = [
   {value:'pdf', label:'PDF'},
   {value:'png', label:'PNG'},
 ]
-const tabs = computed(()=>props.app.tray ? ['常规','外观','导出','关于'] : ['外观','导出','关于'])
+const tabs = computed(()=>props.app.tray ? ['常规','外观','编辑','导出','关于'] : ['外观','编辑','导出','关于'])
 if (!tabs.value.includes(section.value)) section.value='外观'
+const preamble = ref(props.settings.defaultPreamble)
+watch(() => props.settings.defaultPreamble, (next, previous) => {
+  if (preamble.value === previous) preamble.value = next
+})
 const pivot=ref<HTMLElement>()
 const line=ref<HTMLElement>()
 const index=computed(()=>tabs.value.indexOf(section.value))
@@ -57,6 +62,15 @@ const leaving=useCrossfade(section,key=>document.getElementById('pane-'+key),
             </div>
           </div>
         </template>
+        <template v-else-if="key==='编辑'">
+          <h2>默认导言区</h2>
+          <TextPane v-model="preamble" label="默认导言区" class="default-preamble" />
+          <div class="setting-row">
+            <span class="setting-note subtle">保存后仅用于新窗口</span>
+            <button :disabled="saving || preamble===settings.defaultPreamble"
+              @click="$emit('save',{...settings, defaultPreamble:preamble})">保存导言区</button>
+          </div>
+        </template>
         <template v-else-if="key==='导出'">
           <h2>导出偏好</h2>
           <div class="settings-group">
@@ -94,3 +108,7 @@ const leaving=useCrossfade(section,key=>document.getElementById('pane-'+key),
     </div>
   </div>
 </template>
+
+<style scoped>
+.default-preamble { height: clamp(100px, 100vh - 250px, 260px); }
+</style>

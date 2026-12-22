@@ -6,11 +6,10 @@ import ModeSelector from '../components/ModeSelector.vue'
 import FormulaControls from '../components/FormulaControls.vue'
 
 const platform = inject<Ref<string>>('platform')!
-const body = ref('E=mc^2')
-const preamble = ref(String.raw`\documentclass[10pt]{article}
-\usepackage{amsmath}
-\usepackage{amssymb}
-\usepackage{xcolor}`)
+const props = defineProps<{ initialPreamble: string; sample: boolean }>()
+// One independent draft per WebView. Settings only seed new sessions.
+const body = ref(props.sample ? 'E=mc^2' : '')
+const preamble = ref(props.initialPreamble)
 const mode = ref('Display')
 const auto = ref(false)
 const size = ref(20)
@@ -48,8 +47,8 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
 <template>
   <main class="workbench">
     <div class="panels">
-      <FormulaPreview ref="preview" />
-      <SourceEditor ref="editor" v-model:source="body" v-model:preamble="preamble" />
+      <FormulaPreview ref="preview" :sample="sample" />
+      <SourceEditor ref="editor" :math="auto || mode !== 'Text'" v-model:source="body" v-model:preamble="preamble" />
     </div>
     <ModeSelector v-model:mode="mode" v-model:auto="auto" />
     <FormulaControls v-model:size="size" v-model:color="color" />

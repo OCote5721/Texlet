@@ -2,13 +2,13 @@
 
 ## 已实现的桌面基线
 
-Go 模块 `texlet.local/app` 使用 Wails 3.0.0，前端为 Vue 3、TypeScript 和 Vite。macOS 启用 CGO 与 AppKit，Windows 关闭 CGO，使用 WebView2。单实例应用创建一个主窗口和一个可复用的设置窗口，托盘关闭。以下路径相对仓库根目录或 src。
+Go 模块 `texlet.local/app` 使用 Wails 3.0.0，前端为 Vue 3、TypeScript 和 Vite。macOS 启用 CGO 与 AppKit，Windows 关闭 CGO，使用 WebView2。单实例应用支持多个公式编辑窗口和一个可复用的设置窗口，托盘关闭。以下路径相对仓库根目录或 src。
 
 ### 从启动读到页面
 
 1. `src/main.go` 通过 go:embed 读取 app.json。系统配置根目录由 os.UserConfigDir 返回，子目录采用应用标识符。读取配置后创建单实例应用、WebView、系统菜单及可选托盘。
 2. `src/frontend/src/main.ts` 根据 URL 装载主窗口或 Windows 托盘浮窗。App.vue 通过 bridge.ts 访问 DesktopService，获取应用信息和设置。托盘窗口只加载 TrayMenu.vue。
-3. `src/frontend/src/views/` 提供工作区和设置视图。App.vue 以 ?settings 区分设置窗口。组件共享 platform 注入及 CSS 变量。设置界面把更改发给 App.vue，保存成功后更新界面。主窗口收到 settings:changed 后重新读取设置并同步原生外观。当前工作区只在 Vue 中保存临时输入，矢量样本由 LaTeX 与 dvisvgm 离线生成。
+3. `src/frontend/src/views/` 提供工作区和设置视图。App.vue 以 ?settings 区分设置窗口。组件共享 platform 注入及 CSS 变量。设置界面把更改发给 App.vue，保存成功后更新界面。Go 同步原生外观并广播 settings:changed。WorkspaceView 在挂载时复制一次默认导言区。每份临时草稿及其模式、字号、颜色和缩放只在当前 WebView 内存中维护。正文与导言区各有自己的 CodeMirror EditorState，折叠不销毁历史。矢量样本由 LaTeX 与 dvisvgm 离线生成。
 4. `src/settings.go` 用默认值补齐旧记录，检查主题、导出格式及比例后向同一目录临时文件写入，刷新并替换 settings.json。失败时保留旧状态并在界面提示。配置损坏时使用默认值，在用户主动保存前不重写原文件。
 
 ### 平台边界
@@ -22,7 +22,7 @@ Go 模块 `texlet.local/app` 使用 Wails 3.0.0，前端为 Vue 3、TypeScript �
 | tray.go 与 tray_* | 单击显示主窗口，菜单可打开设置，退出调用应用退出入口 |
 | tray_windows.go | 独立的 Acrylic 浮窗、焦点收起和屏幕边缘定位。按住 Shift 右击可使用原生托盘菜单 |
 
-window.go 在退出时独立保存主窗口的上一次正常尺寸到 window.json。关闭菜单作用于当前活动窗口，关闭设置只隐藏该窗口。主窗口的关闭按钮与关闭菜单共用 closeWindow。启用后台保留时只隐藏主窗口，其他情况显式退出。不要依赖隐藏托盘浮窗自行销毁。
+window.go 管理编辑窗口列表和本次进程内单调递增的编号。每个编辑窗口有单独的 URL 参数 editor 和名称，首窗编号为 1。macOS 显示菜单通过 DispatchWailsEvent 定向发送到活动编辑窗口，设置窗口不接收编辑操作。关闭设置只隐藏它，关闭编辑窗口只丢弃对应草稿。最后一个编辑窗口关闭时按托盘策略隐藏或退出，退出时保存最近一次正常调整的窗口尺寸至 window.json。
 
 ### 生成物与开发模式
 
@@ -31,7 +31,7 @@ window.go 在退出时独立保存主窗口的上一次正常尺寸到 window.js
 - build/metadata.mjs 读取 app.json，在产物目录生成 plist 或 Windows 资源数据，不要将生成结果回填到源码。Windows 的 syso 按架构生成并由 Git 忽略。
 - DEV 渠道通过 Go 链接参数写入本次构建时间及 Git 短提交号，关于页按本地时间显示。源码包缺少 Git 信息时仅显示构建时间。Build 只按验收批次递增，规则见 AGENTS.md。
 
-## 目标架构（待实现）
+## 编译核心的目标架构（待实现）
 
 **单进程、多窗口。** Go 主进程共享编译调度、全局偏好、文件转换与系统交互。每个编辑窗口有独立会话。Vue 负责输入、预览、快捷键和焦点，不持有其他窗口的草稿。未来的编译进程只处理单次请求。业务逻辑放入可独立测试的 Go 包，Wails 绑定只暴露界面需要的操作。
 

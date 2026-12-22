@@ -4,4 +4,6 @@
 
 本次修改包括拆分桌面服务、去除下载与账号业务、替换示例资源、增加独立设置、页面示例和动态构建元数据。来源信息保留在本文件，不作为应用品牌显示。
 
+CodeMirror 6、Lezer 及相关依赖的 MIT 许可和版权声明见 [editor-licenses.txt](src/frontend/public/editor-licenses.txt)，随前端静态资源一同嵌入应用。
+
 第三方组件采用各自许可。Go 与前端的依赖清单见 src/go.mod 和 src/frontend/package-lock.json。对外分发前，请复核所用组件的许可、声明和对应源码提供方式。

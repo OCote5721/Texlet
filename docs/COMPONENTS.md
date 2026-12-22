@@ -2,6 +2,12 @@
 
 以下示例按 src/frontend/src/views 下的页面编写。设置控件的实际用法见 SettingsView.vue。
 
+## 公式编辑
+
+- TextPane.vue 接收 v-model 字符串、label、autofocus 和 math 属性。texEditor.ts 定义 CodeMirror 6 的语法、历史和快捷键。切换数学模式只替换语言配置，不重建编辑状态。
+- SourceEditor.vue 使用 v-show 折叠导言区。正文和导言区独立维护光标、滚动和撤销历史。
+- WorkspaceView.vue 在窗口初始化时读取 initialPreamble。sample 标明是否为演示首窗。缩放与导言区菜单命令只发送到当前编辑窗口。
+
 ## 输入与选择
 
 ```vue

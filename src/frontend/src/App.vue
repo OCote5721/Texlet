@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, provide, ref } from 'vue'
-import { Events } from '@wailsio/runtime'
+import { computed, nextTick, onMounted, onUnmounted, provide, ref } from 'vue'
+import { Events, Window } from '@wailsio/runtime'
 import { DesktopService as desktop, type Product, type Settings } from './bridge'
 import { useFluentSettings } from './fluent/settingsFluent'
 import WarningDialog from './components/WarningDialog.vue'
@@ -10,7 +10,9 @@ import './fluent/windows-winui3.css'
 import './fluent/settings-fluent.css'
 import './shell.css'
 
-const isSettings = new URLSearchParams(location.search).has('settings')
+const query = new URLSearchParams(location.search)
+const isSettings = query.has('settings')
+const editorNumber = query.get('editor') ?? '1'
 const platform = ref('')
 provide('platform', platform)
 const app = ref<Product>()
@@ -19,6 +21,7 @@ const section = ref('外观')
 const error = ref('')
 const saving = ref(false)
 const reset = ref(false)
+const settingsGeneration = ref(0)
 const mica = ref(false)
 const shell = ref<HTMLElement>()
 const workspace = ref<InstanceType<typeof WorkspaceView>>()
@@ -41,6 +44,7 @@ async function save(next?: Settings) {
     const value = next ?? await desktop.DefaultSettings()
     await desktop.SaveSettings(value)
     prefs.value = value
+    if (!next) settingsGeneration.value++
     error.value = ''
   } catch (e) { error.value = '保存失败 · ' + String(e) }
   finally { saving.value = false }
@@ -48,16 +52,28 @@ async function save(next?: Settings) {
 
 function keyboard(e: KeyboardEvent) {
   if (e.isComposing || e.defaultPrevented || reset.value) return
-  if (platform.value !== 'darwin' && e.ctrlKey && !e.metaKey && e.key === ',' && !e.altKey && !e.shiftKey) {
+  if (platform.value === 'darwin' || !e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+  if (e.key.toLowerCase() === 'n') {
+    e.preventDefault()
+    if (!e.repeat) void desktop.NewEditor()
+  } else if (e.key.toLowerCase() === 'w') {
+    e.preventDefault()
+    if (!e.repeat) void Window.Close()
+  } else if (e.key === ',') {
     e.preventDefault()
     void desktop.OpenSettings(false)
   }
 }
 
-const offCommand = Events.On('workspace:command', e => workspace.value?.command(e.data))
+// A native menu action can arrive while the initial settings call is pending.
+const pendingCommands: string[] = []
+const offCommand = Events.On('workspace:command', e => {
+  if (isSettings) return
+  if (workspace.value) workspace.value.command(e.data)
+  else pendingCommands.push(e.data)
+})
 const offSettings = Events.On('settings:changed', e => {
   prefs.value = e.data as Settings
-  if (!isSettings) void syncChrome()
 })
 const offOpen = Events.On('settings:open', e => {
   if (!isSettings) return
@@ -72,11 +88,13 @@ onMounted(async () => {
     const [info, state, os, warning] = await Promise.all([
       desktop.Product(), desktop.Settings(), desktop.Platform(), desktop.StartupWarning()
     ])
-    document.title = isSettings ? '设置' : info.name
+    document.title = isSettings ? '设置' : info.name + '-' + editorNumber
     platform.value = os
     prefs.value = state
     app.value = info
     error.value = warning
+    await nextTick()
+    for (const action of pendingCommands.splice(0)) workspace.value?.command(action)
     await syncChrome()
   } catch (e) { error.value = String(e) }
 })
@@ -94,13 +112,13 @@ onUnmounted(() => {
     <div v-if="error" role="alert" class="alert">{{ error }}</div>
     <template v-if="app && prefs">
       <main v-if="isSettings" class="workspace">
-        <SettingsView v-model:section="section" :app="app" :settings="prefs" :saving="saving"
+        <SettingsView :key="settingsGeneration" v-model:section="section" :app="app" :settings="prefs" :saving="saving"
           visible :windows="windows" :fluent="useFluent" @save="save" @reset="reset=true"/>
       </main>
-      <WorkspaceView v-else ref="workspace" />
+      <WorkspaceView v-else ref="workspace" :initial-preamble="prefs.defaultPreamble" :sample="editorNumber === '1'" />
     </template>
     <WarningDialog v-if="reset" :platform="platform" title="恢复默认设置？"
-      message="外观和导出偏好将恢复为初始值，主窗口大小保持不变。"
+      message="外观、默认导言区和导出偏好将恢复为初始值。已打开的公式保持不变。"
       confirm-label="恢复" @cancel="reset=false" @confirm="save()"/>
   </div>
 </template>

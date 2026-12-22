@@ -99,3 +99,23 @@ func TestWindowSize(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultPreamble(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"theme":"light","exportScale":150}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readSettings(dir)
+	if err != nil || got.DefaultPreamble != defaultPreamble || got.Theme != "light" || got.ExportScale != 150 {
+		t.Fatalf("migration failed: %+v %v", got, err)
+	}
+	for _, text := range []string{"", defaultPreamble + "\n% 注释\n\\newcommand{\\R}{\\mathbb{R}}"} {
+		got.DefaultPreamble = text
+		if err := writeSettings(dir, got); err != nil {
+			t.Fatal(err)
+		}
+		if saved, err := readSettings(dir); err != nil || saved != got {
+			t.Errorf("preamble round trip: %+v %v", saved, err)
+		}
+	}
+}

@@ -1,7 +1,7 @@
 package main
 
 /*
-void restoreTeXletFrame(void*, int, int);
+void restoreTeXletFrame(void*, int, int, int);
 void applyTeXletTheme(void*, int);
 */
 import "C"
@@ -13,11 +13,11 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
-func restoreFrame(w *application.WebviewWindow, size windowSize) {
+func restoreFrame(w *application.WebviewWindow, size windowSize, offset int) {
 	var once sync.Once
 	w.OnWindowEvent(events.Mac.WebViewDidFinishNavigation, func(*application.WindowEvent) {
 		once.Do(func() {
-			application.InvokeSync(func() { C.restoreTeXletFrame(w.NativeWindow(), C.int(size.Width), C.int(size.Height)) })
+			application.InvokeSync(func() { C.restoreTeXletFrame(w.NativeWindow(), C.int(size.Width), C.int(size.Height), C.int(offset)) })
 		})
 	})
 }

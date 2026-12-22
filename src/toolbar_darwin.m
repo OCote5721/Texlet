@@ -7,12 +7,12 @@ void applyTeXletTheme(void *ptr, int theme) {
 }
 
 // Wails creates an AppKit content rect but reports the outer frame on resize.
-void restoreTeXletFrame(void *ptr, int width, int height) {
+void restoreTeXletFrame(void *ptr, int width, int height, int offset) {
     NSWindow *window = (NSWindow *)ptr;
     if (!window) return;
     NSRect work = (window.screen ?: NSScreen.mainScreen).visibleFrame;
     NSRect frame = NSMakeRect(0, 0, MIN(width, work.size.width), MIN(height, work.size.height));
-    frame.origin.x = round(NSMidX(work) - frame.size.width / 2);
-    frame.origin.y = round(NSMidY(work) - frame.size.height / 2);
+    frame.origin.x = MIN(NSMaxX(work) - frame.size.width, round(NSMidX(work) - frame.size.width / 2) + offset);
+    frame.origin.y = MAX(NSMinY(work), round(NSMidY(work) - frame.size.height / 2) - offset);
     [window setFrame:frame display:YES];
 }

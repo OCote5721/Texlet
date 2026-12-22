@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import TextPane from './TextPane.vue'
 
+defineProps<{ math: boolean }>()
 const source = defineModel<string>('source',{required:true})
 const preamble = defineModel<string>('preamble',{required:true})
 const panel = ref<HTMLElement>()
@@ -29,7 +30,10 @@ function toggle() {
   if (height.value) {
     previous = height.value
     height.value = 0
-  } else resize(Math.max(21, previous))
+  } else {
+    // A queued menu command can run before the first ResizeObserver measurement.
+    height.value = Math.max(21, previous)
+  }
 }
 function start(e: PointerEvent) {
   if (e.button !== 0 || pointer !== null) return
@@ -68,7 +72,7 @@ defineExpose({ toggle })
       @pointercancel="finish" @lostpointercapture="finish" @dblclick="toggle"
       @keydown.enter.prevent="toggle" @keydown.space.prevent="toggle"
       @keydown.down.prevent="resize(displayed+24)" @keydown.up.prevent="resize(displayed-24)" />
-    <TextPane v-model="source" class="body" label="公式正文" autofocus />
+    <TextPane v-model="source" class="body" label="公式正文" :math="math" autofocus />
   </section>
 </template>
 
