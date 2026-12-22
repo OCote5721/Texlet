@@ -64,7 +64,7 @@ done
 
 ## 项目资料
 
-- [产品与工作流](docs/PRODUCT.md) · [路线图](docs/ROADMAP.md) · [兼容性研究](docs/COMPATIBILITY.md)
+- [产品与工作流](docs/PRODUCT.md) · [路线图](docs/ROADMAP.md) · [LaTeXiT 功能对照](docs/FEATURE_PARITY.md) · [兼容性研究](docs/COMPATIBILITY.md)
 - [工程架构](docs/ARCHITECTURE.md) · [界面约定](docs/UI_STYLE.md) · [组件速查](docs/COMPONENTS.md)
 - [运行说明](docs/INSTALL.md) · [协作约定](AGENTS.md) · [模板初始化归档](docs/INITIALIZE.md) · [变更记录](CHANGELOG.md)
 
