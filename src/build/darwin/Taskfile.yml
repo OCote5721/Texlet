@@ -26,6 +26,7 @@ tasks:
         vars: { TARGET_ARCH: '{{.TARGET_ARCH}}' }
     cmds:
       - task: bundle
+      - node build/stamp.mjs "{{.BIN_DIR}}/{{.MAC_APP_NAME}}.app/Contents/MacOS/{{.MAC_APP_NAME}}" "{{.BUILD_STAMP}}" "{{.TARGET_ARCH | default ARCH}}" "{{.BIN_DIR}}/darwin-build.json"
 
   bundle:
     vars:

@@ -22,6 +22,8 @@ wails3 package
 
 构建任务通过 npm ci 安装锁定的依赖，生成 TypeScript 绑定，执行 vue-tsc 检查并使用 Vite 打包。产物位于仓库根目录的 `tmp/bin/`。日常开发在 `src/` 运行 `wails3 dev`，多个项目同时开发时可通过 `WAILS_VITE_PORT` 调整默认端口 9245。
 
+日常试用请打开 `release/TeXlet.app`。普通构建和打包只更新 `tmp/bin/`。本地提交后，在 `src/` 重新执行 `wails3 package` 和 `node build/promote.mjs` 才会更新当前验收包。历史批次保存在 `archive/`，同批复打与补包见[本地交付](docs/DELIVERY.md)。
+
 | 平台 | 当前用途 | 构建和验证边界 |
 | --- | --- | --- |
 | macOS 13+ | P0 · ARM64 本机试用与原版对照 | 本机打包 TeXlet.app，临时签名，未经公证 |
@@ -60,4 +62,4 @@ done
 - [工程架构](docs/ARCHITECTURE.md) · [界面约定](docs/UI_STYLE.md) · [组件速查](docs/COMPONENTS.md)
 - [运行说明](docs/INSTALL.md) · [协作约定](AGENTS.md) · [模板初始化归档](docs/INITIALIZE.md) · [变更记录](CHANGELOG.md)
 
-工程从 WailsDesktopStarter 0.1.0 初始化。保留 [GPLv3 许可全文](LICENSE)及[代码来源说明](NOTICE.md)。感谢 Pierre Chatelier 开发的 [LaTeXiT](https://www.chachatelier.fr/latexit/)。本地原版参考源码不随仓库分发。
+工程从 WailsDesktopStarter 0.1.0 初始化，本地交付工具同步自 0.1.1。保留 [GPLv3 许可全文](LICENSE)及[代码来源说明](NOTICE.md)。感谢 Pierre Chatelier 开发的 [LaTeXiT](https://www.chachatelier.fr/latexit/)。本地原版参考源码不随仓库分发。

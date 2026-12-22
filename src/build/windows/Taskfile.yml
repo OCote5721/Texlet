@@ -29,6 +29,7 @@ tasks:
         powershell -NoProfile -Command
         "Compress-Archive -Force -LiteralPath '{{.BIN_DIR}}/{{.WINDOWS_APP_NAME}}.exe','../LICENSE','../docs/INSTALL.md'
         -DestinationPath '{{.BIN_DIR}}/{{.WINDOWS_APP_NAME}}-{{.TARGET_ARCH | default ARCH}}.zip'"
+      - node build/stamp.mjs "{{.BIN_DIR}}/{{.WINDOWS_APP_NAME}}.exe" "{{.BUILD_STAMP}}" "{{.TARGET_ARCH | default ARCH}}" "{{.BIN_DIR}}/windows-build.json"
 
   run:
     platforms: [windows]

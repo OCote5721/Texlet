@@ -2,7 +2,7 @@ version: '3'
 
 vars:
   BUILD_STAMP:
-    sh: node build/metadata.mjs stamp
+    sh: node build/stamp.mjs
   WINDOWS_APP_NAME:
     sh: node build/metadata.mjs name windows
   MAC_APP_NAME:

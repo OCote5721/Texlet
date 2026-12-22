@@ -29,7 +29,8 @@ window.go 管理编辑窗口列表和本次进程内单调递增的编号。每�
 - `wails3 dev` 由 build/config.yml 驱动。Go 开发构建使用 assets_dev.go，前端由 Vite 提供。macOS 开发 bundle 额外允许本地网络。更改 app.json 后重启开发进程。
 - `wails3 package` 通过 Taskfile.yml 分发到平台任务。build/Taskfile.yml 安装 npm 依赖、生成 Wails 绑定并编译前端。production 构建用 assets_production.go 嵌入 dist。
 - build/metadata.mjs 读取 app.json，在产物目录生成 plist 或 Windows 资源数据，不要将生成结果回填到源码。Windows 的 syso 按架构生成并由 Git 忽略。
-- DEV 渠道通过 Go 链接参数写入本次构建时间及 Git 短提交号，关于页按本地时间显示。源码包缺少 Git 信息时仅显示构建时间。Build 只按验收批次递增，规则见 AGENTS.md。
+- build/project.mjs 统一校验应用身份。DEV 渠道由 build/stamp.mjs 生成 Go 链接参数，关于页按本地时间显示构建时间及可用的 Git 短提交号。打包后按平台记录实际可执行文件的 SHA-256，macOS 在签名后取值。
+- build/promote.mjs 核对打包记录与当前源码，准备并验证本地交付包。新批次归档上一批，同一 Build 可补包或指定替换。详见[本地交付](DELIVERY.md)。
 
 ## 编译核心的目标架构（待实现）
 
