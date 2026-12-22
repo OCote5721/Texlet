@@ -29,7 +29,7 @@ func (s *DesktopService) installTray(show func()) {
 	app := s.app
 	action := s.trayAction(show)
 	menu := app.NewMenu()
-	for _, item := range []struct{ label, id string }{{"显示主窗口", "show"}, {"组件", "gallery"}, {"设置", "settings"}, {"退出", "quit"}} {
+	for _, item := range []struct{ label, id string }{{"显示主窗口", "show"}, {"设置", "settings"}, {"退出", "quit"}} {
 		if item.id == "quit" {
 			menu.AddSeparator()
 		}

@@ -97,14 +97,14 @@ func syncTrayDWM(popup *application.WebviewWindow, theme string, translucent boo
 	}
 }
 
-func (s *DesktopService) syncToolbar(_ int, _ bool, theme string) bool {
+func (s *DesktopService) applyTheme(window *application.WebviewWindow, theme string) {
 	syncTrayDWM(s.trayPopup, theme, s.MicaEnabled())
-	if s.window == nil {
-		return false
+	if window == nil {
+		return
 	}
-	hwnd := uintptr(s.window.NativeWindow())
+	hwnd := uintptr(window.NativeWindow())
 	if hwnd == 0 {
-		return false
+		return
 	}
 	dark := isDarkTheme(theme)
 	var darkFlag uint32
@@ -114,7 +114,7 @@ func (s *DesktopService) syncToolbar(_ int, _ bool, theme string) bool {
 	setDwmUint32(hwnd, dwmwaUseImmersiveDarkMode, darkFlag)
 	if s.mica {
 		// DWM supplies caption, border and text colours for the active material.
-		return false
+		return
 	}
 	if dark {
 		setDwmUint32(hwnd, dwmwaCaptionColor, 0x0027292a)
@@ -125,7 +125,6 @@ func (s *DesktopService) syncToolbar(_ int, _ bool, theme string) bool {
 		setDwmUint32(hwnd, dwmwaTextColor, 0x00212324)
 		setDwmUint32(hwnd, dwmwaBorderColor, 0x00cfd2d4)
 	}
-	return false
 }
 
 func (*DesktopService) openActionMenu(int, float64, float64, float64, []ActionMenuItem) int {

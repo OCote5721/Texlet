@@ -2,7 +2,9 @@
 
 package main
 
-func (s *DesktopService) syncToolbar(int, bool, string) bool { return false }
+import "github.com/wailsapp/wails/v3/pkg/application"
+
+func (*DesktopService) applyTheme(*application.WebviewWindow, string) {}
 
 func (*DesktopService) openActionMenu(int, float64, float64, float64, []ActionMenuItem) int {
 	return -2

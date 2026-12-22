@@ -6,7 +6,6 @@ type State = { theme: string, translucent?: boolean }
 const state = ref<State>({ theme: 'system', translucent: false })
 const items = [
   { id: 'show', label: '显示主窗口', icon: 'M4 3.5h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM2 7.5h16' },
-  { id: 'gallery', label: '组件', icon: 'M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z' },
   { id: 'settings', label: '设置', icon: 'M8 2h4l.6 2 1.6.9 2-.4 2 3.5-1.5 1.5v1.3l1.5 1.5-2 3.4-2.1-.5-1.5.9L12 18H8l-.6-1.9-1.6-.9-2 .5-2-3.4 1.5-1.5V9.5L1.8 8l2-3.5 2 .4L7.4 4ZM13 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z' },
   { id: 'quit', label: '退出', icon: 'M10 2v8M5.6 4.7a7 7 0 1 0 8.8 0' },
 ]

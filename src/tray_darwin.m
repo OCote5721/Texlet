@@ -11,7 +11,6 @@ static NSImage *texletStatusIcon(void) {
 @property(nonatomic, retain) id clickMonitor;
 @property(nonatomic, retain) NSStatusItem *item;
 @property(nonatomic, retain) NSMenu *menu;
-@property(nonatomic, retain) NSMenuItem *galleryItem;
 @end
 
 @implementation TeXletStatusMenu
@@ -28,7 +27,6 @@ static NSImage *texletStatusIcon(void) {
     if ((self = [super init])) {
         self.menu = [[[NSMenu alloc] initWithTitle:appTitle] autorelease];
         [self addCommand:@"show" title:@"显示主窗口" symbol:@"macwindow"];
-        self.galleryItem = [self addCommand:@"gallery" title:@"组件" symbol:@"list.bullet"];
         [self addCommand:@"settings" title:@"设置" symbol:@"gearshape"];
         [self.menu addItem:NSMenuItem.separatorItem];
         [self addCommand:@"quit" title:[@"退出 " stringByAppendingString:appTitle] symbol:@"power"];
@@ -89,7 +87,6 @@ static NSImage *texletStatusIcon(void) {
     [_clickMonitor release];
     [_item release];
     [_menu release];
-    [_galleryItem release];
     [super dealloc];
 }
 @end

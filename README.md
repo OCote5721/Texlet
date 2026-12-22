@@ -1,8 +1,8 @@
 # TeXlet
 
-TeXlet 是面向科研写作和演示文稿的独立桌面公式编辑器项目。首要目标是让用户能在 macOS 和 Windows 上取回 LaTeXiT 图片中的源码，修改公式后再放回 PowerPoint。
+TeXlet 是面向科研写作和演示文稿的独立桌面公式编辑器项目。先在 macOS ARM64 上验证从 PowerPoint 取回 LaTeXiT 公式、修改源码并放回幻灯片的完整流程，再完善 Windows x64 版本。
 
-**当前为 0.1.0 DEV · Build 1 的工程基线。** 启动后可使用主页、组件示例和设置页。主页接受文件拖入并显示路径。公式编辑、编译和图片回读仍在规划中。示例程序无需安装 TeX。
+**0.1.0 DEV · Build 1 · 工作区原型。** 上方是可缩放的静态公式，下方可编辑正文与导言区。试输入不会刷新预览，退出后不保留草稿。编译、图片回读和导出尚未接入，运行时无需安装 TeX。
 
 ## 从源码构建
 
@@ -23,10 +23,10 @@ wails3 package
 
 | 平台 | 当前用途 | 构建和验证边界 |
 | --- | --- | --- |
-| macOS 13+ | 主要开发与原版对照平台 | 本机打包 TeXlet.app，临时签名，未经公证 |
-| Windows x64 | Windows 主要目标 | Mac 可交叉编译 EXE，ZIP 打包与运行验收在 Windows 进行 |
-| Windows ARM64 | 实验性 | 仅用于 Parallels Desktop 虚拟机 UI 检查，初期不承诺稳定性 |
-| Linux | 后续目标 | 当前无专门构建任务 |
+| macOS 13+ | P0 · ARM64 本机试用与原版对照 | 本机打包 TeXlet.app，临时签名，未经公证 |
+| Windows x64 | P1 · 第二个正式支持平台 | Mac 可交叉编译 EXE，ZIP 打包与运行验收在 Windows 进行 |
+| Windows ARM64 | P2 · 实验性 | 仅用于 Parallels Desktop 虚拟机 UI 检查，初期不承诺稳定性 |
+| Linux | P3 · 暂缓 | 待具备验证环境后再评估 |
 
 ### 从 Mac 交叉编译 Windows
 
@@ -45,7 +45,7 @@ done
 
 ## 使用和配置
 
-在「设置 → 外观」切换主题，在「设置 → 关于」查看版本。使用 ⌘/Ctrl + 1、2、3 切换示例页面。托盘默认关闭，关闭主窗口会退出应用。用户设置存放在系统配置目录下的 `io.github.texlet/settings.json`。应用身份由 `src/app.json` 管理。Go 模块名为 `texlet.local/app`，独立于仓库地址。
+拖动或双击正文上方的小横线展开导言区。鼠标移入预览右下角可缩放，点击百分比复位。按 ⌘,（Windows 为 Ctrl+,）打开设置，可调整外观、保存导出偏好或查看版本。托盘默认关闭，关闭主窗口会退出应用。用户设置存放在系统配置目录下的 `io.github.texlet/settings.json`，正常窗口尺寸独立保存在同目录的 `window.json`。应用身份由 `src/app.json` 管理。Go 模块名为 `texlet.local/app`，独立于仓库地址。
 
 ## 项目资料
 

@@ -1,8 +1,17 @@
 package main
 
-// SyncToolbar returns false when navigation should stay in the web view.
-func (s *DesktopService) SyncToolbar(tab int, modal bool, theme string) bool {
-	return s.syncToolbar(tab, modal, theme)
+func (s *DesktopService) OpenSettings(about bool) {
+	w := s.preferences
+	w.UnMinimise()
+	w.Show()
+	w.Focus()
+	s.app.Event.Emit("settings:open", about)
+}
+
+func (s *DesktopService) SyncAppearance() {
+	theme := s.Settings().Theme
+	s.applyTheme(s.window, theme)
+	s.applyTheme(s.preferences, theme)
 }
 
 // ActionMenuItem contains presentation data only. Vue retains the actual actions.

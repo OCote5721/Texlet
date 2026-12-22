@@ -59,13 +59,13 @@ type Product struct {
 var product Product
 
 type DesktopService struct {
-	app               *application.App
-	window, trayPopup *application.WebviewWindow
-	profile           string
-	mica              bool
-	mu                sync.RWMutex
-	prefs             Settings
-	startupWarning    string
+	app                            *application.App
+	window, preferences, trayPopup *application.WebviewWindow
+	profile                        string
+	mica                           bool
+	mu                             sync.RWMutex
+	prefs                          Settings
+	startupWarning                 string
 }
 
 func main() {
@@ -105,27 +105,26 @@ func main() {
 		},
 	})
 	s.app = app
+	size := readWindowSize(s.profile)
 	options := application.WebviewWindowOptions{
-		Title: product.Name, Width: 820, Height: 600, MinWidth: 610, MinHeight: 420,
-		URL: "/", EnableFileDrop: true,
-		Mac:              application.MacWindow{TitleBar: application.MacTitleBarHiddenInset},
+		Title: product.Name, Width: size.Width, Height: size.Height, MinWidth: minWidth, MinHeight: minHeight,
+		URL:              "/",
 		Windows:          application.WindowsWindow{Theme: windowsTheme(s.prefs.Theme), DisableMenu: true, CustomTheme: windowsThemeSettings()},
 		BackgroundColour: initialBackgroundColour(s.prefs.Theme),
 	}
 	s.mica = configureBackdrop(&options)
 	win := app.Window.NewWithOptions(options)
 	s.window = win
-	win.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
-		if e.Context().DropTargetDetails() == nil {
-			return
-		}
-		for _, path := range e.Context().DroppedFiles() {
-			if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
-				app.Event.Emit("file:selected", filepath.Clean(path))
-				return
-			}
-		}
-		app.Event.Emit("file:invalid")
+	restoreFrame(win, size)
+	s.rememberSize(size)
+
+	options.Title, options.URL, options.Hidden = "设置", "/?settings", true
+	options.Width, options.Height = 500, 410
+	options.MinWidth, options.MinHeight = 420, 360
+	s.preferences = app.Window.NewWithOptions(options)
+	s.preferences.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		e.Cancel()
+		application.InvokeAsync(func() { s.preferences.Hide() })
 	})
 	closeWindow := func() {
 		if product.Tray && s.Settings().HideOnClose {
@@ -143,12 +142,17 @@ func main() {
 	if runtime.GOOS == "darwin" {
 		menu := app.NewMenu()
 		mainMenu := menu.AddSubmenu(product.Name)
-		mainMenu.Add("关于 " + product.Name).OnClick(func(*application.Context) { show(); app.Event.Emit("navigation:open", "about") })
+		mainMenu.Add("关于 " + product.Name).OnClick(func(*application.Context) { s.OpenSettings(true) })
+		mainMenu.Add("设置…").SetAccelerator("CmdOrCtrl+,").OnClick(func(*application.Context) { s.OpenSettings(false) })
 		mainMenu.Add("隐藏 " + product.Name).SetAccelerator("CmdOrCtrl+h").SetRole(application.Hide)
 		mainMenu.Add("退出 " + product.Name).SetAccelerator("CmdOrCtrl+q").OnClick(func(*application.Context) { app.Quit() })
 		file := menu.AddSubmenu("文件")
 		file.Add("显示主窗口").OnClick(func(*application.Context) { show() })
-		file.Add("关闭窗口").SetAccelerator("CmdOrCtrl+w").OnClick(func(*application.Context) { closeWindow() })
+		file.Add("关闭窗口").SetAccelerator("CmdOrCtrl+w").OnClick(func(*application.Context) {
+			if current := app.Window.Current(); current != nil {
+				current.Close()
+			}
+		})
 		edit := menu.AddSubmenu("编辑")
 		edit.AddRole(application.Undo).AddRole(application.Redo)
 		edit.AddRole(application.Cut).AddRole(application.Copy).AddRole(application.Paste).AddRole(application.SelectAll)

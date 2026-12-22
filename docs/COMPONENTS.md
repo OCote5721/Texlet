@@ -1,6 +1,6 @@
 # 组件速查
 
-以下示例按 src/frontend/src/views 下的页面编写。运行示例的「组件」页可直接查看状态与效果。
+以下示例按 src/frontend/src/views 下的页面编写。设置控件的实际用法见 SettingsView.vue。
 
 ## 输入与选择
 
@@ -36,7 +36,7 @@ const count = ref(3)
 
 - SelectMenu 支持字符串、数值和布尔值。键盘移动只预览，确认时提交。表单可监听 change。
 - SettingNumber 使用整数，越界时恢复并通过 SettingStatus 提示。用 active 停止隐藏页面的临时编辑，resetKey 改变时可清除草稿。
-- ToggleRow 使用 App.vue 提供的 fluent 状态，Windows 在 Web Components 准备完成后切换。普通文本框和 Fluent 文本框的对照见 GalleryView。
+- ToggleRow 使用 App.vue 提供的 fluent 状态，Windows 在 Web Components 准备完成后切换。未加载 Fluent 时使用系统控件。
 - PathLabel 的 path 属性接收完整路径。给父容器设 min-width:0，让中间折叠生效。
 
 ## 操作与反馈

@@ -20,17 +20,6 @@
 .alert { margin:8px 24px 0; max-height:72px; overflow:auto; overflow-wrap:anywhere; }
 .alert, .path-label { -webkit-user-select:text; user-select:text; }
 .subtle { color:var(--muted); }
-.home { display:flex; height:100%; border-radius:16px; }
-.home.file-drop-target-active { outline:2px dashed var(--accent); outline-offset:-4px; background:color-mix(in srgb,var(--accent) 7%,transparent); }
-.intro { margin:auto; text-align:center; padding:12px; width:min(100%,520px); }
-.intro h1 { margin: 3px 0 8px; font-size:22px; font-weight:650; overflow-wrap:anywhere; }
-.intro p { margin: 0 0 22px; }
-.actions,.selection,.spread { display:flex; align-items:center; justify-content:center; gap:10px; }
-.actions button { min-height:29px; padding:4px 16px; }
-.selection { margin:22px auto 0; padding:9px 12px; border-radius:10px; background:var(--panel); }
-.selection button,.spread button { flex:none; }
-.spread { justify-content:space-between; }
-.spread strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .about-heading h2 { overflow-wrap:anywhere; max-width:100%; }
 @media (prefers-reduced-motion:no-preference) {
   .task-card[data-transferring=true] .progress span { transition:width 100ms linear; }
@@ -42,5 +31,4 @@
 }
 @media (max-height:485px) {
   .app-shell .workspace { padding-block: 12px; }
-  .intro img { width:76px; height:76px; }
 }

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import type { Product, Settings } from '../bridge'
 import SelectMenu from '../components/SelectMenu.vue'
+import SettingNumber from '../components/SettingNumber.vue'
 import ToggleRow from '../components/ToggleRow.vue'
 import { useSlidingIndicator } from '../fluent/useSlidingIndicator'
 import { useCrossfade } from '../useCrossfade'
@@ -10,7 +11,12 @@ const props = defineProps<{ app:Product, settings:Settings, saving:boolean, wind
 defineEmits<{ save:[value:Settings], reset:[] }>()
 const section=defineModel<string>('section',{required:true})
 const themes=[{value:'system',label:'跟随系统'},{value:'light',label:'浅色'},{value:'dark',label:'深色'}]
-const tabs = computed(()=>props.app.tray ? ['常规','外观','关于'] : ['外观','关于'])
+const formats = [
+  {value:'pdf-outlined', label:'PDF（轮廓字体）'},
+  {value:'pdf', label:'PDF'},
+  {value:'png', label:'PNG'},
+]
+const tabs = computed(()=>props.app.tray ? ['常规','外观','导出','关于'] : ['外观','导出','关于'])
 if (!tabs.value.includes(section.value)) section.value='外观'
 const pivot=ref<HTMLElement>()
 const line=ref<HTMLElement>()
@@ -50,6 +56,23 @@ const leaving=useCrossfade(section,key=>document.getElementById('pane-'+key),
                 @update:model-value="$emit('save',{...settings,theme:$event})"/>
             </div>
           </div>
+        </template>
+        <template v-else-if="key==='导出'">
+          <h2>导出偏好</h2>
+          <div class="settings-group">
+            <div class="setting-row">
+              <span>默认格式</span>
+              <SelectMenu :model-value="settings.exportFormat" :options="formats" aria-label="默认格式" :disabled="saving"
+                @update:model-value="$emit('save',{...settings,exportFormat:$event})"/>
+            </div>
+            <SettingNumber label="导出比例（%）" :model-value="settings.exportScale" :min="1" :max="1000"
+              :active="section===key" :disabled="saving" @update:model-value="$emit('save',{...settings,exportScale:$event})"/>
+            <ToggleRow label="包含背景颜色" :fluent="fluent" :model-value="settings.includeBackground"
+              :disabled="saving" @update:model-value="$emit('save',{...settings,includeBackground:$event})"/>
+            <ToggleRow label="嵌入公式源码" :fluent="fluent" :model-value="settings.embedSource"
+              :disabled="saving" @update:model-value="$emit('save',{...settings,embedSource:$event})"/>
+          </div>
+          <p class="subtle">当前版本仅保存偏好，导出功能尚未接入。</p>
         </template>
         <div v-else class="about-heading">
           <img src="/mark.svg" width="96" height="96" alt=""/>

@@ -2,27 +2,27 @@
 
 ## 已实现的桌面基线
 
-Go 模块 `texlet.local/app` 使用 Wails 3.0.0，前端为 Vue 3、TypeScript 和 Vite。macOS 启用 CGO 与 AppKit，Windows 关闭 CGO，使用 WebView2。当前只创建一个主窗口，托盘关闭。以下路径相对仓库根目录或 src。
+Go 模块 `texlet.local/app` 使用 Wails 3.0.0，前端为 Vue 3、TypeScript 和 Vite。macOS 启用 CGO 与 AppKit，Windows 关闭 CGO，使用 WebView2。单实例应用创建一个主窗口和一个可复用的设置窗口，托盘关闭。以下路径相对仓库根目录或 src。
 
 ### 从启动读到页面
 
 1. `src/main.go` 通过 go:embed 读取 app.json。系统配置根目录由 os.UserConfigDir 返回，子目录采用应用标识符。读取配置后创建单实例应用、WebView、系统菜单及可选托盘。
 2. `src/frontend/src/main.ts` 根据 URL 装载主窗口或 Windows 托盘浮窗。App.vue 通过 bridge.ts 访问 DesktopService，获取应用信息和设置。托盘窗口只加载 TrayMenu.vue。
-3. `src/frontend/src/views/` 存放可替换的示例页面。组件共享 platform 注入及 CSS 变量。设置界面把更改发给 App.vue，保存成功后更新界面。模拟任务只有计时器，不写入文件。
-4. `src/settings.go` 用默认值补齐旧记录，检查主题后向同一目录临时文件写入，刷新并替换 settings.json。失败时保留旧状态并在界面提示。配置损坏时使用默认值，在用户主动保存前不重写原文件。
+3. `src/frontend/src/views/` 提供工作区和设置视图。App.vue 以 ?settings 区分设置窗口。组件共享 platform 注入及 CSS 变量。设置界面把更改发给 App.vue，保存成功后更新界面。主窗口收到 settings:changed 后重新读取设置并同步原生外观。当前工作区只在 Vue 中保存临时输入，矢量样本由 LaTeX 与 dvisvgm 离线生成。
+4. `src/settings.go` 用默认值补齐旧记录，检查主题、导出格式及比例后向同一目录临时文件写入，刷新并替换 settings.json。失败时保留旧状态并在界面提示。配置损坏时使用默认值，在用户主动保存前不重写原文件。
 
 ### 平台边界
 
 | 入口 | 职责 |
 | --- | --- |
-| desktopservice.go | 导航同步、系统菜单、确认弹窗的 Go 绑定 |
-| toolbar_darwin.go / .m | macOS 26 及以上使用 AppKit 分段导航。不可用时回退到 Vue 顶栏 |
+| desktopservice.go | 显示设置、同步外观、系统菜单、确认弹窗的 Go 绑定 |
+| toolbar_darwin.go / .m | 使用 AppKit 恢复主窗口外框尺寸，跟随用户选择的主题 |
 | menu_darwin.go / .m | NSMenu 和 NSAlert。确认结果通过 cgo.Handle 返回 |
 | toolbar_windows.go | 按系统能力和透明度配置启用 Mica，回退实色背景 |
-| tray.go 与 tray_* | 单击显示主窗口，菜单经 navigation:open 导航，退出调用应用退出入口 |
+| tray.go 与 tray_* | 单击显示主窗口，菜单可打开设置，退出调用应用退出入口 |
 | tray_windows.go | 独立的 Acrylic 浮窗、焦点收起和屏幕边缘定位。按住 Shift 右击可使用原生托盘菜单 |
 
-主窗口的关闭按钮与关闭菜单共用 closeWindow。启用后台保留时只隐藏主窗口，其他情况显式退出。不要依赖隐藏托盘浮窗自行销毁。
+window.go 在退出时独立保存主窗口的上一次正常尺寸到 window.json。关闭菜单作用于当前活动窗口，关闭设置只隐藏该窗口。主窗口的关闭按钮与关闭菜单共用 closeWindow。启用后台保留时只隐藏主窗口，其他情况显式退出。不要依赖隐藏托盘浮窗自行销毁。
 
 ### 生成物与开发模式
 

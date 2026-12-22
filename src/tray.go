@@ -12,9 +12,8 @@ func (s *DesktopService) traySummary() (trayState, string) {
 func (s *DesktopService) trayAction(show func()) func(string) {
 	return func(command string) {
 		switch command {
-		case "gallery", "settings":
-			show()
-			s.app.Event.Emit("navigation:open", command)
+		case "settings":
+			s.OpenSettings(false)
 		case "show":
 			show()
 		case "quit":

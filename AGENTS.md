@@ -13,7 +13,7 @@
 - 应用身份以 src/app.json 为准。Go 负责系统交互、持久化与核心业务，Vue 负责界面。核心逻辑应能脱离 WebView 测试。平台相关代码单独适配，复用现有组件并遵循 docs/UI_STYLE.md。
 - 更改 Go 服务后从 src 运行 `wails3 generate bindings -clean=true -ts -i`，禁止手改生成绑定。设置字段需要兼容旧配置并补充测试。系统能力缺失时提供可操作的回退方式。
 - 构建输出和研究临时文件放入根目录 tmp。保持依赖锁文件和必要的资源可追溯，保留 LICENSE 和 NOTICE.md。
-- 分别报告自动化测试、交叉编译和实机验证。Windows x64 是主要目标，Windows ARM64 初期仅用于 Parallels Desktop 虚拟机 UI 检查。未经实际测试不得声称已验证运行或兼容性。
+- 分别报告自动化测试、交叉编译和实机验证。优先在 macOS ARM64 验证核心功能。保持核心跨平台，定期交叉编译 Windows x64，平台适配缺口不阻塞 Mac 本机试用。Windows ARM64 仅按需构建，用于 Parallels Desktop 虚拟机 UI 检查。Linux 暂缓专项开发与测试。未经实际测试不得声称已验证运行或兼容性。
 
 ## LaTeXiT 参考与安全
 

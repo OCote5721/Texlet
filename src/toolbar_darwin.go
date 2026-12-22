@@ -1,24 +1,30 @@
 package main
 
 /*
-#include <stdbool.h>
-bool updateTeXletToolbar(void*, int, bool, int);
+void restoreTeXletFrame(void*, int, int);
+void applyTeXletTheme(void*, int);
 */
 import "C"
 
-import "github.com/wailsapp/wails/v3/pkg/application"
+import (
+	"sync"
 
-func (s *DesktopService) syncToolbar(tab int, modal bool, theme string) bool {
-	appearance := map[string]int{"light": 1, "dark": 2}[theme]
-	return application.InvokeSyncWithResult(func() bool {
-		return bool(C.updateTeXletToolbar(s.window.NativeWindow(), C.int(tab), C.bool(modal), C.int(appearance)))
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+)
+
+func restoreFrame(w *application.WebviewWindow, size windowSize) {
+	var once sync.Once
+	w.OnWindowEvent(events.Mac.WebViewDidFinishNavigation, func(*application.WindowEvent) {
+		once.Do(func() {
+			application.InvokeSync(func() { C.restoreTeXletFrame(w.NativeWindow(), C.int(size.Width), C.int(size.Height)) })
+		})
 	})
 }
 
-//export texletNavigate
-func texletNavigate(index C.int) {
-	pages := [...]string{"home", "gallery", "settings", "about", "quit"}
-	if index >= 0 && int(index) < len(pages) {
-		go application.Get().Event.Emit("navigation:open", pages[index])
-	}
+func (*DesktopService) applyTheme(w *application.WebviewWindow, theme string) {
+	appearance := map[string]int{"light": 1, "dark": 2}[theme]
+	application.InvokeSync(func() {
+		C.applyTeXletTheme(w.NativeWindow(), C.int(appearance))
+	})
 }

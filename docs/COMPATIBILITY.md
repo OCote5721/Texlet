@@ -34,7 +34,8 @@ LaTeXProcessor.m 577–669 将字典序列化为二进制 plist，按 Compressor
 | --- | --- |
 | TeXlet 导出后重新打开 | 普通 PDF、轮廓字体 PDF、PNG 的正文与导言区一致，Unicode、多行、透明背景、字号与模式均可恢复 |
 | LaTeXiT → TeXlet 及反向 | 分别测试文件、剪贴板和拖放，记录原版版本与导出选项。验证源码可编辑，修改并手动编译后仍可互读 |
-| Mac LaTeXiT → Mac PowerPoint → 保存 PPTX → Windows x64 PowerPoint → TeXlet | 以轮廓字体 PDF 为主。分别检查重开后的视觉效果、剪贴板格式、PPTX 内部媒体与取回的源码。补测反向路径 |
+| P0 · Mac 上将 LaTeXiT 或 TeXlet 公式置入 PowerPoint → 保存并重开 PPTX → 取回到 TeXlet | 优先使用轮廓字体 PDF。分别验证复制和拖放能否恢复正文、导言区与样式，修改后手动编译并放回同一幻灯片 |
+| P1 · Mac LaTeXiT → Mac PowerPoint → 保存 PPTX → Windows x64 PowerPoint → TeXlet | 以轮廓字体 PDF 为主。分别检查重开后的视觉效果、剪贴板格式、PPTX 内部媒体与取回的源码。补测反向路径 |
 | 缺失或损坏 | 纯截图、元数据被清理、摘要错误、截断或过大载荷均不自动编译、不覆盖草稿，给出可理解的提示 |
 
 PowerPoint 可能把 PDF 转换成 EMF，参见 [LaTeXiT-metadata-Win](https://github.com/LaTeXiT-metadata/LaTeXiT-metadata-Win)。透明路径也可能被移除或改写。测试报告须注明操作系统、Office 版本、插入方式和实际载体。直接读取 PPTX 内部资源成功不能代替从剪贴板或拖放中取回的验证。使用自制的非敏感测试材料。

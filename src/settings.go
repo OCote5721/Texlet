@@ -10,13 +10,25 @@ import (
 )
 
 type Settings struct {
-	Theme       string `json:"theme"`
-	HideOnClose bool   `json:"hideOnClose"`
+	ExportFormat      string `json:"exportFormat"`
+	ExportScale       int    `json:"exportScale"`
+	IncludeBackground bool   `json:"includeBackground"`
+	EmbedSource       bool   `json:"embedSource"`
+	Theme             string `json:"theme"`
+	HideOnClose       bool   `json:"hideOnClose"`
 }
 
-func defaults() Settings { return Settings{Theme: "system", HideOnClose: product.Tray} }
+func defaults() Settings {
+	return Settings{ExportFormat: "pdf-outlined", ExportScale: 100, EmbedSource: true, Theme: "system", HideOnClose: product.Tray}
+}
 
-func (v Settings) valid() bool { return v.Theme == "light" || v.Theme == "system" || v.Theme == "dark" }
+func (s *DesktopService) DefaultSettings() Settings { return defaults() }
+
+func (v Settings) valid() bool {
+	return (v.Theme == "light" || v.Theme == "system" || v.Theme == "dark") &&
+		(v.ExportFormat == "pdf-outlined" || v.ExportFormat == "pdf" || v.ExportFormat == "png") &&
+		v.ExportScale >= 1 && v.ExportScale <= 1000
+}
 
 func readSettings(dir string) (Settings, error) {
 	data, err := os.ReadFile(filepath.Join(dir, "settings.json"))
@@ -31,7 +43,7 @@ func readSettings(dir string) (Settings, error) {
 		return defaults(), err
 	}
 	if !v.valid() {
-		return defaults(), fmt.Errorf("未知主题")
+		return defaults(), fmt.Errorf("主题或导出选项无效")
 	}
 	if !product.Tray {
 		v.HideOnClose = false
@@ -41,8 +53,12 @@ func readSettings(dir string) (Settings, error) {
 
 func writeSettings(dir string, v Settings) error {
 	if !v.valid() {
-		return fmt.Errorf("未知主题")
+		return fmt.Errorf("主题或导出选项无效")
 	}
+	return writeJSON(dir, "settings.json", v)
+}
+
+func writeJSON(dir, name string, v any) error {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
@@ -59,7 +75,7 @@ func writeSettings(dir string, v Settings) error {
 	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), filepath.Join(dir, "settings.json"))
+	return os.Rename(f.Name(), filepath.Join(dir, name))
 }
 
 func (s *DesktopService) Settings() Settings { s.mu.RLock(); defer s.mu.RUnlock(); return s.prefs }
@@ -74,7 +90,7 @@ func (s *DesktopService) SaveSettings(v Settings) error {
 	}
 	s.mu.Unlock()
 	if err == nil {
-		s.app.Event.Emit("settings:changed")
+		s.app.Event.Emit("settings:changed", v)
 	}
 	return err
 }
@@ -83,7 +99,4 @@ func (s *DesktopService) Product() Product       { return product }
 func (s *DesktopService) StartupWarning() string { return s.startupWarning }
 func (*DesktopService) Platform() string         { return runtime.GOOS }
 func (s *DesktopService) MicaEnabled() bool      { return s.mica && transparencyEnabled() }
-func (s *DesktopService) ChooseFile() (string, error) {
-	return s.app.Dialog.OpenFile().AttachToWindow(s.window).SetTitle("选择文件").PromptForSingleSelection()
-}
-func (s *DesktopService) Quit() { s.app.Quit() }
+func (s *DesktopService) Quit()                  { s.app.Quit() }

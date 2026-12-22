@@ -55,7 +55,11 @@ func (s *DesktopService) confirmAction(title, message, confirm, cancel, alternat
 		if informational {
 			info = 1
 		}
-		C.showTeXletAlert(s.window.NativeWindow(), t, m, yes, no, alt, info, C.uintptr_t(handle))
+		parent := s.app.Window.Current()
+		if parent == nil {
+			parent = s.window
+		}
+		C.showTeXletAlert(parent.NativeWindow(), t, m, yes, no, alt, info, C.uintptr_t(handle))
 	})
 	// Wait on the binding goroutine, leaving the AppKit event loop responsive.
 	return <-result
