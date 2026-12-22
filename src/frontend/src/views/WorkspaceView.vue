@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import FormulaPreview from '../components/FormulaPreview.vue'
 import SourceEditor from '../components/SourceEditor.vue'
 import ModeSelector from '../components/ModeSelector.vue'
@@ -14,13 +14,40 @@ const mode = ref('Display')
 const auto = ref(false)
 const size = ref(20)
 const color = ref('#000000')
+const preview = ref<InstanceType<typeof FormulaPreview>>()
+const editor = ref<InstanceType<typeof SourceEditor>>()
+
+function command(action: string) {
+  switch (action) {
+    case 'preamble': editor.value?.toggle(); break
+    case 'zoom-in': preview.value?.adjust(1); break
+    case 'zoom-out': preview.value?.adjust(-1); break
+    case 'zoom-reset': preview.value?.adjust(0); break
+  }
+}
+defineExpose({ command })
+
+// Native menu equivalents take precedence on macOS. Also accept the unshifted = key.
+function shortcut(e: KeyboardEvent) {
+  if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey === e.metaKey) return
+  let action: string
+  if (e.key === '+' || e.key === '=') action = 'zoom-in'
+  else if (e.key === '-') action = 'zoom-out'
+  else if (e.key === '0') action = 'zoom-reset'
+  else if (e.shiftKey && e.key.toLowerCase() === 'p') action = 'preamble'
+  else return
+  e.preventDefault()
+  if (!e.repeat || action !== 'preamble') command(action)
+}
+onMounted(() => window.addEventListener('keydown', shortcut))
+onUnmounted(() => window.removeEventListener('keydown', shortcut))
 </script>
 
 <template>
   <main class="workbench">
     <div class="panels">
-      <FormulaPreview />
-      <SourceEditor v-model:source="body" v-model:preamble="preamble" />
+      <FormulaPreview ref="preview" />
+      <SourceEditor ref="editor" v-model:source="body" v-model:preamble="preamble" />
     </div>
     <ModeSelector v-model:mode="mode" v-model:auto="auto" />
     <FormulaControls v-model:size="size" v-model:color="color" />

@@ -29,6 +29,7 @@ window.go 在退出时独立保存主窗口的上一次正常尺寸到 window.js
 - `wails3 dev` 由 build/config.yml 驱动。Go 开发构建使用 assets_dev.go，前端由 Vite 提供。macOS 开发 bundle 额外允许本地网络。更改 app.json 后重启开发进程。
 - `wails3 package` 通过 Taskfile.yml 分发到平台任务。build/Taskfile.yml 安装 npm 依赖、生成 Wails 绑定并编译前端。production 构建用 assets_production.go 嵌入 dist。
 - build/metadata.mjs 读取 app.json，在产物目录生成 plist 或 Windows 资源数据，不要将生成结果回填到源码。Windows 的 syso 按架构生成并由 Git 忽略。
+- DEV 渠道通过 Go 链接参数写入本次构建时间及 Git 短提交号，关于页按本地时间显示。源码包缺少 Git 信息时仅显示构建时间。Build 只按验收批次递增，规则见 AGENTS.md。
 
 ## 目标架构（待实现）
 
@@ -45,7 +46,7 @@ window.go 在退出时独立保存主窗口的上一次正常尺寸到 window.js
 ### 手动编译流程
 
 1. 用户触发编译时对公式取快照。编译接口接收可取消的上下文和输入快照，返回产物或可读的诊断信息。首个实现调用已安装的 TeX，优先研究 pdfLaTeX、XeLaTeX、LuaLaTeX。
-2. 为任务分配独立临时目录。生成完整文档，编译为 PDF，精确裁剪并记录基线。关闭会话时取消任务，待预览与拖放不再引用产物后清理。
+2. 为任务分配独立临时目录。生成完整文档，编译为 PDF，精确裁剪并记录基线。导言区和正文各自从第 1 行编号，Go 生成文档时记录各段行号范围，将编译诊断映射回相应区域和行号。自动生成的包装代码单独标识。关闭会话时取消任务，待预览与拖放不再引用产物后清理。
 3. 默认导出轮廓字体 PDF。转曲、缩放等操作完成后再写入兼容元数据。预览和同格式的复制、拖出、导出复用最终文件。其他格式从同一次编译派生。
 4. 编译失败保留草稿与最近的成功结果，错误提示与日志可复制。没有成功结果时不允许导出。
 

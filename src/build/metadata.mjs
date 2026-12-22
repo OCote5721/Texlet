@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 
 const [target, source, output] = process.argv.slice(2)
 const { name, identifier, executable, version, build, channel, tray } =
@@ -14,6 +15,21 @@ if (!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,54}$/u.test(name) ||
 }
 if (target === 'name') {
   console.log(executable)
+} else if (target === 'stamp') {
+  if (channel !== 'DEV') process.exit(0)
+  const flags = ['-X', 'main.builtAt=' + new Date().toISOString()]
+  try {
+    const git = (...args) => execFileSync('git', args, {
+      cwd: new URL('../', import.meta.url), encoding:'utf8', stdio:['ignore','pipe','ignore']
+    }).trim()
+    git('ls-files', '--error-unmatch', 'app.json')
+    const revision = git('rev-parse', '--short', 'HEAD')
+    const dirty = git('status', '--porcelain', '--', '.') !== ''
+    flags.push('-X', 'main.revision=' + revision + (dirty ? '-dirty' : ''))
+  } catch {
+    // Source archives and machines without Git still get a build timestamp.
+  }
+  console.log(flags.join(' '))
 } else if (target === 'darwin') {
   let plist = readFileSync(source, 'utf8')
   const fields = { CFBundleName:name, CFBundleExecutable:executable, CFBundleIdentifier:identifier,

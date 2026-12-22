@@ -52,11 +52,14 @@ type Product struct {
 	Executable string `json:"executable"`
 	Version    string `json:"version"`
 	Build      int    `json:"build"`
+	Revision   string `json:"revision"`
+	BuiltAt    string `json:"builtAt"`
 	Channel    string `json:"channel"`
 	Tray       bool   `json:"tray"`
 }
 
 var product Product
+var revision, builtAt string // Set by the linker for DEV builds.
 
 type DesktopService struct {
 	app                            *application.App
@@ -72,6 +75,7 @@ func main() {
 	if err := json.Unmarshal(metadata, &product); err != nil {
 		log.Fatal(err)
 	}
+	product.Revision, product.BuiltAt = revision, builtAt
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		log.Fatal(err)
@@ -156,6 +160,19 @@ func main() {
 		edit := menu.AddSubmenu("编辑")
 		edit.AddRole(application.Undo).AddRole(application.Redo)
 		edit.AddRole(application.Cut).AddRole(application.Copy).AddRole(application.Paste).AddRole(application.SelectAll)
+		view := menu.AddSubmenu("显示")
+		addCommand := func(label, shortcut, command string) {
+			view.Add(label).SetAccelerator(shortcut).OnClick(func(*application.Context) {
+				if app.Window.Current() == win {
+					win.EmitEvent("workspace:command", command)
+				}
+			})
+		}
+		addCommand("展开或收起导言区", "CmdOrCtrl+Shift+p", "preamble")
+		view.AddSeparator()
+		addCommand("放大预览", "CmdOrCtrl+plus", "zoom-in")
+		addCommand("缩小预览", "CmdOrCtrl+-", "zoom-out")
+		addCommand("恢复预览原始大小", "CmdOrCtrl+0", "zoom-reset")
 		app.Menu.SetApplicationMenu(menu)
 		app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) { show() })
 	}

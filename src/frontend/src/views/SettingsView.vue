@@ -82,6 +82,10 @@ const leaving=useCrossfade(section,key=>document.getElementById('pane-'+key),
             <span class="channel" :data-channel="app.channel.toLowerCase()">{{app.channel}}</span>
             <span class="subtle">Build {{app.build}}</span>
           </div>
+          <div v-if="app.channel==='DEV' && app.builtAt" class="version-row subtle">
+            <span v-if="app.revision">Git {{ app.revision }}</span>
+            <time :datetime="app.builtAt">{{ new Date(app.builtAt).toLocaleString() }}</time>
+          </div>
         </div>
         <div v-if="key!=='关于'" class="reset-section">
           <button :disabled="saving" @click="$emit('reset')">恢复默认设置…</button>

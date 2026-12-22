@@ -49,6 +49,7 @@ input:not([type='checkbox']), textarea, [contenteditable='true'], pre,
   --selected: #fbfbfa;
   --hover: #dedcda;
   --accent: #0066da;
+  --accent-fg: #fff;
   --success: #258742;
   --danger: #a82435;
   --channel-beta: #7340b8;

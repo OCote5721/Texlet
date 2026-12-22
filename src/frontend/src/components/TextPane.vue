@@ -25,7 +25,7 @@ onMounted(() => { if (props.autofocus) field.value?.focus() })
 <style scoped>
 .text-pane {
   display: flex; min-height: 0; min-width: 0;
-  overflow: hidden; border: 1px solid var(--border); border-radius: 8px;
+  overflow: hidden; border: 1px solid var(--border); border-radius: 5px;
   background: var(--input); font: 14px/21px ui-monospace, Menlo, Consolas, monospace;
 }
 .text-pane:focus-within { border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
@@ -35,9 +35,9 @@ onMounted(() => { if (props.autofocus) field.value?.focus() })
   font-size: 11px; background: color-mix(in srgb, var(--panel) 52%, var(--input));
   border-right: 1px solid var(--divider);
 }
-.gutter > div { padding: 8px 8px 0; }
+.gutter > div { padding: var(--pane-inset, 8px) 8px 0; }
 .text-pane textarea {
-  width: 0; min-height: 0; flex: 1; resize: none; padding: 8px 10px; background: transparent;
+  width: 0; min-height: 0; flex: 1; resize: none; padding: var(--pane-inset, 8px) 10px; background: transparent;
   font: inherit; border: none; outline: none; tab-size: 2; color: var(--text);
   white-space: pre; overflow: auto; overscroll-behavior: none; caret-color: var(--accent);
 }

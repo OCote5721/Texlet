@@ -164,6 +164,10 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   padding: 20px 28px 24px;
   overflow-x: clip;
 }
+/* The compact mode selector needs a distinct fill even when both WinUI surfaces are white. */
+[data-platform='windows'] .workbench {
+  --selected: color-mix(in srgb, var(--control) 88%, var(--text));
+}
 /* WinUI 3 Standard & Accent Buttons.
    Only plain command buttons get the standard frame. Composite controls style their own buttons:
    steppers, the settings pivot, segmented lists, menus, select popups, dialogs

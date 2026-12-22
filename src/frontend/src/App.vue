@@ -21,6 +21,7 @@ const saving = ref(false)
 const reset = ref(false)
 const mica = ref(false)
 const shell = ref<HTMLElement>()
+const workspace = ref<InstanceType<typeof WorkspaceView>>()
 const windows = computed(() => platform.value === 'windows')
 const { useFluent } = useFluentSettings(() => platform.value, () => prefs.value?.theme ?? 'system', shell)
 const systemTheme = matchMedia('(prefers-color-scheme: dark)')
@@ -53,6 +54,7 @@ function keyboard(e: KeyboardEvent) {
   }
 }
 
+const offCommand = Events.On('workspace:command', e => workspace.value?.command(e.data))
 const offSettings = Events.On('settings:changed', e => {
   prefs.value = e.data as Settings
   if (!isSettings) void syncChrome()
@@ -79,6 +81,7 @@ onMounted(async () => {
   } catch (e) { error.value = String(e) }
 })
 onUnmounted(() => {
+  offCommand()
   offSettings()
   offOpen()
   window.removeEventListener('keydown', keyboard)
@@ -94,7 +97,7 @@ onUnmounted(() => {
         <SettingsView v-model:section="section" :app="app" :settings="prefs" :saving="saving"
           visible :windows="windows" :fluent="useFluent" @save="save" @reset="reset=true"/>
       </main>
-      <WorkspaceView v-else />
+      <WorkspaceView v-else ref="workspace" />
     </template>
     <WarningDialog v-if="reset" :platform="platform" title="恢复默认设置？"
       message="外观和导出偏好将恢复为初始值，主窗口大小保持不变。"

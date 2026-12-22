@@ -46,7 +46,7 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
 input[type=color]::-webkit-color-swatch { border-radius: 3px; border: 1px solid #0002; }
 .compile { margin-left: auto; position: relative; display: flex; }
 .compile button {
-  background: var(--accent); color: #fff; border-radius: 5px; height: 24px;
+  background: var(--accent); color: var(--accent-fg); border-radius: 5px; height: 24px;
   padding: 0 16px; font-weight: 500; font-size: 12px; pointer-events: none;
 }
 .compile:focus-visible::before {
