@@ -17,6 +17,7 @@ type CompileRequest struct {
 	Color    string  `json:"color"`
 	Size     float64 `json:"size"`
 	Revision int     `json:"revision"`
+	Auto     bool    `json:"auto,omitempty"`
 	Retain   []int   `json:"retain,omitempty"`
 }
 
@@ -161,6 +162,7 @@ func (s *DesktopService) Compile(ctx context.Context, req CompileRequest) (resul
 	result.Revision = req.Revision
 	var err error
 	artifact, result.Log, err = c.Compile(ctx, source, req.Size)
+	artifact.Auto = req.Auto
 	if err == nil {
 		var image []byte
 		var log string

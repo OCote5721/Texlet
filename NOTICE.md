@@ -10,4 +10,6 @@ CodeMirror 6、Lezer 及相关依赖的 MIT 许可和版权声明见 [editor-lic
 
 独立编译核心使用 [pdfcpu](https://github.com/pdfcpu/pdfcpu/tree/v0.16.4) v0.16.4（Apache License 2.0）。Ghostscript 和 XeLaTeX 由本机提供，当前开发包未随附这些程序。
 
+写入公式元数据时使用 [howett.net/plist](https://github.com/DHowett/go-plist/tree/ee69052608d9) 的二进制 plist 编码器。版本锁定于 src/go.mod，版权及许可见 [plist-license.txt](src/frontend/public/plist-license.txt)，随前端资源嵌入应用。
+
 第三方组件采用各自许可。Go 与前端的依赖清单见 src/go.mod 和 src/frontend/package-lock.json。对外分发前，请复核所用组件的许可、声明和对应源码提供方式。

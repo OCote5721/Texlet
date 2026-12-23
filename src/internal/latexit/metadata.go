@@ -85,6 +85,8 @@ func rgb(s string) (string, bool) {
 	return fmt.Sprintf("#%02x%02x%02x", c[0], c[1], c[2]), true
 }
 
+var modes = [...]string{"Display", "Inline", "Text", "Text", "Align", "Auto"}
+
 func formula(d dict) (Formula, error) {
 	body, ok := d["source"].(string)
 	pre, hasPre := d["preamble"].(string)
@@ -100,7 +102,6 @@ func formula(d dict) (Formula, error) {
 		mode = d["mode"]
 	}
 	n, ok := numeric(mode)
-	modes := [...]string{"Display", "Inline", "Text", "Text", "Align", "Auto"}
 	if !ok || n < 0 || n >= float64(len(modes)) || math.Trunc(n) != n {
 		return Formula{}, ErrUnsupported
 	}
@@ -121,6 +122,11 @@ func formula(d dict) (Formula, error) {
 	f.Baseline, _ = numeric(d["baseline"])
 	if bg, ok := d["bkColor"].(string); ok {
 		f.Background, _ = rgb(bg)
+		if parts := strings.Fields(bg); len(parts) == 4 {
+			if alpha, valid := numeric(parts[3]); valid && alpha == 0 {
+				f.Background = ""
+			}
+		}
 	}
 	return f, nil
 }

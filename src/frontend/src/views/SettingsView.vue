@@ -121,11 +121,15 @@ const leaving=useCrossfade(section,key=>document.getElementById('pane-'+key),
             </div>
             <SettingNumber label="导出比例（%）" :model-value="settings.exportScale" :min="1" :max="1000"
               :active="section===key" :disabled="saving" @update:model-value="$emit('save',{...settings,exportScale:$event})"/>
+            <ToggleRow label="嵌入可编辑源码" :fluent="fluent" :model-value="settings.embedSource"
+              :disabled="saving" @update:model-value="$emit('save',{...settings,embedSource:$event})"/>
             <ToggleRow label="添加白色背景" :fluent="fluent" :model-value="settings.includeBackground"
               :disabled="saving" @update:model-value="$emit('save',{...settings,includeBackground:$event})"/>
           </div>
           <p v-if="settings.exportFormat==='png'" class="error">请先选择 PDF 格式，当前版本尚不支持 PNG。</p>
-          <p class="subtle">保存、复制和拖出使用相同的导出设置。PDF 暂不嵌入可编辑源码，请另行保留正文和导言区。</p>
+          <p class="subtle">保存、复制和拖出使用相同设置。{{ settings.embedSource
+            ? '接收者可从 PDF 恢复编译时的正文和完整导言区，包括注释。'
+            : 'PDF 不嵌入可编辑源码，请另行保存正文和导言区。' }}</p>
         </template>
         <AboutPane v-else :app="app" />
         <div v-if="key!=='关于'" class="reset-section">

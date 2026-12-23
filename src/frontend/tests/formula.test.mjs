@@ -89,6 +89,8 @@ test('import, undo and redo restore the whole editor and its exportable preview 
   const pending = history.compile()
   assert.equal(history.recover(pdf), false)
   await pending
+  assert.equal(requests[0].auto, true)
+  assert.equal(requests[0].mode, 'Align')
   formula.body.value = 'unsaved'
   assert.equal(history.recover(pdf), true)
   assert.deepEqual(formula.draft.value, pdf)
@@ -107,6 +109,7 @@ test('import, undo and redo restore the whole editor and its exportable preview 
   assert.deepEqual(formula.draft.value, pdf)
   assert.equal(requests.length, 1)
   await history.compile()
+  assert.equal(requests[1].auto, false)
   assert.deepEqual(requests[1].retain, [1])
   assert.ok(history.step(false))
   assert.equal(output.preview.value.resultID, 1)

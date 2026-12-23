@@ -40,6 +40,7 @@ func TestSavePDF(t *testing.T) {
 func TestPreviewIdentity(t *testing.T) {
 	s := &DesktopService{prefs: defaults()}
 	s.prefs.ExportFormat = "pdf"
+	s.prefs.EmbedSource = false // Synthetic cache entries contain no TeX source.
 	first, w := editorForTest(t, s)
 	other, _ := editorForTest(t, s)
 	session := s.jobs.sessions[w]

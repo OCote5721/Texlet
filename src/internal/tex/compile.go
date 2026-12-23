@@ -17,6 +17,7 @@ type Compiler struct {
 // Width, height and optional baseline offset refer to the final page, in bp.
 type Artifact struct {
 	Source            Source
+	Auto              bool // The editor requested Auto. Source.Mode is the applied mode.
 	SizePT            float64
 	PDF               []byte
 	WidthBP, HeightBP float64

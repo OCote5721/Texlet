@@ -1,10 +1,20 @@
 # LaTeXiT 兼容性研究
 
-**状态** Build 8 可以从部分 LaTeXiT PDF 中读取公式，TeXlet 导出时尚未写入源码。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
+**状态** Build 10 已验证 TeXlet 自读与 LaTeXiT 2.16.6 组件互读。PowerPoint 往返待验。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
 
 ## 参考版本
 
 以 [LaTeXiT 官方下载页](https://www.chachatelier.fr/latexit/latexit-downloads.php?lang=en) 的 2.16.6 源码为基准。压缩包 SHA-256 为 `056a3790ec3944b3848664bf6bfff7fb29d03ef10fffa3780382dec26ca82797`。本地可将解压后的源码目录放在 `references/LaTeXiT-2.16.6/`。该目录由 Git 忽略，正常构建无需下载。
+
+## Build 10 · PDF 读写
+
+在 macOS 27.0.1 ARM64 上以本机 XeLaTeX、Ghostscript 和 LaTeXiT 2.16.6 的 CreateEquations.action 进行验证。对照 LaTeXProcessor.m 577–699、LatexitEquation.m 252–301、396–431、464–499、1056–1179、1464–1518。原版图形写入器使用 `bkColor`，读取器查找 `backgroundColor`，TeXlet 在同一字典中同时提供两者。
+
+- **样本与显示。** Display、Inline、Text、Align、Auto 五组可信输入，含中文和数学字符注释、彩色公式、多行与 22.5 pt 字号。每组分别导出普通、轮廓字体 PDF，各用 100% 透明与 150% 白底两种配置，分别开关源码嵌入，共 40 份。全部通过 qpdf 检查，轮廓版无字体。每对开关样本在 576 dpi 下用 pdftocairo 渲染，20 对 RGBA 像素逐字节一致。
+- **TeXlet 自读。** 20 份启用嵌入的文件恢复正文、导言区、模式、字号和前景色。20 份关闭嵌入的文件均提示无源码，未检出 TeXlet 写入的元数据。关闭开关仅控制 TeXlet 生成的载荷，不清除用户自行通过 TeX 插入的数据。
+- **原版组件互读。** 用原版 LatexitEquation 读取 20 份启用嵌入的文件并构造公式对象，核对源码、模式、字号、颜色、背景与基线。原版对关闭嵌入的 20 份未检出公式。再将原版读到的内容交给 LaTeXProcessor 写入对应的无元数据图形，TeXlet 对这 20 份重新写入的文件均恢复了正文、导言区、模式、字号和前景色。该流程没有调用原版界面重新排版。
+- **桌面操作。** 在隔离实例中编译 `E=mc^2` 后将草稿改为 `E=mc^2+1`。复制过期预览并经专用剪贴板粘贴回当前窗口，恢复编译时的正文，撤销后回到编辑后的草稿。关闭嵌入并重新复制，TeXlet 和原版读取组件均未检出可编辑源码。导入未自动编译。
+- **未覆盖。** 未验证两款正式应用界面的跨应用拖放、第三方重写 PDF 或 PowerPoint 保存重开往返。PNG 尚不支持。
 
 ## Build 8 · LaTeXiT PDF 导入
 

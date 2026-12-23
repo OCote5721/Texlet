@@ -19,12 +19,16 @@ const payload = "YnBsaXN0MDDYAQIDBAUGBwgJCgsMDQ4PEFhiYXNlbGluZVVjb2xvcl1tYWduaWZ
 const archived = "YnBsaXN0MDDTAQIDBAUkWSRhcmNoaXZlclgkb2JqZWN0c1QkdG9wXxAPTlNLZXllZEFyY2hpdmVyrAYHFhcYGRobHh8gIVUkbnVsbNIICQoQV05TLmtleXNaTlMub2JqZWN0c6ULDA0OD4ACgAOABIAFgAalERITFBWAB4AIgAmACoALVnNvdXJjZVhwcmVhbWJsZVRtb2RlXW1hZ25pZmljYXRpb25VY29sb3LRHB1ZTlMuc3RyaW5nUXhQEAIQDNEiI1dOUy5kYXRhTxCJYnBsaXN0MDDTAQIDBAUKWSRhcmNoaXZlclgkb2JqZWN0c1QkdG9wXxAPTlNLZXllZEFyY2hpdmVyogYHVSRudWxs0QgJV05TV2hpdGVEMC41ANELDFRyb290gAEIDxkiJzk8QkVNUlVaAAAAAAAAAQEAAAAAAAAADQAAAAAAAAAAAAAAAAAAAFzRJSZUcm9vdIABAAgADwAZACIAJwA5AEYATABRAFkAZABqAGwAbgBwAHIAdAB6AHwAfgCAAIIAhACLAJQAmQCnAK0AsAC6ALwAvQC/AMEAxADMAVgBWwFgAAAAAAAAAgEAAAAAAAAAJwAAAAAAAAAAAAAAAAAAAWI="
 
 func fixture(content, extra string, more ...string) []byte {
+	return fixtureWithResources(content, "<< >>", extra, more...)
+}
+
+func fixtureWithResources(content, resources, extra string, more ...string) []byte {
 	var buf bytes.Buffer
 	buf.WriteString("%PDF-1.4\n")
 	objs := []string{
 		"<< /Type /Catalog /Pages 2 0 R >>",
 		"<< /Type /Pages /Count 1 /Kids [3 0 R] /MediaBox [0 0 100 40] >>",
-		"<< /Type /Page /Parent 2 0 R /Resources << >> /Contents 4 0 R " + extra + " >>",
+		"<< /Type /Page /Parent 2 0 R /Resources " + resources + " /Contents 4 0 R " + extra + " >>",
 		fmt.Sprintf("<< /Length %d >>\nstream\n%s\nendstream", len(content)+1, content),
 	}
 	objs = append(objs, more...)

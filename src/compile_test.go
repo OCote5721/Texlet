@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"texlet.local/app/internal/latexit"
 )
 
 func editorForTest(t *testing.T, s *DesktopService) (context.Context, *application.WebviewWindow) {
@@ -118,6 +120,28 @@ func TestDesktopCompileLocal(t *testing.T) {
 	if err != nil || result.ResultID == 0 || !bytes.Equal(initial, s.jobs.sessions[w].output.data) || bytes.Equal(initial, s.jobs.sessions[w].latest.PDF) {
 		t.Fatal("expected a prepared outlined PDF", err)
 	}
+	assertSnapshot := func(pdf []byte) {
+		t.Helper()
+		f, e := latexit.Read(ctx, pdf)
+		if e != nil || f.Body != req.Body || f.Preamble != req.Preamble || f.Color != req.Color || f.Size != req.Size || f.Mode != req.Mode {
+			t.Fatal("wrong embedded snapshot", f, e)
+		}
+	}
+	assertSnapshot(initial)
+	s.prefs.EmbedSource = false
+	without, err := s.previewPDF(ctx, result.ResultID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = latexit.Read(ctx, without); !errors.Is(err, latexit.ErrMissing) {
+		t.Fatal("source remained in cache", err)
+	}
+	s.prefs.EmbedSource = true
+	enabled, err := s.previewPDF(ctx, result.ResultID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSnapshot(enabled)
 	second := req
 	second.Color = "#ffffff"
 	second.Body = `\begin{pmatrix}1&2\\3&4\end{pmatrix}`
@@ -139,19 +163,27 @@ func TestDesktopCompileLocal(t *testing.T) {
 	if !bytes.HasPrefix(s.jobs.sessions[w].latest.PDF, []byte("%PDF-")) {
 		t.Fatal("missing vector PDF")
 	}
-	if got, err := s.previewPDF(ctx, result.ResultID); err != nil || !bytes.Equal(got, initial) {
+	if got, err := s.previewPDF(ctx, result.ResultID); err != nil || !bytes.Equal(got, enabled) {
 		t.Fatal("failed compile or another window changed the export", err)
 	}
 	s.prefs.ExportFormat = "pdf"
+	plain, err := s.previewPDF(ctx, result.ResultID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSnapshot(plain)
+	s.prefs.EmbedSource = false
 	if got, err := s.previewPDF(ctx, result.ResultID); err != nil || !bytes.Equal(got, s.jobs.sessions[w].latest.PDF) {
 		t.Fatal("did not switch to plain PDF", err)
 	}
+	s.prefs.EmbedSource = true
 	s.prefs.ExportScale = 150
 	s.prefs.IncludeBackground = true
 	scaled, err := s.previewPDF(ctx, result.ResultID)
 	if err != nil || bytes.Equal(scaled, s.jobs.sessions[w].latest.PDF) {
 		t.Fatal("did not apply changed export settings", err)
 	}
+	assertSnapshot(scaled)
 	if got, err := s.previewPDF(ctx, result.ResultID); err != nil || !bytes.Equal(got, scaled) {
 		t.Fatal("did not reuse the scaled PDF", err)
 	}

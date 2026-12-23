@@ -24,7 +24,7 @@ func (b *pdfBuffer) Write(p []byte) (int, error) {
 }
 
 // ExportPDF derives a PDF exclusively from a locally compiled, immutable page.
-// Do all graphics transformations before adding editable metadata in a later step.
+// The caller can embed the editable snapshot after all graphics transformations.
 func (c Compiler) ExportPDF(ctx context.Context, a Artifact, opts PDFOptions) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

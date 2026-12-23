@@ -92,7 +92,7 @@ export function useImports<T>(
   }
   function compile() {
     const ids = [...past, ...future].flatMap(s => s.output.preview ? [s.output.preview.resultID] : [])
-    return compilation.compile(ids)
+    return compilation.compile(ids, requested.value === 'Auto')
   }
   return { imported, recover, step, compile, available: (redo: boolean) => !!(redo ? future : past).length }
 }

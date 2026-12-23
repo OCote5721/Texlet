@@ -7,6 +7,7 @@ require (
 	github.com/wailsapp/wails/v3 v3.0.0
 	golang.org/x/sys v0.49.0
 	golang.org/x/text v0.43.0
+	howett.net/plist v1.0.2-0.20250314012144-ee69052608d9
 )
 
 require (

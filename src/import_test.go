@@ -25,6 +25,7 @@ func TestImportIsolation(t *testing.T) {
 		t.Fatal("compile or settings changed")
 	}
 	s.prefs.ExportFormat = "pdf"
+	s.prefs.EmbedSource = false // Synthetic cache entries contain no TeX source.
 	for _, id := range []int{2, 1, 2} {
 		got, err := s.previewPDF(ctx, id)
 		if err != nil || string(got) != []string{"", "first", "second"}[id] {

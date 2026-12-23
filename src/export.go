@@ -8,12 +8,14 @@ import (
 	"path/filepath"
 	"strings"
 
+	"texlet.local/app/internal/latexit"
 	"texlet.local/app/internal/tex"
 )
 
 type exportKey struct {
-	opts tex.PDFOptions
-	gs   string
+	opts  tex.PDFOptions
+	gs    string
+	embed bool
 }
 
 type preparedPDF struct {
@@ -25,13 +27,38 @@ func (v Settings) exportKey() (exportKey, error) {
 	if v.ExportFormat != "pdf" && v.ExportFormat != "pdf-outlined" {
 		return exportKey{}, errors.New("请在「设置 → 导出」选择普通或轮廓字体 PDF")
 	}
-	return exportKey{tex.PDFOptions{Outlined: v.ExportFormat == "pdf-outlined", Scale: v.ExportScale, WhiteBackground: v.IncludeBackground}, v.GhostscriptPath}, nil
+	return exportKey{
+		opts: tex.PDFOptions{Outlined: v.ExportFormat == "pdf-outlined", Scale: v.ExportScale, WhiteBackground: v.IncludeBackground},
+		gs:   v.GhostscriptPath, embed: v.EmbedSource,
+	}, nil
 }
 
 func (k exportKey) prepare(ctx context.Context, a tex.Artifact) (preparedPDF, error) {
 	c := tex.Compiler{GhostscriptPath: k.gs}
 	data, err := c.ExportPDF(ctx, a, k.opts)
-	return preparedPDF{key: k, data: data}, err
+	if err != nil {
+		return preparedPDF{}, err
+	}
+	if k.embed {
+		f := latexit.Formula{Body: a.Source.Body, Preamble: a.Source.Preamble, Size: a.SizePT, Mode: a.Source.Mode, Color: a.Source.Color}
+		if f.Color == "" {
+			f.Color = "#000000"
+		}
+		if a.Auto {
+			f.Mode = "Auto"
+		}
+		if k.opts.WhiteBackground {
+			f.Background = "#ffffff"
+		}
+		if a.BaselineBP != nil {
+			f.Baseline = *a.BaselineBP * float64(k.opts.Scale) / 100
+		}
+		data, err = latexit.Embed(ctx, data, f, k.opts.Outlined, product.Version)
+		if err != nil {
+			return preparedPDF{}, fmt.Errorf("无法嵌入源码，可在设置中关闭嵌入后重试 · %w", err)
+		}
+	}
+	return preparedPDF{key: k, data: data}, nil
 }
 
 var errNoPreview = errors.New("请先编译公式，再导出预览")
@@ -44,6 +71,10 @@ func (s *DesktopService) previewPDF(ctx context.Context, id int) ([]byte, error)
 	if err != nil {
 		return nil, err
 	}
+	return s.previewForKey(ctx, id, key)
+}
+
+func (s *DesktopService) previewForKey(ctx context.Context, id int, key exportKey) ([]byte, error) {
 	win := caller(ctx)
 	j := &s.jobs
 	j.mu.Lock()
@@ -96,17 +127,31 @@ func (s *DesktopService) previewPDF(ctx context.Context, id int) ([]byte, error)
 
 // Only the native dialog chooses a destination. Never accept a path from JS.
 func (s *DesktopService) ExportPreview(ctx context.Context, id int, action string) (string, error) {
-	data, err := s.previewPDF(ctx, id)
+	key, err := s.Settings().exportKey()
 	if err != nil {
 		return "", err
+	}
+	data, err := s.previewForKey(ctx, id, key)
+	if err != nil {
+		return "", err
+	}
+	if current, e := s.Settings().exportKey(); e != nil || key != current {
+		return "", errPreviewChanged
 	}
 	win := caller(ctx)
 	switch action {
 	case "save":
-		path, err := s.app.Dialog.SaveFile().AttachToWindow(win).SetMessage("导出当前预览（不含可编辑源码）").
+		message := "导出当前预览（不含可编辑源码）"
+		if key.embed {
+			message = "导出当前预览（含正文与完整导言区）"
+		}
+		path, err := s.app.Dialog.SaveFile().AttachToWindow(win).SetMessage(message).
 			SetFilename("TeXlet.pdf").AddFilter("PDF", "*.pdf").CanCreateDirectories(true).SetButtonText("导出").PromptForSingleSelection()
 		if err != nil || path == "" {
 			return "", err
+		}
+		if current, e := s.Settings().exportKey(); e != nil || key != current {
+			return "", errPreviewChanged
 		}
 		if err = writePDF(path, data); err != nil {
 			return "", fmt.Errorf("保存 PDF 失败 · %w", err)
