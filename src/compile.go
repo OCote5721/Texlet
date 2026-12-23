@@ -35,6 +35,7 @@ type CompileResult struct {
 // Only a registered editor can submit a job. The window comes from Wails,
 // never from a client-supplied window number or the currently focused window.
 type compileSession struct {
+	imported     *CompileRequest
 	resultID     int
 	output       preparedPDF
 	cancelOutput context.CancelFunc
@@ -50,7 +51,7 @@ type compileJobs struct {
 	stopped  bool
 }
 
-func (j *compileJobs) open(win *application.WebviewWindow) {
+func (j *compileJobs) open(win *application.WebviewWindow, imported *CompileRequest) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.stopped {
@@ -59,7 +60,7 @@ func (j *compileJobs) open(win *application.WebviewWindow) {
 	if j.sessions == nil {
 		j.sessions = make(map[*application.WebviewWindow]*compileSession)
 	}
-	j.sessions[win] = &compileSession{}
+	j.sessions[win] = &compileSession{imported: imported}
 }
 
 func (session *compileSession) stop() {

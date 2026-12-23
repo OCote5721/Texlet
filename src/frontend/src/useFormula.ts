@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import type { Settings } from './bridge'
+import type { CompileRequest, Settings } from './bridge'
 
 export const modes = ['Align', 'Display', 'Inline', 'Text'] as const
 
@@ -22,13 +22,13 @@ export function detectMode(body: string) {
 
 type Initial = Pick<Settings, 'defaultPreamble' | 'defaultMode' | 'defaultSize' | 'defaultColor'>
 
-export function useFormula(initial: Initial, sample: boolean) {
+export function useFormula(initial: Initial, sample: boolean, imported?: Omit<CompileRequest, 'revision'> | null) {
   // Copy defaults once. Settings broadcasts must never change an open document.
-  const body = ref(sample ? 'E=mc^2' : '')
-  const preamble = ref(initial.defaultPreamble)
-  const requested = ref(initial.defaultMode)
-  const size = ref(initial.defaultSize)
-  const color = ref(initial.defaultColor)
+  const body = ref(imported?.body ?? (sample ? 'E=mc^2' : ''))
+  const preamble = ref(imported?.preamble ?? initial.defaultPreamble)
+  const requested = ref(imported?.mode ?? initial.defaultMode)
+  const size = ref(imported?.size ?? initial.defaultSize)
+  const color = ref(imported?.color ?? initial.defaultColor)
   const mode = computed(() => requested.value === 'Auto' ? detectMode(body.value) : requested.value)
   const draft = computed(() => ({
     body: body.value, preamble: preamble.value, mode: mode.value, size: size.value, color: color.value,

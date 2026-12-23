@@ -70,3 +70,19 @@ test('paste, undo and mode changes never compile, manual requests use the curren
   await state.compile()
   assert.equal(requests[1].mode, 'Inline')
 })
+
+test('PDF recovery opens an independent editable draft without applying preferences or compiling', async () => {
+  const original = useFormula(defaults, true)
+  original.body.value = 'unsaved'
+  const data = { body: 'α+β', preamble: '', mode: 'Inline', color: '#336699', size: 20.5 }
+  const recovered = useFormula(defaults, false, data)
+  let calls = 0
+  const { preview } = useCompilation(recovered.draft, { Compile() { calls++ } })
+  assert.deepEqual(recovered.draft.value, data)
+  recovered.body.value = 'changed'
+  await Promise.resolve()
+  assert.equal(calls, 0)
+  assert.equal(preview.value, undefined)
+  assert.equal(original.body.value, 'unsaved')
+  assert.equal(useFormula(defaults, false).preamble.value, 'header')
+})

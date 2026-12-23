@@ -22,6 +22,7 @@ function state() {
 onMounted(() => {
   view = new EditorView({ state: state(), parent: host.value })
   if (props.autofocus) view.focus()
+  void document.fonts.ready.then(() => view?.requestMeasure())
 })
 watch(() => props.math, () => {
   view?.dispatch({ effects: changeLanguage(!!props.math) })
@@ -37,7 +38,7 @@ function locate(line: number) {
   view.focus()
 }
 defineExpose({ locate })
-onBeforeUnmount(() => view?.destroy())
+onBeforeUnmount(() => { view?.destroy(); view = undefined })
 </script>
 
 <template>
@@ -45,6 +46,12 @@ onBeforeUnmount(() => view?.destroy())
 </template>
 
 <style scoped>
+@font-face {
+  font-family: 'JetBrains Mono NL';
+  src: url('/fonts/JetBrainsMonoNL-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
 .text-pane {
   min-height: 0; min-width: 0; overflow: hidden;
   border: 1px solid var(--border); border-radius: 5px; background: var(--input);
@@ -53,7 +60,8 @@ onBeforeUnmount(() => view?.destroy())
 [data-platform='darwin'] .text-pane { --editor-font: Monaco, Menlo; }
 .text-pane :deep(.cm-editor) { height: 100%; outline: none; }
 .text-pane :deep(.cm-scroller) {
-  font: 12px/16px var(--editor-font, Consolas), ui-monospace, monospace;
+  font: 400 12px/16px 'JetBrains Mono NL', var(--editor-font, Consolas), ui-monospace, monospace;
+  font-variant-ligatures: none;
   overscroll-behavior: none; overflow: auto;
 }
 .text-pane :deep(.cm-content) { padding: var(--pane-inset, 2px) 0; caret-color: var(--accent); }

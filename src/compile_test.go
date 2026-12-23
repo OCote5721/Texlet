@@ -16,7 +16,7 @@ import (
 
 func editorForTest(t *testing.T, s *DesktopService) (context.Context, *application.WebviewWindow) {
 	w := new(application.WebviewWindow)
-	s.jobs.open(w)
+	s.jobs.open(w, nil)
 	t.Cleanup(func() { s.jobs.close(w) })
 	return context.WithValue(t.Context(), application.WindowKey, w), w
 }

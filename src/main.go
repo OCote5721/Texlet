@@ -154,9 +154,11 @@ func main() {
 			})
 		}
 		file.AddSeparator()
+		addCommand(file, "打开公式 PDF…", "CmdOrCtrl+o", "open")
 		addCommand(file, "导出预览为 PDF…", "CmdOrCtrl+s", "save")
 		edit.AddSeparator()
 		addCommand(edit, "复制预览为 PDF", "CmdOrCtrl+Shift+c", "copy")
+		addCommand(edit, "粘贴公式 PDF", "CmdOrCtrl+Shift+v", "paste-pdf")
 		addCommand(view, "展开或收起导言区", "CmdOrCtrl+Shift+p", "preamble")
 		view.AddSeparator()
 		addCommand(view, "放大预览", "CmdOrCtrl+plus", "zoom-in")

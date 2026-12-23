@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { inject, onMounted, onUnmounted, ref, type Ref } from 'vue'
 import { useFormula } from '../useFormula'
-import { DesktopService, type Settings } from '../bridge'
+import { DesktopService, type CompileRequest, type Settings } from '../bridge'
 import { useCompilation } from '../useCompilation'
 import FormulaPreview from '../components/FormulaPreview.vue'
 import SourceEditor from '../components/SourceEditor.vue'
@@ -9,8 +9,8 @@ import ModeSelector from '../components/ModeSelector.vue'
 import FormulaControls from '../components/FormulaControls.vue'
 
 const platform = inject<Ref<string>>('platform')!
-const props = defineProps<{ initial: Settings; sample: boolean }>()
-const { body, preamble, requested, mode, size, color, draft } = useFormula(props.initial, props.sample)
+const props = defineProps<{ initial: Settings; sample: boolean; imported: CompileRequest | null }>()
+const { body, preamble, requested, mode, size, color, draft } = useFormula(props.initial, props.sample, props.imported)
 const preview = ref<InstanceType<typeof FormulaPreview>>()
 const editor = ref<InstanceType<typeof SourceEditor>>()
 
@@ -18,6 +18,7 @@ const { busy, cancelling, preview: result, stale, failure, compile, cancel } = u
 
 function command(action: string) {
   switch (action) {
+    case 'open': case 'paste-pdf': void preview.value?.openPDF(action === 'paste-pdf'); break
     case 'save': case 'copy': void preview.value?.transfer(action); break
     case 'compile': void compile(); break
     case 'preamble': editor.value?.toggle(); break
@@ -34,6 +35,8 @@ function shortcut(e: KeyboardEvent) {
   if (e.metaKey !== (platform.value === 'darwin')) return
   let action: string
   if (!e.shiftKey && e.key === 'Enter') action = 'compile'
+  else if (!e.shiftKey && e.key.toLowerCase() === 'o') action = 'open'
+  else if (platform.value === 'darwin' && e.shiftKey && e.key.toLowerCase() === 'v') action = 'paste-pdf'
   else if (!e.shiftKey && e.key.toLowerCase() === 's') action = 'save'
   else if (platform.value === 'darwin' && e.shiftKey && e.key.toLowerCase() === 'c') action = 'copy'
   else if (e.key === '+' || e.key === '=') action = 'zoom-in'
@@ -55,11 +58,11 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut, true))
 </script>
 
 <template>
-  <main class="workbench">
+  <main class="workbench" data-file-drop-target>
     <div class="panels">
-      <FormulaPreview ref="preview" :result="result" :stale="stale" :mac="platform==='darwin'" :failure="failure"
+      <FormulaPreview ref="preview" :imported="!!imported" :result="result" :stale="stale" :mac="platform==='darwin'" :failure="failure"
         @locate="(section, line) => editor?.locate(section, line)" />
-      <SourceEditor ref="editor" :math="mode !== 'Text'" v-model:source="body" v-model:preamble="preamble" />
+      <SourceEditor ref="editor" :show-preamble="!!imported" :math="mode !== 'Text'" v-model:source="body" v-model:preamble="preamble" />
     </div>
     <ModeSelector v-model="requested" :applied="mode" />
     <FormulaControls v-model:size="size" v-model:color="color" :busy="busy" :cancelling="cancelling"

@@ -1,10 +1,20 @@
 # LaTeXiT 兼容性研究
 
-**状态** 本文记录源码调研与验证方案。当前桌面工程尚未实现公式编解码。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
+**状态** Build 8 可以从部分 LaTeXiT PDF 中读取公式，TeXlet 导出时尚未写入源码。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
 
 ## 参考版本
 
 以 [LaTeXiT 官方下载页](https://www.chachatelier.fr/latexit/latexit-downloads.php?lang=en) 的 2.16.6 源码为基准。压缩包 SHA-256 为 `056a3790ec3944b3848664bf6bfff7fb29d03ef10fffa3780382dec26ca82797`。本地可将解压后的源码目录放在 `references/LaTeXiT-2.16.6/`。该目录由 Git 忽略，正常构建无需下载。
+
+## Build 8 · LaTeXiT PDF 导入
+
+对照 LaTeXiT 2.16.6 的 LaTeXProcessor.m 290–724、Compressor.m 62–78、LaTeXiTSharedTypes.h 11 起和 LatexitEquation.m 647–758。在 macOS 27.0.1 ARM64 上完成以下检查。
+
+- **原版写入，TeXlet 读取。** 调用本机 2.16.6 的 CreateEquations.action 中的 LaTeXProcessor，给测试用普通与轮廓字体 PDF 添加公式数据。两种 PDF 分别启用和关闭透明元数据。四份基础样本恢复了 `E=mc^2`、中文导言区、Display、20 pt 和 `#336699`。另将六种模式与这四种输出组合，24 份样本均按预期恢复多行正文、中文、加号、百分号、样式和模式。测试只比对写入的元数据，页面图形未随每次输入重新排版。
+- **历史文件。** 从下文 Build 5 的四份历史 PDF 批注读出 `\Pi`、`\Sigma`、`\Omega`、`\alpha`，均为 Align、36 pt、黑色。未编译文件内的源码。
+- **桌面入口。** 隔离实例通过文件面板打开普通 PDF，通过专用剪贴板粘贴轮廓字体 PDF。两次均新建窗口，保留原草稿，未触发编译。用独立 AppKit 测试检查拖放回调对文件 URL、原始 PDF 数据、超限数据和多文件的处理。未验证真实跨应用拖放、TeXlet 自读、反向导入 LaTeXiT 或 PowerPoint 往返。
+
+当前只接收单页未加密 PDF，要求存在可解析的源码。旧式 Eqnarray 映射到 Text 并包装为 `eqnarray*`。应用到编辑器的样式限于 1–512 pt 和 RGB 前景色。透明度、背景、基线与标题不应用到工作台。以上样本不代表所有重写过内容流、转码或移除元数据的文件均能恢复。
 
 ## Build 6 PDF 图形导出
 

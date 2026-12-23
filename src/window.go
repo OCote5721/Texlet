@@ -102,11 +102,14 @@ func (s *DesktopService) NewEditor() {
 	application.InvokeAsync(s.createEditor)
 }
 
-func (s *DesktopService) createEditor() {
+func (s *DesktopService) createEditor() { s.openEditor(nil) }
+
+func (s *DesktopService) openEditor(imported *CompileRequest) {
 	number, size := s.editors.allocate()
 	opts := s.editors.options
 	// Only the Windows editor draws its caption. Settings keeps the system frame.
 	opts.Frameless = runtime.GOOS == "windows"
+	opts.EnableFileDrop = runtime.GOOS == "windows"
 	opts.Name = fmt.Sprintf("editor-%d", number)
 	opts.Title = fmt.Sprintf("%s-%d", product.Name, number)
 	opts.URL = fmt.Sprintf("/?editor=%d", number)
@@ -115,7 +118,8 @@ func (s *DesktopService) createEditor() {
 	opts.BackgroundColour = initialBackgroundColour(theme)
 	opts.Windows.Theme = windowsTheme(theme)
 	win := s.app.Window.NewWithOptions(opts)
-	s.jobs.open(win)
+	s.jobs.open(win, imported)
+	s.registerPDFDrop(win)
 	s.editors.add(win)
 	s.restoreFrame(win, size, ((number-1)%6)*22)
 	win.OnWindowEvent(events.Common.WindowDidResize, func(*application.WindowEvent) {

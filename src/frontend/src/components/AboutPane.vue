@@ -35,7 +35,7 @@ onUnmounted(offOpen)
     <div class="links">
       <a :href="repository" @click.prevent="openRepository">GitHub</a>
       <span aria-hidden="true">·</span>
-      <button class="text-link" aria-haspopup="dialog" @click="dialog?.showModal()">开源协议</button>
+      <button class="text-link" aria-haspopup="dialog" @click="dialog?.showModal()">开源协议 (GPL-3.0)</button>
     </div>
     <div v-if="failed" role="alert" class="alert">请在浏览器中打开 {{ repository }}</div>
   </div>

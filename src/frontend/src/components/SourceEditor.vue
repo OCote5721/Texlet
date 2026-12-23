@@ -2,11 +2,11 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import TextPane from './TextPane.vue'
 
-defineProps<{ math: boolean }>()
+const props = defineProps<{ math: boolean; showPreamble: boolean }>()
 const source = defineModel<string>('source',{required:true})
 const preamble = defineModel<string>('preamble',{required:true})
 const panel = ref<HTMLElement>()
-const height = ref(0)
+const height = ref(props.showPreamble ? 84 : 0)
 const limit = ref(0)
 const displayed = computed(() => Math.min(height.value, limit.value))
 let previous = 100

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
+import { Events } from '@wailsio/runtime'
 import ActionMenu from './ActionMenu.vue'
 import { DesktopService, type CompileResult } from '../bridge'
 const props = defineProps<{
+  imported: boolean
   mac: boolean
   result?: CompileResult
   stale: boolean
@@ -46,18 +48,34 @@ async function transfer(action: 'copy' | 'save' | 'drag') {
   }
 }
 
+const offImportError = Events.On('workspace:import-error', e => inform(String(e.data), true))
+onUnmounted(offImportError)
+async function openPDF(clipboard: boolean) {
+  if (transferring.value) return
+  transferring.value = true
+  try {
+    await DesktopService.ImportPDF(clipboard)
+  } catch (err) {
+    inform(err instanceof Error ? err.message : String(err), true)
+  } finally {
+    transferring.value = false
+  }
+}
+
 const anchor = ref<HTMLButtonElement>()
 const fallback = ref(false)
 const actions = computed(() => [
-  { title: '导出预览为 PDF…', icon: 'square.and.arrow.up', disabled: false, divider: false },
-  ...(props.mac ? [{ title: '复制预览为 PDF', icon: 'doc.on.doc', disabled: false, divider: false }] : []),
+  { run: () => openPDF(false), title: '打开公式 PDF…', icon: 'folder', disabled: false, divider: false },
+  ...(props.mac ? [{ run: () => openPDF(true), title: '粘贴公式 PDF', icon: 'doc.on.clipboard', disabled: false, divider: false }] : []),
+  ...(props.result ? [{ run: () => transfer('save'), title: '导出预览为 PDF…', icon: 'square.and.arrow.up', disabled: false, divider: true }] : []),
+  ...(props.result && props.mac ? [{ run: () => transfer('copy'), title: '复制预览为 PDF', icon: 'doc.on.doc', disabled: false, divider: false }] : []),
 ])
 function choose(index: number) {
   fallback.value = false
-  if (index === 0 || index === 1) void transfer(index === 0 ? 'save' : 'copy')
+  void actions.value[index]?.run()
 }
 async function menu(e: MouseEvent) {
-  if (!props.result || !anchor.value || transferring.value) return
+  if (!anchor.value || transferring.value) return
   if (fallback.value) return choose(-1)
   const rect = anchor.value.getBoundingClientRect()
   const popup = e.type === 'contextmenu'
@@ -66,7 +84,8 @@ async function menu(e: MouseEvent) {
   const bottom = popup ? e.clientY : rect.bottom
   if (props.mac) {
     try {
-      const index = await DesktopService.OpenActionMenu(0, x, top, bottom, actions.value)
+      const items = actions.value.map(({ run, ...item }) => item)
+      const index = await DesktopService.OpenActionMenu(0, x, top, bottom, items)
       if (index !== -2) return choose(index)
     } catch { /* Use the in-window menu if native presentation is unavailable. */ }
   }
@@ -90,17 +109,21 @@ function move(e: PointerEvent) {
 }
 
 onUnmounted(() => { window.clearTimeout(timer); window.clearTimeout(hideNotice) })
-defineExpose({ adjust, transfer })
+defineExpose({ adjust, transfer, openPDF })
 </script>
 
 <template>
   <section class="preview" aria-label="公式预览" :class="{ failed: failure }">
     <div class="canvas" :class="{ draggable: result && mac }"
-      :title="result ? (mac ? '拖出 PDF，或右键选择复制和导出' : '右键导出 PDF') : undefined"
+      :title="result ? (mac ? '拖出 PDF，或右键选择复制和导出' : '右键导出 PDF') : '拖入公式 PDF，或右键打开文件'"
       @pointerdown="down" @pointermove="move" @lostpointercapture="start=undefined"
       @contextmenu.prevent="menu">
       <img v-if="result" :src="result.image" alt="XeLaTeX 排版结果" draggable="false"
         :style="{ width: result.width * zoom / 100 + 'px', height: result.height * zoom / 100 + 'px' }">
+    </div>
+    <div v-if="imported && !result && !failure" class="recovered" role="status">
+      <strong>已从 PDF 恢复公式</strong>
+      <span>请核对导言区和正文，确认来源可信后再编译。</span>
     </div>
     <span v-if="notice" class="notice" :class="{ problem }" role="status">{{ notice }}</span>
     <span v-else-if="stale" class="stale" role="status">预览已过期</span>
@@ -113,11 +136,13 @@ defineExpose({ adjust, transfer })
       </div>
       <pre v-if="expanded" tabindex="0">{{ failure.message + '\n' + failure.log }}</pre>
     </div>
-    <div v-if="result && !expanded" class="zoom" :class="{ feedback: feedback || fallback }" role="group" aria-label="预览缩放与导出">
-      <button :disabled="zoom<=25" aria-label="缩小" @click="adjust(-1)">−</button>
-      <button title="恢复实际大小" aria-live="polite" @click="adjust(0)">{{ zoom }}%</button>
-      <button :disabled="zoom>=400" aria-label="放大" @click="adjust(1)">+</button>
-      <button ref="anchor" title="导出预览" aria-label="导出预览" aria-haspopup="menu" :disabled="transferring"
+    <div v-if="!expanded" class="zoom" :class="{ feedback: feedback || fallback }" role="group" aria-label="预览与 PDF 操作">
+      <template v-if="result">
+        <button :disabled="zoom<=25" aria-label="缩小" @click="adjust(-1)">−</button>
+        <button title="恢复实际大小" aria-live="polite" @click="adjust(0)">{{ zoom }}%</button>
+        <button :disabled="zoom>=400" aria-label="放大" @click="adjust(1)">+</button>
+      </template>
+      <button ref="anchor" title="公式 PDF 操作" aria-label="公式 PDF 操作" aria-haspopup="menu" :disabled="transferring"
         @click="menu">⋯</button>
     </div>
     <ActionMenu v-if="fallback && anchor" :anchor="anchor" :items="actions" @choose="choose" @close="fallback=false" />
@@ -134,6 +159,11 @@ defineExpose({ adjust, transfer })
 }
 .canvas { position: absolute; inset: 0; display: flex; overflow: auto; color-scheme: light; }
 .canvas img { margin: auto; flex: none; height: auto; }
+.recovered {
+  position: absolute; inset: 0; display: grid; align-content: center; justify-items: center;
+  gap: 4px; padding: 12px; color: #414141; font-size: 12px; text-align: center; pointer-events: none;
+}
+.recovered strong { font-weight: 600; font-size: 13px; }
 .canvas.draggable { cursor: grab; }
 .canvas.draggable:active { cursor: grabbing; }
 .stale, .diagnostic, .notice {

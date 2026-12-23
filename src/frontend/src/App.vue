@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, provide, ref } from 'vue'
 import { Events, Window } from '@wailsio/runtime'
-import { DesktopService as desktop, type Product, type Settings } from './bridge'
+import { DesktopService as desktop, type Product, type Settings, type CompileRequest } from './bridge'
 import { useFluentSettings } from './fluent/settingsFluent'
 import WindowsCaption from './components/WindowsCaption.vue'
 import WarningDialog from './components/WarningDialog.vue'
@@ -17,6 +17,7 @@ const editorNumber = query.get('editor') ?? '1'
 const platform = ref('')
 provide('platform', platform)
 const app = ref<Product>()
+const imported = ref<CompileRequest | null>(null)
 const prefs = ref<Settings>()
 const section = ref('常规')
 const error = ref('')
@@ -86,11 +87,13 @@ onMounted(async () => {
   window.addEventListener('keydown', keyboard)
   systemTheme.addEventListener('change', syncChrome)
   try {
-    const [info, state, os, warning] = await Promise.all([
-      desktop.Product(), desktop.Settings(), desktop.Platform(), desktop.StartupWarning()
+    const [info, state, os, warning, draft] = await Promise.all([
+      desktop.Product(), desktop.Settings(), desktop.Platform(), desktop.StartupWarning(),
+      isSettings ? null : desktop.TakeImportedDraft()
     ])
     document.title = isSettings ? '设置' : info.name + '-' + editorNumber
     platform.value = os
+    imported.value = draft
     prefs.value = state
     app.value = info
     error.value = warning
@@ -117,7 +120,7 @@ onUnmounted(() => {
         <SettingsView :key="settingsGeneration" v-model:section="section" :app="app" :settings="prefs" :saving="saving"
           visible :windows="windows" :fluent="useFluent" @save="save" @reset="reset=true"/>
       </main>
-      <WorkspaceView v-else ref="workspace" :initial="prefs" :sample="editorNumber === '1'" />
+      <WorkspaceView v-else ref="workspace" :imported="imported" :initial="prefs" :sample="editorNumber === '1'" />
     </template>
     <WarningDialog v-if="reset" :platform="platform" title="恢复默认设置？"
       message="公式默认值、外观、默认导言区、编译路径和导出偏好将恢复为初始值。已打开的公式保持不变。"

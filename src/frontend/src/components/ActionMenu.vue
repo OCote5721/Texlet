@@ -13,6 +13,7 @@ const icons: Record<string, string> = {
   quit: 'M12 2v10M6 5a9 9 0 1 0 12 0',
   folder: 'M2 5h7l2 2h11v12H2z',
   'square.and.arrow.up': 'M8 9H4v12h16V9h-4M12 15V2m-5 5 5-5 5 5',
+  'doc.on.clipboard': 'M8 5H5v16h14V5h-3M9 3h6v4H9zM9 12h6m-6 4h6',
   'doc.on.doc': 'M9 8h11v13H9zM5 16H3V3h11v2',
   trash: trashPath,
   paperclip: 'M20 11 11 20a5 5 0 0 1-7-7L14 3a3.5 3.5 0 0 1 5 5L9 18a2 2 0 0 1-3-3l9-9',
