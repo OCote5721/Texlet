@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { EditorState } from '@codemirror/state'
+import { undo, undoDepth } from '@codemirror/commands'
 import { EditorView } from '@codemirror/view'
 import { changeLanguage, texState } from '../texEditor'
 
@@ -37,7 +39,15 @@ function locate(line: number) {
   view.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true })
   view.focus()
 }
-defineExpose({ locate })
+function restore(saved?: EditorState, focus = false) {
+  if (!view) return
+  view.setState(saved ?? state())
+  if (focus) view.focus()
+}
+defineExpose({
+  locate, restore, snapshot: () => view?.state, focused: () => view?.hasFocus,
+  undo: () => view && undoDepth(view.state) > 0 && undo(view),
+})
 onBeforeUnmount(() => { view?.destroy(); view = undefined })
 </script>
 

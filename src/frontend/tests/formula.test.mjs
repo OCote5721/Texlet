@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { undo } from '@codemirror/commands'
+import { zoomPercent, zoomPosition, zoomStep } from '../src/zoom.ts'
 import { texState } from '../src/texEditor.ts'
 import { useCompilation } from '../src/useCompilation.ts'
-import { detectMode, useFormula } from '../src/useFormula.ts'
+import { detectMode, useFormula, useImports } from '../src/useFormula.ts'
 
 const defaults = {
   defaultPreamble: 'header', defaultMode: 'Display', defaultSize: 20, defaultColor: '#000000',
@@ -71,18 +72,75 @@ test('paste, undo and mode changes never compile, manual requests use the curren
   assert.equal(requests[1].mode, 'Inline')
 })
 
-test('PDF recovery opens an independent editable draft without applying preferences or compiling', async () => {
-  const original = useFormula(defaults, true)
-  original.body.value = 'unsaved'
-  const data = { body: 'α+β', preamble: '', mode: 'Inline', color: '#336699', size: 20.5 }
-  const recovered = useFormula(defaults, false, data)
-  let calls = 0
-  const { preview } = useCompilation(recovered.draft, { Compile() { calls++ } })
-  assert.deepEqual(recovered.draft.value, data)
-  recovered.body.value = 'changed'
-  await Promise.resolve()
-  assert.equal(calls, 0)
-  assert.equal(preview.value, undefined)
-  assert.equal(original.body.value, 'unsaved')
+test('import, undo and redo restore the whole editor and its exportable preview without compiling', async () => {
+  const formula = useFormula(defaults, false)
+  const requests = []
+  const output = useCompilation(formula.draft, {
+    async Compile(input) {
+      requests.push(input)
+      return { revision: input.revision, resultID: requests.length, image: input.body }
+    },
+  })
+  let ui = { zoom: 150, height: 0 }
+  const history = useImports(formula, output, () => ui, saved => { ui = saved ?? { zoom: 100, height: 84 } })
+  const pdf = { body: 'α+β', preamble: '', mode: 'Inline', color: '#336699', size: 20.5 }
+  formula.requested.value = 'Auto'
+  formula.body.value = 'a&=b'
+  const pending = history.compile()
+  assert.equal(history.recover(pdf), false)
+  await pending
+  formula.body.value = 'unsaved'
+  assert.equal(history.recover(pdf), true)
+  assert.deepEqual(formula.draft.value, pdf)
+  assert.equal(output.preview.value, undefined)
+  assert.equal(history.imported.value, true)
+  assert.equal(requests.length, 1)
+  assert.equal(history.step(false), true)
+  assert.deepEqual(ui, { zoom: 150, height: 0 })
+  assert.equal(history.imported.value, false)
+  assert.equal(formula.body.value, 'unsaved')
+  assert.equal(formula.requested.value, 'Auto')
+  assert.equal(formula.preamble.value, 'header')
+  assert.equal(output.preview.value.image, 'a&=b')
+  assert.equal(output.stale.value, true)
+  assert.ok(history.step(true))
+  assert.deepEqual(formula.draft.value, pdf)
+  assert.equal(requests.length, 1)
+  await history.compile()
+  assert.deepEqual(requests[1].retain, [1])
+  assert.ok(history.step(false))
+  assert.equal(output.preview.value.resultID, 1)
+  assert.ok(history.step(true))
+  assert.equal(output.preview.value.resultID, 2)
+  assert.equal(output.stale.value, false)
+  assert.ok(history.step(false))
+  formula.body.value = 'new'
+  assert.equal(history.step(true), false)
   assert.equal(useFormula(defaults, false).preamble.value, 'header')
+})
+
+test('import history preserves repeated imports within its window and evicts old entries', () => {
+  const formula = useFormula(defaults, true)
+  const output = useCompilation(formula.draft, {})
+  const history = useImports(formula, output, () => null, () => {})
+  for (let i = 1; i <= 6; i++) history.recover({ ...formula.draft.value, body: String(i) })
+  for (let i = 5; i >= 2; i--) {
+    assert.ok(history.step(false))
+    assert.equal(formula.body.value, String(i))
+  }
+  assert.equal(history.step(false), false)
+  assert.ok(history.step(true))
+  history.recover({ ...formula.draft.value, body: 'other' })
+  assert.equal(history.step(true), false)
+  assert.ok(history.step(false))
+  assert.equal(formula.body.value, '3')
+})
+
+test('vertical zoom is exponential, centred, reversible and bounded', () => {
+  assert.deepEqual([-1, 0, .25, .5, .75, 1, 2].map(zoomPercent), [25, 25, 50, 100, 200, 400, 400])
+  for (let i = 25; i <= 400; i++) assert.equal(zoomPercent(zoomPosition(i)), i)
+  assert.equal(zoomStep(100, 1), 125)
+  assert.equal(zoomStep(33, -1), 25)
+  assert.equal(zoomStep(399, 1), 400)
+  assert.equal(zoomStep(314, 0), 100)
 })

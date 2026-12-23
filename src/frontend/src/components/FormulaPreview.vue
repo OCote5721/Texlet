@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { Events } from '@wailsio/runtime'
+import PreviewZoom from './PreviewZoom.vue'
 import ActionMenu from './ActionMenu.vue'
 import { DesktopService, type CompileResult } from '../bridge'
 const props = defineProps<{
@@ -15,14 +16,14 @@ const expanded = ref(false)
 watch(() => props.failure, () => { expanded.value = false })
 
 const zoom = ref(100)
-const feedback = ref(false)
-let timer: number | undefined
-
-function adjust(step: number) {
-  zoom.value = step === 0 ? 100 : Math.max(25, Math.min(400, zoom.value + step * 25))
-  feedback.value = true
-  window.clearTimeout(timer)
-  timer = window.setTimeout(() => { feedback.value = false }, 1000)
+const slider = ref<InstanceType<typeof PreviewZoom>>()
+function adjust(step: number) { slider.value?.adjust(step) }
+function restore(value = 100) {
+  zoom.value = value
+  notice.value = ''
+  fallback.value = false
+  expanded.value = false
+  if (anchor.value) anchor.value.scrollTo(0, 0)
 }
 const notice = ref('')
 const problem = ref(false)
@@ -62,7 +63,8 @@ async function openPDF(clipboard: boolean) {
   }
 }
 
-const anchor = ref<HTMLButtonElement>()
+const anchor = ref<HTMLElement>()
+const point = ref({ x: 0, y: 0 })
 const fallback = ref(false)
 const actions = computed(() => [
   { run: () => openPDF(false), title: '打开公式 PDF…', icon: 'folder', disabled: false, divider: false },
@@ -77,15 +79,12 @@ function choose(index: number) {
 async function menu(e: MouseEvent) {
   if (!anchor.value || transferring.value) return
   if (fallback.value) return choose(-1)
-  const rect = anchor.value.getBoundingClientRect()
-  const popup = e.type === 'contextmenu'
-  const x = popup ? e.clientX : rect.right
-  const top = popup ? e.clientY : rect.top
-  const bottom = popup ? e.clientY : rect.bottom
+  const { clientX: x, clientY: y } = e
+  point.value = { x, y }
   if (props.mac) {
     try {
       const items = actions.value.map(({ run, ...item }) => item)
-      const index = await DesktopService.OpenActionMenu(0, x, top, bottom, items)
+      const index = await DesktopService.OpenActionMenu(0, x, y, y, items)
       if (index !== -2) return choose(index)
     } catch { /* Use the in-window menu if native presentation is unavailable. */ }
   }
@@ -108,49 +107,46 @@ function move(e: PointerEvent) {
   void transfer('drag')
 }
 
-onUnmounted(() => { window.clearTimeout(timer); window.clearTimeout(hideNotice) })
-defineExpose({ adjust, transfer, openPDF })
+onUnmounted(() => { window.clearTimeout(hideNotice) })
+defineExpose({ zoom, adjust, restore, transfer, openPDF, inform })
 </script>
 
 <template>
-  <section class="preview" aria-label="公式预览" :class="{ failed: failure }">
-    <div class="canvas" :class="{ draggable: result && mac }"
-      :title="result ? (mac ? '拖出 PDF，或右键选择复制和导出' : '右键导出 PDF') : '拖入公式 PDF，或右键打开文件'"
-      @pointerdown="down" @pointermove="move" @lostpointercapture="start=undefined"
-      @contextmenu.prevent="menu">
-      <img v-if="result" :src="result.image" alt="XeLaTeX 排版结果" draggable="false"
-        :style="{ width: result.width * zoom / 100 + 'px', height: result.height * zoom / 100 + 'px' }">
-    </div>
-    <div v-if="imported && !result && !failure" class="recovered" role="status">
-      <strong>已从 PDF 恢复公式</strong>
-      <span>请核对导言区和正文，确认来源可信后再编译。</span>
-    </div>
-    <span v-if="notice" class="notice" :class="{ problem }" role="status">{{ notice }}</span>
-    <span v-else-if="stale" class="stale" role="status">预览已过期</span>
-    <div v-if="failure" class="diagnostic" role="alert">
-      <div class="summary">
-        <span :title="failure.message">{{ failure.message }}</span>
-        <button v-if="failure.section==='正文'||failure.section==='导言区'"
-          @click="$emit('locate', failure.section, failure.line)">定位</button>
-        <button :aria-expanded="expanded" @click="expanded=!expanded">{{ expanded ? '收起' : '详情' }}</button>
+  <div class="preview-row">
+    <section class="preview" aria-label="公式预览" :class="{ failed: failure }">
+      <div ref="anchor" class="canvas" :class="{ draggable: result && mac }"
+        :title="result ? (mac ? '拖出 PDF，或右键选择复制和导出' : '右键导出 PDF') : '拖入公式 PDF，或右键打开文件'"
+        @pointerdown="down" @pointermove="move" @lostpointercapture="start=undefined"
+        @contextmenu.prevent="menu">
+        <img v-if="result" :src="result.image" alt="XeLaTeX 排版结果" draggable="false"
+          :style="{ width: result.width * zoom / 100 + 'px', height: result.height * zoom / 100 + 'px' }">
       </div>
-      <pre v-if="expanded" tabindex="0">{{ failure.message + '\n' + failure.log }}</pre>
-    </div>
-    <div v-if="!expanded" class="zoom" :class="{ feedback: feedback || fallback }" role="group" aria-label="预览与 PDF 操作">
-      <template v-if="result">
-        <button :disabled="zoom<=25" aria-label="缩小" @click="adjust(-1)">−</button>
-        <button title="恢复实际大小" aria-live="polite" @click="adjust(0)">{{ zoom }}%</button>
-        <button :disabled="zoom>=400" aria-label="放大" @click="adjust(1)">+</button>
-      </template>
-      <button ref="anchor" title="公式 PDF 操作" aria-label="公式 PDF 操作" aria-haspopup="menu" :disabled="transferring"
-        @click="menu">⋯</button>
-    </div>
-    <ActionMenu v-if="fallback && anchor" :anchor="anchor" :items="actions" @choose="choose" @close="fallback=false" />
-  </section>
+      <div v-if="imported && !result && !failure" class="recovered" role="status">
+        <strong>已从 PDF 恢复公式</strong>
+        <span>请核对导言区和正文，确认来源可信后再编译。</span>
+      </div>
+      <span v-if="notice" class="notice" :class="{ problem }" role="status">{{ notice }}</span>
+      <span v-else-if="stale" class="stale" role="status">预览已过期</span>
+      <div v-if="failure" class="diagnostic" role="alert">
+        <div class="summary">
+          <span :title="failure.message">{{ failure.message }}</span>
+          <button v-if="failure.section==='正文'||failure.section==='导言区'"
+            @click="$emit('locate', failure.section, failure.line)">定位</button>
+          <button :aria-expanded="expanded" @click="expanded=!expanded">{{ expanded ? '收起' : '详情' }}</button>
+        </div>
+        <pre v-if="expanded" tabindex="0">{{ failure.message + '\n' + failure.log }}</pre>
+      </div>
+      <ActionMenu v-if="fallback && anchor" :anchor="anchor" :point="point" :items="actions"
+        @choose="choose" @close="fallback=false" />
+    </section>
+    <PreviewZoom ref="slider" v-model="zoom" />
+  </div>
 </template>
 
 <style scoped>
+.preview-row { display: flex; min-height: 0; }
 .preview {
+  flex: 1; min-width: 0;
   position: relative;
   background: var(--preview-paper);
   border-radius: 5px;
@@ -187,17 +183,5 @@ pre {
   font: 11px/1.45 ui-monospace, monospace; margin: 0; padding: 6px 9px;
   white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; border-top: 1px solid var(--divider);
 }
-.failed .zoom { bottom: 34px; }
 .failed .canvas { bottom: 27px; }
-.zoom {
-  position: absolute; right: 9px; bottom: 9px; display: flex; align-items: center;
-  padding: 2px; border-radius: 9px; background: color-mix(in srgb, var(--surface) 93%, transparent);
-  -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
-  box-shadow: 0 1px 5px #0002, 0 0 0 1px #0001; opacity: 0; pointer-events: none;
-}
-@media (prefers-reduced-motion: no-preference) { .zoom { transition: opacity 140ms; } }
-.preview:hover .zoom, .zoom:has(:focus-visible), .zoom.feedback { opacity: 1; pointer-events: auto; }
-.zoom button { padding: 0; width: 26px; background: transparent; font-size: 17px; }
-.zoom button:nth-child(2) { width: 45px; font-size: 12px; font-variant-numeric: tabular-nums; }
-.zoom button:hover:enabled { background: var(--hover); }
 </style>

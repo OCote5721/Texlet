@@ -4,7 +4,7 @@ import { trashPath } from './actionIcons'
 import { claimFlyout, releaseFlyout } from './flyout'
 type MenuItem = { title: string, icon: string, disabled?: boolean, divider?: boolean, destructive?: boolean }
 
-const props = defineProps<{ anchor: HTMLButtonElement, items: MenuItem[] }>()
+const props = defineProps<{ anchor: HTMLElement, point?: { x: number; y: number }, items: MenuItem[] }>()
 const emit = defineEmits<{ choose: [index: number], close: [] }>()
 const panel = ref<HTMLDivElement>()
 const icons: Record<string, string> = {
@@ -35,7 +35,7 @@ watch(() => props.items, (items, previous) => {
 })
 function outside(event: PointerEvent) {
   const node = event.target as Node
-  if (!panel.value?.contains(node) && !props.anchor.contains(node)) close()
+  if (!panel.value?.contains(node) && (props.point || !props.anchor.contains(node))) close()
 }
 function keyboard(event: KeyboardEvent) {
   if (event.key === 'Tab' || event.key === 'Escape') {
@@ -56,7 +56,9 @@ function keyboard(event: KeyboardEvent) {
 onMounted(() => {
   claimFlyout(close)
   const el = panel.value!
-  const bounds = props.anchor.getBoundingClientRect()
+  const bounds = props.point
+    ? { top: props.point.y, bottom: props.point.y, right: props.point.x + el.offsetWidth }
+    : props.anchor.getBoundingClientRect()
   const below = window.innerHeight - bounds.bottom - 12
   const above = bounds.top - 12
   const up = el.offsetHeight > below && above > below

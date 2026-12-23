@@ -172,7 +172,12 @@ func main() {
 		windows.AddSeparator()
 		windows.Add("全部移到前面").SetRole(application.BringAllToFront)
 		app.Menu.SetApplicationMenu(menu)
-		app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) { show() })
+		// Wails otherwise shows every hidden window on Dock reopen,
+		// including the settings window that we deliberately keep hidden.
+		app.Event.RegisterApplicationEventHook(events.Mac.ApplicationShouldHandleReopen, func(e *application.ApplicationEvent) {
+			e.Cancel()
+			show()
+		})
 	}
 	if product.Tray {
 		s.installTray(show)

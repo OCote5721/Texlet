@@ -12,20 +12,6 @@ import (
 	"texlet.local/app/internal/latexit"
 )
 
-// One-shot initial data belongs only to the newly created editor. It does not
-// enter the compile queue, preview cache, settings or URL.
-func (s *DesktopService) TakeImportedDraft(ctx context.Context) *CompileRequest {
-	s.jobs.mu.Lock()
-	defer s.jobs.mu.Unlock()
-	session := s.jobs.sessions[caller(ctx)]
-	if session == nil {
-		return nil
-	}
-	draft := session.imported
-	session.imported = nil
-	return draft
-}
-
 var errChoosePDF = errors.New("请选择一个本地 PDF 文件")
 var errNoClipboard = errors.New("剪贴板中没有公式 PDF，请尝试打开文件")
 
@@ -67,7 +53,7 @@ func (s *DesktopService) ImportPDF(ctx context.Context, clipboard bool) error {
 	if clipboard {
 		data, err = pastePDF()
 	} else {
-		path, e := s.app.Dialog.OpenFile().AttachToWindow(win).SetTitle("打开公式 PDF").SetMessage("恢复到新窗口，不自动编译").
+		path, e := s.app.Dialog.OpenFile().AttachToWindow(win).SetTitle("打开公式 PDF").SetMessage("恢复到当前窗口，可撤销，不自动编译").
 			CanChooseFiles(true).CanChooseDirectories(false).AddFilter("PDF", "*.pdf").PromptForSingleSelection()
 		if e != nil || path == "" {
 			return e
@@ -94,11 +80,9 @@ func (s *DesktopService) openPDF(ctx context.Context, win *application.WebviewWi
 		return err
 	}
 	draft := &CompileRequest{Body: f.Body, Preamble: f.Preamble, Mode: f.Mode, Size: f.Size, Color: f.Color}
-	application.InvokeSync(func() {
-		if ctx.Err() == nil && s.editors.contains(win) {
-			s.openEditor(draft)
-		}
-	})
+	if ctx.Err() == nil && s.editors.contains(win) {
+		win.DispatchWailsEvent(&application.CustomEvent{Name: "workspace:import", Data: draft})
+	}
 	return ctx.Err()
 }
 

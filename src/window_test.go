@@ -19,17 +19,20 @@ func TestEditorWindowLifecycle(t *testing.T) {
 		r.add(w)
 	}
 	snapshot := r.snapshot()
-	if r.contains(settings) || r.closeLast(settings) {
+	if r.contains(settings) || r.closeLast(settings, true) {
 		t.Fatal("settings counted as editor")
 	}
-	if r.closeLast(first) || r.contains(first) || !r.contains(second) {
+	if r.closeLast(first, true) || r.contains(first) || !r.contains(second) {
 		t.Fatal("closing first affected another editor")
 	}
 	if snapshot[0] != first || snapshot[1] != second {
 		t.Fatal("snapshot changed after close")
 	}
-	if !r.closeLast(second) || !r.contains(second) {
+	if !r.closeLast(second, true) || !r.contains(second) {
 		t.Fatal("last editor must remain for hide/quit policy")
+	}
+	if r.closeLast(second, false) || len(r.snapshot()) != 0 {
+		t.Fatal("macOS must release the last editor without quitting")
 	}
 	if n, _ := r.allocate(); n != 3 {
 		t.Fatal("reused editor number")

@@ -1,31 +1,42 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/wailsapp/wails/v3/pkg/application"
 	"texlet.local/app/internal/latexit"
+	"texlet.local/app/internal/tex"
 )
 
 func TestImportIsolation(t *testing.T) {
 	s := &DesktopService{prefs: defaults()}
 	before := s.Settings()
-	old, _ := editorForTest(t, s)
-	w := new(application.WebviewWindow)
-	ctx := context.WithValue(t.Context(), application.WindowKey, w)
-	draft := &CompileRequest{Body: "x^2", Preamble: "", Size: 25, Color: "#335577", Mode: "Inline"}
-	s.jobs.open(w, draft)
-	defer s.jobs.close(w)
-	if s.TakeImportedDraft(old) != nil || s.TakeImportedDraft(ctx) != draft || s.TakeImportedDraft(ctx) != nil {
-		t.Fatal("not scoped to the receiving window")
-	}
+	ctx, w := editorForTest(t, s)
+	other, _ := editorForTest(t, s)
 	session := s.jobs.sessions[w]
-	if session.cancel != nil || session.latest.PDF != nil || session.resultID != 0 || before != s.Settings() {
-		t.Fatal("a preview or preference was modified")
+	session.latest = tex.Artifact{PDF: []byte("first"), WidthBP: 40, HeightBP: 20}
+	session.resultID = 1
+	session.retain([]int{1, 99})
+	session.latest = tex.Artifact{PDF: []byte("second"), WidthBP: 40, HeightBP: 20}
+	session.resultID = 2
+	if session.cancel != nil || before != s.Settings() {
+		t.Fatal("compile or settings changed")
+	}
+	s.prefs.ExportFormat = "pdf"
+	for _, id := range []int{2, 1, 2} {
+		got, err := s.previewPDF(ctx, id)
+		if err != nil || string(got) != []string{"", "first", "second"}[id] {
+			t.Fatal(id, err, string(got))
+		}
+	}
+	if _, err := s.previewPDF(other, 1); !errors.Is(err, errNoPreview) {
+		t.Fatal(err)
+	}
+	session.retain(nil)
+	if _, err := s.previewPDF(ctx, 1); !errors.Is(err, errPreviewChanged) {
+		t.Fatal(err)
 	}
 	if err := s.ImportPDF(ctx, false); !errors.Is(err, errChoosePDF) {
 		t.Fatal(err)

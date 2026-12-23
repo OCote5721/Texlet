@@ -2,11 +2,11 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import TextPane from './TextPane.vue'
 
-const props = defineProps<{ math: boolean; showPreamble: boolean }>()
+const props = defineProps<{ math: boolean }>()
 const source = defineModel<string>('source',{required:true})
 const preamble = defineModel<string>('preamble',{required:true})
 const panel = ref<HTMLElement>()
-const height = ref(props.showPreamble ? 84 : 0)
+const height = ref(0)
 const limit = ref(0)
 const displayed = computed(() => Math.min(height.value, limit.value))
 let previous = 100
@@ -66,7 +66,27 @@ async function locate(section: string, line: number) {
     header.value?.locate(line)
   } else if (section === '正文') body.value?.locate(line)
 }
-defineExpose({ toggle, locate })
+function snapshot() {
+  return {
+    header: header.value?.snapshot(), body: body.value?.snapshot(),
+    headerFocused: header.value?.focused(), height: height.value, previous,
+  }
+}
+async function restore(saved?: ReturnType<typeof snapshot>) {
+  height.value = saved?.height ?? 84
+  previous = saved?.previous ?? 100
+  await nextTick()
+  header.value?.restore(saved?.header, !!saved?.headerFocused)
+  body.value?.restore(saved?.body, !saved?.headerFocused)
+}
+// New imports start two fresh text histories. Neither pane's later edits
+// may be discarded when undo is requested from the other one.
+function undoEdit() {
+  const first = header.value?.focused() ? header.value : body.value
+  const other = first === body.value ? header.value : body.value
+  return first?.undo() || other?.undo()
+}
+defineExpose({ toggle, locate, snapshot, restore, undoEdit })
 </script>
 
 <template>

@@ -72,15 +72,15 @@ func (r *editorWindows) add(w *application.WebviewWindow) {
 	r.open = append(r.open, w)
 }
 
-// Keep the last window alive until the quit/hide policy is applied.
-func (r *editorWindows) closeLast(w *application.WebviewWindow) bool {
+// Non-Mac hosts need a live final window to apply their quit/hide policy.
+func (r *editorWindows) closeLast(w *application.WebviewWindow, keepLast bool) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	i := slices.Index(r.open, w)
 	if i < 0 {
 		return false
 	}
-	if len(r.open) == 1 {
+	if keepLast && len(r.open) == 1 {
 		return true
 	}
 	r.open = slices.Delete(r.open, i, i+1)
@@ -90,6 +90,11 @@ func (r *editorWindows) closeLast(w *application.WebviewWindow) bool {
 func (s *DesktopService) showEditor() {
 	windows := s.editors.snapshot()
 	if len(windows) == 0 {
+		application.InvokeAsync(func() {
+			if len(s.editors.snapshot()) == 0 {
+				s.createEditor()
+			}
+		})
 		return
 	}
 	win := windows[len(windows)-1]
@@ -102,9 +107,7 @@ func (s *DesktopService) NewEditor() {
 	application.InvokeAsync(s.createEditor)
 }
 
-func (s *DesktopService) createEditor() { s.openEditor(nil) }
-
-func (s *DesktopService) openEditor(imported *CompileRequest) {
+func (s *DesktopService) createEditor() {
 	number, size := s.editors.allocate()
 	opts := s.editors.options
 	// Only the Windows editor draws its caption. Settings keeps the system frame.
@@ -118,7 +121,7 @@ func (s *DesktopService) openEditor(imported *CompileRequest) {
 	opts.BackgroundColour = initialBackgroundColour(theme)
 	opts.Windows.Theme = windowsTheme(theme)
 	win := s.app.Window.NewWithOptions(opts)
-	s.jobs.open(win, imported)
+	s.jobs.open(win)
 	s.registerPDFDrop(win)
 	s.editors.add(win)
 	s.restoreFrame(win, size, ((number-1)%6)*22)
@@ -134,7 +137,7 @@ func (s *DesktopService) openEditor(imported *CompileRequest) {
 		}
 	})
 	win.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		if !s.editors.closeLast(win) {
+		if !s.editors.closeLast(win, runtime.GOOS != "darwin") {
 			s.jobs.close(win)
 			return
 		}

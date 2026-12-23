@@ -52,12 +52,16 @@ func (s *DesktopService) previewPDF(ctx context.Context, id int) ([]byte, error)
 		j.mu.Unlock()
 		return nil, errNoPreview
 	}
-	if session.resultID != id {
+	page, retained := session.retained[id]
+	if !retained && session.resultID != id {
 		j.mu.Unlock()
 		return nil, errPreviewChanged
 	}
+	if !retained {
+		page = session.latest
+	}
 	cache := session.output
-	if cache.key == key && len(cache.data) > 0 {
+	if !retained && cache.key == key && len(cache.data) > 0 {
 		j.mu.Unlock()
 		return cache.data, nil
 	}
@@ -65,7 +69,6 @@ func (s *DesktopService) previewPDF(ctx context.Context, id int) ([]byte, error)
 		j.mu.Unlock()
 		return nil, errors.New("正在准备 PDF，请稍后重试")
 	}
-	page := session.latest
 	ctx, cancel := context.WithCancel(ctx)
 	session.cancelOutput = cancel
 	j.running.Add(1)
@@ -79,13 +82,15 @@ func (s *DesktopService) previewPDF(ctx context.Context, id int) ([]byte, error)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	if session.resultID != id || j.sessions[win] != session {
+	if _, kept := session.retained[id]; (!kept && session.resultID != id) || j.sessions[win] != session {
 		return nil, errPreviewChanged
 	}
 	if err != nil {
 		return nil, err
 	}
-	session.output = out
+	if session.resultID == id {
+		session.output = out
+	}
 	return out.data, nil
 }
 

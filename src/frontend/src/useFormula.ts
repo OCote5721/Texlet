@@ -1,4 +1,5 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import type { useCompilation } from './useCompilation'
 import type { CompileRequest, Settings } from './bridge'
 
 export const modes = ['Align', 'Display', 'Inline', 'Text'] as const
@@ -22,16 +23,76 @@ export function detectMode(body: string) {
 
 type Initial = Pick<Settings, 'defaultPreamble' | 'defaultMode' | 'defaultSize' | 'defaultColor'>
 
-export function useFormula(initial: Initial, sample: boolean, imported?: Omit<CompileRequest, 'revision'> | null) {
+export function useFormula(initial: Initial, sample: boolean) {
   // Copy defaults once. Settings broadcasts must never change an open document.
-  const body = ref(imported?.body ?? (sample ? 'E=mc^2' : ''))
-  const preamble = ref(imported?.preamble ?? initial.defaultPreamble)
-  const requested = ref(imported?.mode ?? initial.defaultMode)
-  const size = ref(imported?.size ?? initial.defaultSize)
-  const color = ref(imported?.color ?? initial.defaultColor)
+  const body = ref(sample ? 'E=mc^2' : '')
+  const preamble = ref(initial.defaultPreamble)
+  const requested = ref(initial.defaultMode)
+  const size = ref(initial.defaultSize)
+  const color = ref(initial.defaultColor)
   const mode = computed(() => requested.value === 'Auto' ? detectMode(body.value) : requested.value)
   const draft = computed(() => ({
     body: body.value, preamble: preamble.value, mode: mode.value, size: size.value, color: color.value,
   }))
   return { body, preamble, requested, mode, size, color, draft }
+}
+
+// Text edits live in CodeMirror. Each import is a boundary between complete
+// documents, including both independent editor histories and the preview.
+export function useImports<T>(
+  formula: ReturnType<typeof useFormula>, compilation: ReturnType<typeof useCompilation>,
+  capture: () => T, restore: (state?: T) => void,
+) {
+  const imported = ref(false)
+  const { body, preamble, requested, color, size } = formula
+  function snapshot() {
+    return {
+      draft: { ...formula.draft.value, mode: requested.value },
+      imported: imported.value, output: compilation.snapshot(), ui: capture(),
+    }
+  }
+  type Snapshot = ReturnType<typeof snapshot>
+  const past: Snapshot[] = []
+  const future: Snapshot[] = []
+  let replacing = false
+  watch([body, preamble, requested, color, size], () => {
+    if (!replacing) future.length = 0
+  }, { flush: 'sync' })
+
+  function apply(data: Omit<CompileRequest, 'revision' | 'retain'>, saved?: Snapshot) {
+    replacing = true
+    try {
+      body.value = data.body
+      preamble.value = data.preamble
+      requested.value = data.mode
+      color.value = data.color
+      size.value = data.size
+      imported.value = saved?.imported ?? true
+      compilation.restore(saved?.output)
+      restore(saved?.ui)
+    } finally { replacing = false }
+  }
+
+  function recover(data: Omit<CompileRequest, 'revision' | 'retain'>) {
+    if (compilation.busy.value) return false
+    future.length = 0
+    past.push(snapshot())
+    if (past.length > 4) past.shift()
+    apply(data)
+    return true
+  }
+  function step(redo: boolean) {
+    if (compilation.busy.value) return false
+    const target = (redo ? future : past).pop()
+    if (!target) return false
+    const dest = redo ? past : future
+    dest.push(snapshot())
+    apply(target.draft, target)
+    return true
+  }
+  function compile() {
+    const ids = [...past, ...future].flatMap(s => s.output.preview ? [s.output.preview.resultID] : [])
+    return compilation.compile(ids)
+  }
+  return { imported, recover, step, compile, available: (redo: boolean) => !!(redo ? future : past).length }
 }

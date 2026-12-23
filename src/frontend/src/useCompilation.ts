@@ -1,7 +1,7 @@
 import { computed, ref, shallowRef, watch, type Ref } from 'vue'
 import type { CompileRequest, CompileResult } from './bridge'
 
-type Draft = Omit<CompileRequest, 'revision'>
+type Draft = Omit<CompileRequest, 'revision' | 'retain'>
 type Compiler = {
   Compile(input: CompileRequest): Promise<CompileResult>
   CancelCompile(): Promise<void>
@@ -20,9 +20,19 @@ export function useCompilation(draft: Ref<Draft>, desktop: Compiler) {
     failure.value = undefined
   }, { flush: 'sync' })
 
-  async function compile() {
+  function snapshot() {
+    return { preview: preview.value, failure: failure.value, revision: revision.value }
+  }
+
+  function restore(saved?: ReturnType<typeof snapshot>) {
+    preview.value = saved?.preview
+    failure.value = saved?.failure
+    if (saved) revision.value = saved.revision
+  }
+
+  async function compile(retain: number[] = []) {
     if (busy.value) return
-    const request = { ...draft.value, revision: revision.value }
+    const request = { ...draft.value, revision: revision.value, retain }
     busy.value = true
     failure.value = undefined
     try {
@@ -50,5 +60,5 @@ export function useCompilation(draft: Ref<Draft>, desktop: Compiler) {
     }
   }
 
-  return { busy, cancelling, preview, stale, failure, compile, cancel }
+  return { busy, cancelling, preview, stale, failure, compile, cancel, snapshot, restore }
 }

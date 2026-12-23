@@ -6,7 +6,7 @@
 | --- | --- |
 | `tmp/bin/` | 可重新生成的产物与打包记录 |
 | `release/` | 当前 Build 的 macOS 应用、平台 ZIP 及 BUILD_INFO.md |
-| `archive/0.1.0-build3/` | 交付下一批后保留的完整首批文件，按实际版本和编号命名 |
+| `archive/0.1.0-build3/` | 历史 ZIP 和 BUILD_INFO.md，按实际版本和编号命名 |
 
 ## 建议顺序
 
@@ -18,6 +18,7 @@ wails3 build
 go test ./...
 go vet ./...
 npm --prefix frontend test
+node --test build/compact.test.mjs
 # 在这里完成实测和本地提交
 wails3 package
 node build/promote.mjs
@@ -32,5 +33,6 @@ macOS ARM64 为优先验收平台。Mac 上交叉编译的 Windows EXE 只用于
 - [stamp.mjs](../src/build/stamp.mjs) 只为 DEV 写入构建信息。源码目录有未提交改动会显示 `-dirty`，可以调试，交付前需提交并重打。没有可用 Git 版本时只显示时间。BETA 与 RELEASE 沿用平台打包流程，另行处理发布。
 - [promote.mjs](../src/build/promote.mjs) 仅在本地工作。macOS 检查包身份、架构、签名与二进制摘要后创建并测试 ZIP。Windows 使用系统 tar 检查标准 ZIP 中的 EXE、安装说明和许可。每次打完一个架构随即交付，再打下一个架构。脚本不执行 UI 测试，不上传文件。
 - 新 Build 先在 tmp 准备并验证，再将整批旧交付移至 archive，修正记录中的链接，最后换入新交付。若换入失败则尝试恢复旧目录。旧记录无法识别、Build 倒退或归档冲突时停止。保留 BUILD_INFO.md 首行和各平台二级标题。
+- 从 Build 9 起，macOS 交付成功后逐批核对归档 ZIP 摘要、完整性与应用内所有文件的字节。确认一致才移除重复的 .app。校验失败时保留原件。仍在运行的应用临时移至 tmp/retired/，下次交付时重新核对。当前 release/ 仍保留可运行的应用。
 - 同 Build 补平台包沿用普通命令。同目标复打用 `node build/promote.mjs --replace`，仅替换对应平台产物和记录，保留同批其他文件，不另建归档。
 - 切换目录时暂停外部同步。异常中断后先核对 release、archive 和 tmp/promote-*，确认没有运行中的交付任务后才能移除残留的 tmp/promote.lock 目录。

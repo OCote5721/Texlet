@@ -5,6 +5,7 @@ import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, re
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
+import { compactArchives } from './compact.mjs'
 import { project } from './project.mjs'
 import { digest, revision } from './stamp.mjs'
 
@@ -129,6 +130,7 @@ try {
   const work = mkdtempSync(join(root, 'tmp/promote-'))
   try {
     deliver(work)
+    if (mac) compactArchives(root, executable)
   } catch (error) {
     // Never remove the old release if a rollback itself failed.
     if (!existsSync(join(work, 'previous'))) rmSync(work, { recursive: true })

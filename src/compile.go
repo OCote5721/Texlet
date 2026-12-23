@@ -17,6 +17,7 @@ type CompileRequest struct {
 	Color    string  `json:"color"`
 	Size     float64 `json:"size"`
 	Revision int     `json:"revision"`
+	Retain   []int   `json:"retain,omitempty"`
 }
 
 type CompileResult struct {
@@ -35,7 +36,7 @@ type CompileResult struct {
 // Only a registered editor can submit a job. The window comes from Wails,
 // never from a client-supplied window number or the currently focused window.
 type compileSession struct {
-	imported     *CompileRequest
+	retained     map[int]tex.Artifact
 	resultID     int
 	output       preparedPDF
 	cancelOutput context.CancelFunc
@@ -51,7 +52,7 @@ type compileJobs struct {
 	stopped  bool
 }
 
-func (j *compileJobs) open(win *application.WebviewWindow, imported *CompileRequest) {
+func (j *compileJobs) open(win *application.WebviewWindow) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.stopped {
@@ -60,7 +61,21 @@ func (j *compileJobs) open(win *application.WebviewWindow, imported *CompileRequ
 	if j.sessions == nil {
 		j.sessions = make(map[*application.WebviewWindow]*compileSession)
 	}
-	j.sessions[win] = &compileSession{imported: imported}
+	j.sessions[win] = &compileSession{}
+}
+
+// Keep the original, unmodified PDFs for at most four import undo/redo
+// checkpoints in this window. Never accept PDF data from the frontend.
+func (session *compileSession) retain(ids []int) {
+	keep := make(map[int]tex.Artifact)
+	for _, id := range ids[:min(len(ids), 4)] {
+		if id == session.resultID && id > 0 {
+			keep[id] = session.latest
+		} else if page, ok := session.retained[id]; ok {
+			keep[id] = page
+		}
+	}
+	session.retained = keep
 }
 
 func (session *compileSession) stop() {
@@ -127,6 +142,7 @@ func (s *DesktopService) Compile(ctx context.Context, req CompileRequest) (resul
 		if ctx.Err() != nil || j.sessions[win] != session {
 			result = CompileResult{Revision: req.Revision, Cancelled: true}
 		} else if result.Image != "" {
+			session.retain(req.Retain)
 			session.latest = artifact
 			session.resultID++
 			result.ResultID = session.resultID

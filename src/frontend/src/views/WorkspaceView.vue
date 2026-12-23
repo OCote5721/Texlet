@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { inject, onMounted, onUnmounted, ref, type Ref } from 'vue'
-import { useFormula } from '../useFormula'
+import { Events } from '@wailsio/runtime'
+import { useFormula, useImports } from '../useFormula'
 import { DesktopService, type CompileRequest, type Settings } from '../bridge'
 import { useCompilation } from '../useCompilation'
 import FormulaPreview from '../components/FormulaPreview.vue'
@@ -9,12 +10,39 @@ import ModeSelector from '../components/ModeSelector.vue'
 import FormulaControls from '../components/FormulaControls.vue'
 
 const platform = inject<Ref<string>>('platform')!
-const props = defineProps<{ initial: Settings; sample: boolean; imported: CompileRequest | null }>()
-const { body, preamble, requested, mode, size, color, draft } = useFormula(props.initial, props.sample, props.imported)
+const props = defineProps<{ initial: Settings; sample: boolean }>()
+const formula = useFormula(props.initial, props.sample)
+const { body, preamble, requested, mode, size, color, draft } = formula
 const preview = ref<InstanceType<typeof FormulaPreview>>()
 const editor = ref<InstanceType<typeof SourceEditor>>()
 
-const { busy, cancelling, preview: result, stale, failure, compile, cancel } = useCompilation(draft, DesktopService)
+const compilation = useCompilation(draft, DesktopService)
+const { busy, cancelling, preview: result, stale, failure, cancel } = compilation
+const { imported, recover, available, step, compile } = useImports(formula, compilation,
+  () => ({ editor: editor.value?.snapshot(), zoom: preview.value?.zoom }),
+  saved => {
+    void editor.value?.restore(saved?.editor)
+    preview.value?.restore(saved?.zoom)
+  })
+function waitForCompile() {
+  preview.value?.inform('请等待当前编译完成或先取消编译', true)
+}
+const offImport = Events.On('workspace:import', e => {
+  if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
+  if (!recover(e.data as CompileRequest)) waitForCompile()
+})
+onUnmounted(offImport)
+
+function history(e: Event, redo: boolean) {
+  if (e.target instanceof HTMLInputElement || !available(redo)) return
+  e.preventDefault()
+  e.stopPropagation()
+  if (!redo && editor.value?.undoEdit()) return
+  if (!step(redo)) waitForCompile()
+}
+function beforeInput(e: InputEvent) {
+  if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') history(e, e.inputType === 'historyRedo')
+}
 
 function command(action: string) {
   switch (action) {
@@ -33,6 +61,8 @@ defineExpose({ command })
 function shortcut(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey === e.metaKey) return
   if (e.metaKey !== (platform.value === 'darwin')) return
+  if (e.key.toLowerCase() === 'z') return history(e, e.shiftKey)
+  if (!e.shiftKey && e.ctrlKey && e.key.toLowerCase() === 'y') return history(e, true)
   let action: string
   if (!e.shiftKey && e.key === 'Enter') action = 'compile'
   else if (!e.shiftKey && e.key.toLowerCase() === 'o') action = 'open'
@@ -53,16 +83,22 @@ function shortcut(e: KeyboardEvent) {
   }
   if (!e.repeat || action.startsWith('zoom-')) command(action)
 }
-onMounted(() => window.addEventListener('keydown', shortcut, true))
-onUnmounted(() => window.removeEventListener('keydown', shortcut, true))
+onMounted(() => {
+  window.addEventListener('keydown', shortcut, true)
+  window.addEventListener('beforeinput', beforeInput, true)
+})
+onUnmounted(() => {
+  window.removeEventListener('keydown', shortcut, true)
+  window.removeEventListener('beforeinput', beforeInput, true)
+})
 </script>
 
 <template>
   <main class="workbench" data-file-drop-target>
     <div class="panels">
-      <FormulaPreview ref="preview" :imported="!!imported" :result="result" :stale="stale" :mac="platform==='darwin'" :failure="failure"
+      <FormulaPreview ref="preview" :imported="imported" :result="result" :stale="stale" :mac="platform==='darwin'" :failure="failure"
         @locate="(section, line) => editor?.locate(section, line)" />
-      <SourceEditor ref="editor" :show-preamble="!!imported" :math="mode !== 'Text'" v-model:source="body" v-model:preamble="preamble" />
+      <SourceEditor ref="editor" :math="mode !== 'Text'" v-model:source="body" v-model:preamble="preamble" />
     </div>
     <ModeSelector v-model="requested" :applied="mode" />
     <FormulaControls v-model:size="size" v-model:color="color" :busy="busy" :cancelling="cancelling"
