@@ -1,26 +1,49 @@
 #import <Cocoa/Cocoa.h>
 
-// AppKit owns the accessory for the lifetime of its editor window.
-@interface TeXletPin : NSTitlebarAccessoryViewController
+extern void texletOpenHistory(uintptr_t handle);
+extern void texletReleaseHistory(uintptr_t handle);
+
+// AppKit owns the accessory and its Go callback for the lifetime of the editor.
+@interface TeXletTitlebar : NSTitlebarAccessoryViewController
+@property(nonatomic) uintptr_t historyHandle;
 @end
 
-@implementation TeXletPin
-- (void)loadView {
-    NSView *slot = [[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 36, 24)] autorelease];
-    NSButton *button = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"pin" accessibilityDescription:nil]
-                                         target:self action:@selector(togglePin:)];
-    button.frame = NSMakeRect(0, 0, 26, 24);
+@implementation TeXletTitlebar
+- (void)dealloc {
+    if (_historyHandle) texletReleaseHistory(_historyHandle);
+    [super dealloc];
+}
+
+- (NSButton *)buttonWithSymbol:(NSString *)symbol label:(NSString *)label x:(CGFloat)x action:(SEL)action {
+    NSImage *image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil];
+    NSButton *button = [NSButton buttonWithImage:image target:self action:action];
+    button.frame = NSMakeRect(x, 0, 26, 24);
     button.autoresizingMask = NSViewMinYMargin | NSViewMaxYMargin;
-    button.bordered = NO;
-    button.buttonType = NSButtonTypeToggle;
-    button.alternateImage = [NSImage imageWithSystemSymbolName:@"pin.fill" accessibilityDescription:nil];
-    [(NSButtonCell *)button.cell setShowsStateBy:NSContentsCellMask];
+    button.bezelStyle = NSBezelStyleAccessoryBar;
+    button.showsBorderOnlyWhileMouseInside = YES;
     button.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:13 weight:NSFontWeightMedium];
     button.contentTintColor = NSColor.secondaryLabelColor;
-    button.toolTip = @"置顶此窗口";
-    [button setAccessibilityLabel:@"置顶此窗口"];
-    [slot addSubview:button];
+    button.toolTip = label;
+    [button setAccessibilityLabel:label];
+    return button;
+}
+
+- (void)loadView {
+    NSView *slot = [[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 66, 24)] autorelease];
+    NSButton *history = [self buttonWithSymbol:@"clock.arrow.circlepath" label:@"历史记录" x:0 action:@selector(openHistory:)];
+    history.toolTip = @"历史记录  ⌘⇧H";
+    [slot addSubview:history];
+
+    NSButton *pin = [self buttonWithSymbol:@"pin" label:@"置顶此窗口" x:30 action:@selector(togglePin:)];
+    pin.buttonType = NSButtonTypeToggle;
+    pin.alternateImage = [NSImage imageWithSystemSymbolName:@"pin.fill" accessibilityDescription:nil];
+    [(NSButtonCell *)pin.cell setShowsStateBy:NSContentsCellMask];
+    [slot addSubview:pin];
     self.view = slot;
+}
+
+- (void)openHistory:(id)sender {
+    texletOpenHistory(self.historyHandle);
 }
 
 - (void)togglePin:(NSButton *)button {
@@ -60,11 +83,11 @@ void applyTeXletTheme(void *ptr, int theme) {
 }
 
 // Wails creates an AppKit content rect but reports the outer frame on resize.
-void restoreTeXletFrame(void *ptr, int x, int y, int width, int height) {
+void restoreTeXletFrame(void *ptr, int x, int y, int width, int height, uintptr_t historyHandle) {
     NSWindow *window = (NSWindow *)ptr;
-    if (!window) return;
     [window setFrame:NSMakeRect(x, y, width, height) display:YES];
-    TeXletPin *pin = [[[TeXletPin alloc] init] autorelease];
-    pin.layoutAttribute = NSLayoutAttributeRight;
-    [window addTitlebarAccessoryViewController:pin];
+    TeXletTitlebar *tools = [[[TeXletTitlebar alloc] init] autorelease];
+    tools.historyHandle = historyHandle;
+    tools.layoutAttribute = NSLayoutAttributeRight;
+    [window addTitlebarAccessoryViewController:tools];
 }

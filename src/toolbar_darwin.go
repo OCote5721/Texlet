@@ -2,9 +2,10 @@ package main
 
 /*
 #include <CoreGraphics/CGGeometry.h>
+#include <stdint.h>
 CGRect teXletWorkArea(void*);
 CGRect teXletPinnedFrame(void*);
-void restoreTeXletFrame(void*, int, int, int, int);
+void restoreTeXletFrame(void*, int, int, int, int, uintptr_t);
 void applyTeXletTheme(void*, int);
 void syncTeXletPreferencesLevel(void*, int);
 */
@@ -12,6 +13,7 @@ import "C"
 
 import (
 	"image"
+	"runtime/cgo"
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -38,17 +40,27 @@ func (s *DesktopService) restoreFrame(w *application.WebviewWindow, size windowS
 		once.Do(func() {
 			application.InvokeSync(func() {
 				ptr := w.NativeWindow()
+				if ptr == nil {
+					return
+				}
 				work := nativeRect(C.teXletWorkArea(ptr))
 				width, height := min(work.Dx(), size.Width), min(work.Dy(), size.Height)
 				x := work.Min.X + min(work.Dx()-width, (work.Dx()-width+1)/2+offset)
 				y := work.Min.Y + max(0, (work.Dy()-height+1)/2-offset)
 				frame := image.Rect(x, y, x+width, y+height)
 				x = editorLeft(frame, work, s.pinnedEditors(), 12)
-				C.restoreTeXletFrame(ptr, C.int(x), C.int(y), C.int(width), C.int(height))
+				history := cgo.NewHandle(s.OpenHistory)
+				C.restoreTeXletFrame(ptr, C.int(x), C.int(y), C.int(width), C.int(height), C.uintptr_t(history))
 			})
 		})
 	})
 }
+
+//export texletOpenHistory
+func texletOpenHistory(h C.uintptr_t) { go cgo.Handle(h).Value().(func())() }
+
+//export texletReleaseHistory
+func texletReleaseHistory(h C.uintptr_t) { cgo.Handle(h).Delete() }
 
 func (*DesktopService) applyTheme(w *application.WebviewWindow, theme string) {
 	appearance := map[string]int{"light": 1, "dark": 2}[theme]

@@ -16,7 +16,7 @@ Go 模块 `texlet.local/app` 使用 Wails 3.0.0，前端为 Vue 3、TypeScript �
 | 入口 | 职责 |
 | --- | --- |
 | desktopservice.go | 显示设置、同步外观、系统菜单、确认弹窗的 Go 绑定 |
-| toolbar_darwin.go / .m | 使用 AppKit 恢复主窗口外框尺寸、切换主题并管理原生标题栏图钉 |
+| toolbar_darwin.go / .m | 使用 AppKit 恢复主窗口外框尺寸、切换主题并管理原生标题栏的历史按钮和图钉 |
 | menu_darwin.go / .m | NSMenu 和 NSAlert。确认结果通过 cgo.Handle 返回 |
 | frame_windows.go / WindowsCaption.vue | 仅公式窗口使用自绘标题栏，通过 Wails 切换置顶、最小化、最大化与关闭。设置窗口保留系统标题栏 |
 | toolbar_windows.go | 按系统能力和透明度配置启用 Mica，回退实色背景 |
@@ -25,7 +25,7 @@ Go 模块 `texlet.local/app` 使用 Wails 3.0.0，前端为 Vue 3、TypeScript �
 
 window.go 管理编辑窗口列表和本次进程内单调递增的编号。每个编辑窗口有单独的 URL 参数 editor 和名称，首窗编号为 1。macOS 显示菜单通过 DispatchWailsEvent 定向发送到活动编辑窗口，设置窗口不接收编辑操作。关闭设置只隐藏它，关闭编辑窗口只丢弃对应草稿。macOS 关闭最后一个编辑窗口后保留进程。重开事件通过应用钩子接管，避免 Wails 3.0.0 默认逻辑同时显示隐藏的设置窗口。没有公式窗口时创建空白窗口，有窗口时唤起已有窗口。Windows 沿用托盘策略，默认关最后一窗即退出。退出时保存最近一次正常调整的窗口尺寸至 window.json。
 
-置顶状态属于单个窗口，不写入用户设置。macOS 通过 NSTitlebarAccessoryViewController 安装图钉并切换普通与浮动层级。Windows 通过 Wails SetAlwaysOnTop 切换。新窗按可用屏幕范围和已置顶窗口的位置减少遮挡。存在可见的置顶公式窗口时，设置窗口只在获得焦点期间临时提高层级。
+置顶状态属于单个窗口，不写入用户设置。macOS 通过 NSTitlebarAccessoryViewController 统一安装历史按钮和图钉。历史按钮与菜单共用 DesktopService.OpenHistory，控制器释放时回收 Go 回调句柄。图钉切换普通与浮动层级。Windows 通过 Wails SetAlwaysOnTop 切换。新窗按可用屏幕范围和已置顶窗口的位置减少遮挡。存在可见的置顶公式窗口时，设置和历史窗口只在获得焦点期间临时提高层级。
 
 ### 生成物与开发模式
 
