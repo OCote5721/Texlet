@@ -2,14 +2,14 @@
 
 ## 已实现的桌面基线
 
-Go 模块 `texlet.local/app` 使用 Wails 3.0.0，前端为 Vue 3、TypeScript 和 Vite。macOS 启用 CGO 与 AppKit，Windows 关闭 CGO，使用 WebView2。单实例应用支持多个公式编辑窗口和一个可复用的设置窗口，托盘关闭。以下路径相对仓库根目录或 src。
+Go 模块 `texlet.local/app` 使用 Wails 3.0.0，前端为 Vue 3、TypeScript 和 Vite。macOS 启用 CGO 与 AppKit，Windows 关闭 CGO，使用 WebView2。单实例应用支持多个公式编辑窗口和可复用的设置、历史窗口，托盘关闭。以下路径相对仓库根目录或 src。
 
 ### 从启动读到页面
 
 1. `src/main.go` 通过 go:embed 读取 app.json。系统配置根目录由 os.UserConfigDir 返回，子目录采用应用标识符。读取配置后创建单实例应用、WebView、系统菜单及可选托盘。
 2. `src/frontend/src/main.ts` 根据 URL 装载主窗口或 Windows 托盘浮窗。App.vue 通过 bridge.ts 访问 DesktopService，获取应用信息和设置。托盘窗口只加载 TrayMenu.vue。
-3. `src/frontend/src/views/` 提供工作区和设置视图。App.vue 以 ?settings 区分设置窗口。组件共享 platform 注入及 CSS 变量。设置界面把更改发给 App.vue，保存成功后更新界面。Go 同步原生外观并广播 settings:changed。WorkspaceView 挂载时通过 useFormula.ts 复制一次默认导言区、模式、字号和颜色。每份临时草稿及其模式、字号、颜色和缩放只在当前 WebView 内存中维护。正文与导言区各有自己的 CodeMirror EditorState，折叠不销毁历史。首窗只预填源码。
-4. `src/settings.go` 用默认值补齐旧记录，检查模式、字号、颜色、主题、编辑器偏好、导出格式、比例及四边留白后向同一目录临时文件写入，刷新并替换 settings.json。失败时保留旧状态并在界面提示。配置损坏时使用默认值，在用户主动保存前不重写原文件。
+3. `src/frontend/src/views/` 提供工作区、设置和历史视图。App.vue 以 ?settings 和 ?history 区分辅助窗口。组件共享 platform 注入及 CSS 变量。设置界面把更改发给 App.vue，保存成功后更新界面。Go 同步原生外观并广播 settings:changed。WorkspaceView 挂载时通过 useFormula.ts 复制一次默认导言区、模式、字号和颜色。每份临时草稿及其模式、字号、颜色和缩放只在当前 WebView 内存中维护。正文与导言区各有自己的 CodeMirror EditorState，折叠不销毁历史。首窗只预填源码。
+4. `src/settings.go` 用默认值补齐旧记录，检查模式、字号、颜色、主题、编辑器偏好、历史策略、导出格式、比例及四边留白后向同一目录临时文件写入，刷新并替换 settings.json。失败时保留旧状态并在界面提示。配置损坏时使用默认值，在用户主动保存前不重写原文件。
 
 ### 平台边界
 
@@ -86,6 +86,13 @@ Ghostscript 从裁切后的 PDF 渲染透明 PNG，避免依赖系统 PDF 插件
 3. Build 6 按窗口给每次成功结果分配编号。保留裁切 PDF，按格式、比例、白底和 Ghostscript 路径缓存一份派生 PDF。pdfcpu 应用缩放及白底，轮廓格式再用 Ghostscript pdfwrite 转曲。默认 100% 透明时直接用导出结果渲染预览。其他比例或白底只应用于输出。转曲失败时仍可预览原页，导出时提示错误。
    文件保存、macOS 复制和拖出共享相同设置下的输出字节。窗口关闭时取消准备任务。拖出时通过 NSPasteboardTypePDF 提供数据，并用 NSFilePromiseProvider 按需写入目标目录。
 4. 编译失败保留草稿与最近的成功结果，错误提示与日志可复制。没有成功结果时不允许导出。
+
+### 公式历史（Build 12）
+
+- 每个新编辑会话分配随机的 128 位公式 ID。导入、撤销和重做随草稿切换 ID。恢复旧版本沿用原 ID，独立副本分配新 ID。两者都通过 InitialDraft 在新窗口读取一次，不触发编译。导入 ID 只用于分组，不能指定文件名、程序或操作。没有有效 ID 时重新分配。
+- compile.go 的 compiledPage 绑定同一次编译的输入、ID、PDF 和缩略图。智能模式在复制、保存成功或 macOS 拖放目标接收后，按 resultID 对应的快照记录。拖放结束由 AppKit 按会话序号回调，取消不记录。每次成功编译模式也在编译成功时保存。相同 ID、正文、导言区、请求模式、字号和前景色视为同一版本。导出格式、留白、缩放与预览偏好不参与区分。
+- internal/history 在配置目录的 history 下按本机随机版本 ID 写 JSON，临时文件刷新后重命名。保存完整明文源码、样式、最近使用时间和最多 640 × 180 的 PNG 缩略图，不保存 PDF、日志或程序路径。索引只常驻版本 ID、公式 ID、正文和时间，按需加载详情。搜索匹配各版本正文，每页最多 20 组，展开后每页最多 20 个版本。
+- 默认智能记录、无限期保留。按每个版本最近使用时间，在启动、变更期限、记录和查询时清理过期条目。关闭记录不自动清空。损坏记录在加载时跳过，清空时只删除符合版本命名规则的文件。
 
 ### 工作台偏好与留白（Build 11）
 

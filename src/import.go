@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"texlet.local/app/internal/formulaid"
 	"texlet.local/app/internal/latexit"
 )
 
@@ -79,7 +80,10 @@ func (s *DesktopService) openPDF(ctx context.Context, win *application.WebviewWi
 	if err != nil {
 		return err
 	}
-	draft := &CompileRequest{Body: f.Body, Preamble: f.Preamble, Mode: f.Mode, Size: f.Size, Color: f.Color}
+	if !formulaid.Valid(f.FormulaID) {
+		f.FormulaID = formulaid.New()
+	}
+	draft := &CompileRequest{FormulaID: f.FormulaID, Body: f.Body, Preamble: f.Preamble, Mode: f.Mode, Size: f.Size, Color: f.Color}
 	if ctx.Err() == nil && s.editors.contains(win) {
 		win.DispatchWailsEvent(&application.CustomEvent{Name: "workspace:import", Data: draft})
 	}

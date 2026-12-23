@@ -30,9 +30,9 @@ export function useCompilation(draft: Ref<Draft>, desktop: Compiler) {
     if (saved) revision.value = saved.revision
   }
 
-  async function compile(retain: number[] = [], auto = false) {
+  async function compile(retain: number[] = [], auto = false, formulaID?: string) {
     if (busy.value) return
-    const request = { ...draft.value, revision: revision.value, retain, auto }
+    const request = { ...draft.value, revision: revision.value, retain, auto, formulaID }
     busy.value = true
     failure.value = undefined
     try {

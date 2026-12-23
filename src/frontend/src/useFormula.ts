@@ -23,18 +23,20 @@ export function detectMode(body: string) {
 
 type Initial = Pick<Settings, 'defaultPreamble' | 'defaultMode' | 'defaultSize' | 'defaultColor'>
 
-export function useFormula(initial: Initial, sample: boolean) {
+export function useFormula(initial: Initial, sample: boolean, seed?: CompileRequest | null) {
   // Copy defaults once. Settings broadcasts must never change an open document.
-  const body = ref(sample ? 'E=mc^2' : '')
-  const preamble = ref(initial.defaultPreamble)
-  const requested = ref(initial.defaultMode)
-  const size = ref(initial.defaultSize)
-  const color = ref(initial.defaultColor)
+  // An empty ID refers to the unique ID allocated by Go for this editor.
+  const formulaID = ref(seed?.formulaID)
+  const body = ref(seed?.body ?? (sample ? 'E=mc^2' : ''))
+  const preamble = ref(seed?.preamble ?? initial.defaultPreamble)
+  const requested = ref(seed?.mode ?? initial.defaultMode)
+  const size = ref(seed?.size ?? initial.defaultSize)
+  const color = ref(seed?.color ?? initial.defaultColor)
   const mode = computed(() => requested.value === 'Auto' ? detectMode(body.value) : requested.value)
   const draft = computed(() => ({
     body: body.value, preamble: preamble.value, mode: mode.value, size: size.value, color: color.value,
   }))
-  return { body, preamble, requested, mode, size, color, draft }
+  return { formulaID, body, preamble, requested, mode, size, color, draft }
 }
 
 // Text edits live in CodeMirror. Each import is a boundary between complete
@@ -47,7 +49,7 @@ export function useImports<T>(
   const { body, preamble, requested, color, size } = formula
   function snapshot() {
     return {
-      draft: { ...formula.draft.value, mode: requested.value },
+      draft: { ...formula.draft.value, formulaID: formula.formulaID.value, mode: requested.value },
       imported: imported.value, output: compilation.snapshot(), ui: capture(),
     }
   }
@@ -62,6 +64,7 @@ export function useImports<T>(
   function apply(data: Omit<CompileRequest, 'revision' | 'retain'>, saved?: Snapshot) {
     replacing = true
     try {
+      formula.formulaID.value = data.formulaID
       body.value = data.body
       preamble.value = data.preamble
       requested.value = data.mode
@@ -92,7 +95,7 @@ export function useImports<T>(
   }
   function compile() {
     const ids = [...past, ...future].flatMap(s => s.output.preview ? [s.output.preview.resultID] : [])
-    return compilation.compile(ids, requested.value === 'Auto')
+    return compilation.compile(ids, requested.value === 'Auto', formula.formulaID.value)
   }
   return { imported, recover, step, compile, available: (redo: boolean) => !!(redo ? future : past).length }
 }

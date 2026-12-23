@@ -16,10 +16,10 @@ func TestImportIsolation(t *testing.T) {
 	ctx, w := editorForTest(t, s)
 	other, _ := editorForTest(t, s)
 	session := s.jobs.sessions[w]
-	session.latest = tex.Artifact{PDF: []byte("first"), WidthBP: 40, HeightBP: 20}
+	session.latest.Artifact = tex.Artifact{PDF: []byte("first"), WidthBP: 40, HeightBP: 20}
 	session.resultID = 1
 	session.retain([]int{1, 99})
-	session.latest = tex.Artifact{PDF: []byte("second"), WidthBP: 40, HeightBP: 20}
+	session.latest.Artifact = tex.Artifact{PDF: []byte("second"), WidthBP: 40, HeightBP: 20}
 	session.resultID = 2
 	if session.cancel != nil || before != s.Settings() {
 		t.Fatal("compile or settings changed")

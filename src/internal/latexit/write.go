@@ -44,6 +44,9 @@ func encode(f Formula, version string) (string, error) {
 	d := dict{"version": version, "preamble": f.Preamble, "source": f.Body, "type": strconv.Itoa(slices.Index(modes[:], f.Mode)),
 		"color": color, "bkColor": background, "backgroundColor": background, "magnification": f.Size,
 		"baseline": f.Baseline, "title": f.Title}
+	if f.FormulaID != "" {
+		d["texletFormulaID"] = f.FormulaID
+	}
 	if _, err := formula(d); err != nil {
 		return "", err
 	}

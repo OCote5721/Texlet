@@ -13,7 +13,7 @@ const props = defineProps<{
   stale: boolean
   failure?: Pick<CompileResult, 'message' | 'section' | 'line' | 'log'>
 }>()
-defineEmits<{ locate: [section: string, line: number] }>()
+const emit = defineEmits<{ duplicate: []; locate: [section: string, line: number] }>()
 const expanded = ref(false)
 watch(() => props.failure, () => { expanded.value = false })
 
@@ -99,6 +99,8 @@ const actions = computed(() => [
   ...(props.mac ? [{ run: () => openPDF(true), title: '粘贴公式 PDF', icon: 'doc.on.clipboard', disabled: false, divider: false }] : []),
   ...(props.result ? [{ run: () => transfer('save'), title: '导出预览为 PDF…', icon: 'square.and.arrow.up', disabled: false, divider: true }] : []),
   ...(props.result && props.mac ? [{ run: () => transfer('copy'), title: '复制预览为 PDF', icon: 'doc.on.doc', disabled: false, divider: false }] : []),
+  { run: () => DesktopService.OpenHistory(), title: '历史记录…', icon: 'clock', disabled: false, divider: true },
+  { run: () => emit('duplicate'), title: '新建独立副本', icon: 'plus.square.on.square', disabled: false, divider: false },
 ])
 function choose(index: number) {
   fallback.value = false

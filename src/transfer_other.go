@@ -10,5 +10,5 @@ import (
 
 var errFileOnly = errors.New("当前平台请先导出 PDF，再从文件管理器插入")
 
-func copyPDF([]byte) error                             { return errFileOnly }
-func dragPDF(*application.WebviewWindow, []byte) error { return errFileOnly }
+func copyPDF([]byte) error                                     { return errFileOnly }
+func dragPDF(*application.WebviewWindow, []byte, func()) error { return errFileOnly }

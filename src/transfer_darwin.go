@@ -2,13 +2,15 @@ package main
 
 /*
 #include <stdlib.h>
+#include <stdint.h>
 int texletCopyPDF(const void *data, size_t len, const char *board);
-int texletDragPDF(void *window, const void *data, size_t len);
+int texletDragPDF(void *window, const void *data, size_t len, uintptr_t token);
 */
 import "C"
 
 import (
 	"errors"
+	"runtime/cgo"
 	"unsafe"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -30,9 +32,20 @@ func copyToPasteboard(data []byte, name string) error {
 	})
 }
 
-func dragPDF(win *application.WebviewWindow, data []byte) error {
+//export texletDragEnded
+func texletDragEnded(token C.uintptr_t, success C.int) {
+	handle := cgo.Handle(token)
+	defer handle.Delete()
+	if success != 0 {
+		go handle.Value().(func())()
+	}
+}
+
+func dragPDF(win *application.WebviewWindow, data []byte, completed func()) error {
 	return application.InvokeSyncWithError(func() error {
-		if C.texletDragPDF(win.NativeWindow(), unsafe.Pointer(unsafe.SliceData(data)), C.size_t(len(data))) == 0 {
+		handle := cgo.NewHandle(completed)
+		if C.texletDragPDF(win.NativeWindow(), unsafe.Pointer(unsafe.SliceData(data)), C.size_t(len(data)), C.uintptr_t(handle)) == 0 {
+			handle.Delete()
 			return errors.New("未能开始拖出，请按住鼠标重试或使用复制")
 		}
 		return nil

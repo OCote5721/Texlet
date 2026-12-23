@@ -17,6 +17,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"texlet.local/app/internal/formulaid"
+
 	"golang.org/x/text/encoding/charmap"
 )
 
@@ -37,6 +39,7 @@ var (
 // Title, baseline and background are retained for future round trips. The
 // current editor only sets the foreground colour and point size.
 type Formula struct {
+	FormulaID  string  `json:"formulaID,omitempty"`
 	Body       string  `json:"body"`
 	Preamble   string  `json:"preamble"`
 	Mode       string  `json:"mode"`
@@ -97,6 +100,9 @@ func formula(d dict) (Formula, error) {
 		return Formula{}, ErrLimit
 	}
 	f := Formula{Body: body, Preamble: pre}
+	if id, ok := d["texletFormulaID"].(string); ok && formulaid.Valid(id) {
+		f.FormulaID = id
+	}
 	mode := d["type"]
 	if mode == nil {
 		mode = d["mode"]

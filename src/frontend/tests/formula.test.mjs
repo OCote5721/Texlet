@@ -164,3 +164,24 @@ test('paper stays unchanged unless the compiled ink needs more contrast', () => 
   assert.equal(previewPaper('#001122', '#112233').color, '#ffffff')
   assert.equal(previewPaper('#001122', '#ffffff').color, '#001122')
 })
+
+test('identity travels through editing, imports, undo and redo without triggering compilation', async () => {
+  const seed = { formulaID: 'a'.repeat(32), body: 'x', preamble: '%one', mode: 'Auto', size: 20, color: '#336699' }
+  const next = { ...seed, body: 'y', formulaID: 'b'.repeat(32) }
+  const f = useFormula(defaults, true, seed)
+  assert.deepEqual(f.draft.value, { body: 'x', preamble: '%one', mode: 'Display', size: 20, color: '#336699' })
+  const calls = []
+  const c = useCompilation(f.draft, { async Compile(req) { calls.push(req); return { revision: req.revision, image: 'ok' } } })
+  const hist = useImports(f, c, () => null, () => {})
+  f.body.value = 'other'
+  await hist.compile()
+  assert.equal(calls[0].formulaID, seed.formulaID)
+  hist.recover(next)
+  assert.equal(f.formulaID.value, next.formulaID)
+  hist.step(false)
+  assert.equal(f.formulaID.value, seed.formulaID)
+  hist.step(true)
+  assert.equal(calls.length, 1)
+  await hist.compile()
+  assert.equal(calls[1].formulaID, next.formulaID)
+})

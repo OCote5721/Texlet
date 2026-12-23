@@ -30,10 +30,19 @@ int texletCopyPDF(const void *bytes, size_t length, const char *board) {
 }
 @end
 
+extern void texletDragEnded(uintptr_t token, int success);
+
 @interface TeXletPDFSource : NSObject <NSDraggingSource,NSFilePromiseProviderDelegate>
+@property (nonatomic, retain) NSMutableDictionary *sessions;
 @end
 
 @implementation TeXletPDFSource
+- (void)draggingSession:(NSDraggingSession *)session endedAtPoint:(NSPoint)point operation:(NSDragOperation)operation {
+    NSNumber *key = @(session.draggingSequenceNumber);
+    uintptr_t token = [self.sessions[key] unsignedLongLongValue];
+    [self.sessions removeObjectForKey:key];
+    if (token) texletDragEnded(token, operation != NSDragOperationNone);
+}
 - (NSDragOperation)draggingSession:(NSDraggingSession *)session sourceOperationMaskForDraggingContext:(NSDraggingContext)context {
     return NSDragOperationCopy;
 }
@@ -47,14 +56,17 @@ int texletCopyPDF(const void *bytes, size_t length, const char *board) {
 }
 @end
 
-int texletDragPDF(void *ptr, const void *bytes, size_t length) {
+int texletDragPDF(void *ptr, const void *bytes, size_t length, uintptr_t token) {
     @autoreleasepool {
         NSWindow *window = (NSWindow *)ptr;
         NSView *view = window.contentView;
         if (!view || !window.visible || !(NSEvent.pressedMouseButtons & 1)) return 0;
         // The source and weak promise delegate must outlive the binding call.
         static TeXletPDFSource *source;
-        if (!source) source = [TeXletPDFSource new];
+        if (!source) {
+            source = [TeXletPDFSource new];
+            source.sessions = [NSMutableDictionary dictionary];
+        }
         NSData *pdf = [NSData dataWithBytes:bytes length:length];
         NSImage *image = [[[NSImage alloc] initWithData:pdf] autorelease];
         if (!image || image.size.width <= 0 || image.size.height <= 0) return 0;
@@ -74,6 +86,9 @@ int texletDragPDF(void *ptr, const void *bytes, size_t length) {
                 modifierFlags:NSEvent.modifierFlags timestamp:NSProcessInfo.processInfo.systemUptime
                 windowNumber:window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
         }
-        return [view beginDraggingSessionWithItems:@[item] event:event source:source] != nil;
+        NSDraggingSession *session = [view beginDraggingSessionWithItems:@[item] event:event source:source];
+        if (!session) return 0;
+        source.sessions[@(session.draggingSequenceNumber)] = @(token);
+        return 1;
     }
 }

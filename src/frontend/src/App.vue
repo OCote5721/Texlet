@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, provide, ref } from 'vue'
 import { Events, Window } from '@wailsio/runtime'
-import { DesktopService as desktop, type Product, type Settings } from './bridge'
+import { DesktopService as desktop, type Product, type Settings, type CompileRequest } from './bridge'
 import { useFluentSettings } from './fluent/settingsFluent'
 import WindowsCaption from './components/WindowsCaption.vue'
 import WarningDialog from './components/WarningDialog.vue'
 import WorkspaceView from './views/WorkspaceView.vue'
+import HistoryView from './views/HistoryView.vue'
 import SettingsView from './views/SettingsView.vue'
 import './fluent/windows-winui3.css'
 import './fluent/settings-fluent.css'
@@ -13,6 +14,9 @@ import './shell.css'
 
 const query = new URLSearchParams(location.search)
 const isSettings = query.has('settings')
+const isHistory = query.has('history')
+const isEditor = !isSettings && !isHistory
+const seed = ref<CompileRequest | null>(null)
 const editorNumber = query.get('editor') ?? '1'
 const platform = ref('')
 provide('platform', platform)
@@ -69,9 +73,13 @@ function keyboard(e: KeyboardEvent) {
 // A native menu action can arrive while the initial settings call is pending.
 const pendingCommands: string[] = []
 const offCommand = Events.On('workspace:command', e => {
-  if (isSettings) return
+  if (!isEditor) return
   if (workspace.value) workspace.value.command(e.data)
   else pendingCommands.push(e.data)
+})
+const offHistoryError = Events.On('history:error', event => {
+  if (isEditor) workspace.value?.historyError(String(event.data))
+  else error.value = String(event.data)
 })
 const offSettings = Events.On('settings:changed', e => {
   prefs.value = e.data as Settings
@@ -89,7 +97,8 @@ onMounted(async () => {
     const [info, state, os, warning] = await Promise.all([
       desktop.Product(), desktop.Settings(), desktop.Platform(), desktop.StartupWarning()
     ])
-    document.title = isSettings ? '设置' : info.name + '-' + editorNumber
+    if (isEditor) seed.value = await desktop.InitialDraft()
+    document.title = isSettings ? '设置' : isHistory ? '历史记录' : info.name + '-' + editorNumber
     platform.value = os
     prefs.value = state
     app.value = info
@@ -101,6 +110,7 @@ onMounted(async () => {
 })
 onUnmounted(() => {
   offCommand()
+  offHistoryError()
   offSettings()
   offOpen()
   window.removeEventListener('keydown', keyboard)
@@ -110,17 +120,18 @@ onUnmounted(() => {
 
 <template>
   <div ref="shell" class="app-shell" :data-theme="prefs?.theme ?? 'system'" :data-platform="platform" :data-mica="mica || undefined">
-    <WindowsCaption v-if="windows && !isSettings && app" :title="app.name + '-' + editorNumber" />
+    <WindowsCaption v-if="windows && isEditor && app" :title="app.name + '-' + editorNumber" />
     <div v-if="error" role="alert" class="alert">{{ error }}</div>
     <template v-if="app && prefs">
       <main v-if="isSettings" class="workspace">
         <SettingsView :key="settingsGeneration" v-model:section="section" :app="app" :settings="prefs" :saving="saving"
           visible :windows="windows" :fluent="useFluent" @save="save" @reset="reset=true"/>
       </main>
-      <WorkspaceView v-else ref="workspace" :settings="prefs" :sample="editorNumber === '1'" />
+      <HistoryView v-else-if="isHistory" :mode="prefs.historyMode" :platform="platform" />
+      <WorkspaceView v-else ref="workspace" :seed="seed" :settings="prefs" :sample="editorNumber === '1'" />
     </template>
     <WarningDialog v-if="reset" :platform="platform" title="恢复默认设置？"
-      message="公式默认值、外观、编辑偏好、默认导言区、编译路径和导出偏好将恢复为初始值。已打开的公式保持不变。"
+      message="公式默认值、外观、编辑偏好、默认导言区、编译路径和导出偏好将恢复为初始值。历史恢复为智能记录、永久保留，已有记录和公式不变。"
       confirm-label="恢复" @cancel="reset=false" @confirm="save()"/>
   </div>
 </template>

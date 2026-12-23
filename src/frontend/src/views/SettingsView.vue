@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { Product, Settings } from '../bridge'
+import { DesktopService } from '../bridge'
+import WarningDialog from '../components/WarningDialog.vue'
 import { modes } from '../useFormula'
 import AboutPane from '../components/AboutPane.vue'
 import CompilerSettings from '../components/CompilerSettings.vue'
@@ -22,7 +24,7 @@ const formats = [
   {value:'png', label:'PNG（暂不可用）', disabled:true},
 ]
 const modeOptions = ['Auto', ...modes].map(value => ({ value, label: value }))
-const tabs = ['常规','外观','编辑','编译','导出','关于']
+const tabs = ['常规','外观','编辑','编译','导出','历史','关于']
 const fonts = computed(() => [
   { value: 'JetBrains Mono NL', label: 'JetBrains Mono NL' },
   { value: 'monospace', label: '系统等宽字体' },
@@ -39,6 +41,23 @@ function paperMode(mode: string) {
   const previewPaper = props.settings.previewPaper ||
     getComputedStyle(pivot.value!).getPropertyValue('--preview-paper').trim()
   emit('save', { ...props.settings, customPaper: mode === 'custom', previewPaper })
+}
+const historyModes = [
+  { value: 'smart', label: '智能记录' },
+  { value: 'all', label: '每次编译成功时' },
+  { value: 'off', label: '关闭' },
+]
+const pendingDays = ref<number>()
+const daysKey = ref(0)
+function changeDays(value: number) {
+  if (value > 0 && (!props.settings.historyDays || value < props.settings.historyDays)) {
+    pendingDays.value = value
+  } else emit('save', { ...props.settings, historyDays: value })
+}
+function finishDays(confirmed: boolean) {
+  if (confirmed && pendingDays.value) emit('save', { ...props.settings, historyDays: pendingDays.value })
+  pendingDays.value = undefined
+  daysKey.value++
 }
 const colorWarning = ref(false)
 function saveColor(event: Event) {
@@ -192,16 +211,39 @@ const leaving=useCrossfade(section,key=>document.getElementById('pane-'+key),
           </div>
           <p class="subtle">缩放后再添加留白。设为 0 可保持原来的裁切尺寸。</p>
         </template>
+        <template v-else-if="key==='历史'">
+          <h2>本机历史记录</h2>
+          <div class="settings-group">
+            <div class="setting-row">
+              <span>记录方式</span>
+              <SelectMenu :model-value="settings.historyMode" :options="historyModes" aria-label="记录方式"
+                :disabled="saving" @update:model-value="$emit('save',{...settings,historyMode:$event})"/>
+            </div>
+            <SettingNumber label="保留天数" :model-value="settings.historyDays" :min="0" :max="3650" automatic="不限"
+              :reset-key="daysKey" :active="section===key" :disabled="saving" @update:model-value="changeDays"/>
+          </div>
+          <p class="subtle" v-if="settings.historyMode==='smart'">复制、拖出或保存 PDF 成功时记录。同一公式的多个版本归在一起，重复使用会更新使用时间。</p>
+          <p class="subtle" v-else-if="settings.historyMode==='off'">已停止新增记录。已有版本仍按保留天数清理。</p>
+          <p class="subtle" v-else>成功编译即记录。再次使用相同版本只更新使用时间。</p>
+          <p class="subtle">历史包含正文、完整导言区和预览图，与 PDF 源码嵌入开关无关。保留天数按各版本最近使用时间计算，0 表示不限。</p>
+          <button @click="DesktopService.OpenHistory()">打开历史记录…</button>
+        </template>
         <AboutPane v-else :app="app" />
         <div v-if="key!=='关于'" class="reset-section">
           <button :disabled="saving" @click="$emit('reset')">恢复默认设置…</button>
         </div>
       </div>
     </div>
+    <WarningDialog v-if="pendingDays" :platform="windows ? 'windows' : 'darwin'" title="缩短历史保留期限？"
+      :message="'将立即删除超过 ' + pendingDays + ' 天未使用的版本。删除后无法撤销。'"
+      confirm-label="确认并清理" @confirm="finishDays(true)" @cancel="finishDays(false)" />
   </div>
 </template>
 
 <style scoped>
+@media (max-width: 470px) {
+  .settings-tabs button { min-width: 45px; padding-inline: 7px; }
+}
 .color-fields { display: flex; align-items: center; gap: 8px; }
 .color-fields input[type=text] { width: 83px; font: 12px ui-monospace, monospace; }
 .color-fields input[type=color] { width: 46px; height: 24px; padding: 3px; }

@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"time"
+
+	"texlet.local/app/internal/history"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -63,6 +66,8 @@ var revision, builtAt string // Set by the linker for DEV builds.
 
 type DesktopService struct {
 	app                    *application.App
+	history                *history.Store
+	historyWindow          *application.WebviewWindow
 	preferences, trayPopup *application.WebviewWindow
 	editors                editorWindows
 	jobs                   compileJobs
@@ -86,6 +91,7 @@ func main() {
 		log.Fatal("Invalid identifier")
 	}
 	s := &DesktopService{profile: filepath.Join(dir, product.Identifier)}
+	s.history = history.New(s.profile)
 	s.prefs, err = readSettings(s.profile)
 	if err != nil {
 		s.startupWarning = "未能读取设置，正在使用默认值。" + err.Error()
@@ -122,7 +128,21 @@ func main() {
 	options.Width, options.Height = 500, 410
 	options.MinWidth, options.MinHeight = 420, 360
 	s.preferences = app.Window.NewWithOptions(options)
+	options.Name, options.Title, options.URL = "history", "历史记录", "/?history"
+	options.Width, options.Height = 490, 590
+	options.MinWidth, options.MinHeight = 370, 390
+	s.historyWindow = app.Window.NewWithOptions(options)
+	s.historyWindow.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		e.Cancel()
+		application.InvokeAsync(func() {
+			s.historyWindow.Hide()
+			s.historyWindow.DispatchWailsEvent(&application.CustomEvent{Name: "history:closed"})
+		})
+	})
 	s.trackPreferencesLevel()
+	if err := s.history.Prune(s.prefs.HistoryDays, time.Now()); err != nil {
+		s.startupWarning += "历史记录清理失败 · " + err.Error()
+	}
 	s.preferences.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		e.Cancel()
 		application.InvokeAsync(func() { s.preferences.Hide() })
@@ -154,11 +174,13 @@ func main() {
 			})
 		}
 		file.AddSeparator()
+		addCommand(file, "新建独立副本", "CmdOrCtrl+Shift+d", "duplicate")
 		addCommand(file, "打开公式 PDF…", "CmdOrCtrl+o", "open")
 		addCommand(file, "导出预览为 PDF…", "CmdOrCtrl+s", "save")
 		edit.AddSeparator()
 		addCommand(edit, "复制预览为 PDF", "CmdOrCtrl+Shift+c", "copy")
 		addCommand(edit, "粘贴公式 PDF", "CmdOrCtrl+Shift+v", "paste-pdf")
+		view.Add("历史记录…").SetAccelerator("CmdOrCtrl+Shift+h").OnClick(func(*application.Context) { s.OpenHistory() })
 		addCommand(view, "展开或收起导言区", "CmdOrCtrl+Shift+p", "preamble")
 		view.AddSeparator()
 		addCommand(view, "放大预览", "CmdOrCtrl+plus", "zoom-in")

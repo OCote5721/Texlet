@@ -36,14 +36,14 @@ func (v Settings) exportKey() (exportKey, error) {
 	}, nil
 }
 
-func (k exportKey) prepare(ctx context.Context, a tex.Artifact) (preparedPDF, error) {
+func (k exportKey) prepare(ctx context.Context, a compiledPage) (preparedPDF, error) {
 	c := tex.Compiler{GhostscriptPath: k.gs}
-	data, err := c.ExportPDF(ctx, a, k.opts)
+	data, err := c.ExportPDF(ctx, a.Artifact, k.opts)
 	if err != nil {
 		return preparedPDF{}, err
 	}
 	if k.embed {
-		f := latexit.Formula{Body: a.Source.Body, Preamble: a.Source.Preamble, Size: a.SizePT, Mode: a.Source.Mode, Color: a.Source.Color}
+		f := latexit.Formula{FormulaID: a.formulaID, Body: a.Source.Body, Preamble: a.Source.Preamble, Size: a.SizePT, Mode: a.Source.Mode, Color: a.Source.Color}
 		if f.Color == "" {
 			f.Color = "#000000"
 		}
@@ -142,6 +142,11 @@ func (s *DesktopService) ExportPreview(ctx context.Context, id int, action strin
 		return "", errPreviewChanged
 	}
 	win := caller(ctx)
+	// Hold the immutable snapshot across dialogs and asynchronous drags.
+	page, err := s.jobs.page(win, id)
+	if err != nil {
+		return "", err
+	}
 	switch action {
 	case "save":
 		message := "导出当前预览（不含可编辑源码）"
@@ -159,14 +164,16 @@ func (s *DesktopService) ExportPreview(ctx context.Context, id int, action strin
 		if err = writePDF(path, data); err != nil {
 			return "", fmt.Errorf("保存 PDF 失败 · %w", err)
 		}
+		s.recordHistory(page, true)
 		return "已导出 PDF", nil
 	case "copy":
 		if err := copyPDF(data); err != nil {
 			return "", err
 		}
+		s.recordHistory(page, true)
 		return "已复制 PDF", nil
 	case "drag":
-		return "", dragPDF(win, data)
+		return "", dragPDF(win, data, func() { s.recordHistory(page, true) })
 	default:
 		return "", errors.New("未知导出操作")
 	}

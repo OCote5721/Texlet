@@ -21,7 +21,7 @@ func TestEmbed(t *testing.T) {
 	}
 	for _, outlined := range []bool{false, true} {
 		for _, mode := range []string{"Display", "Inline", "Text", "Align", "Auto"} {
-			f := Formula{Preamble: "% 测试 𝛑\n", Body: "a&=1+2\\\\\nb&=3", Mode: mode, Size: 22.5, Color: "#336699", Baseline: 1.25}
+			f := Formula{FormulaID: "0123456789abcdef0123456789abcdef", Preamble: "% 测试 𝛑\n", Body: "a&=1+2\\\\\nb&=3", Mode: mode, Size: 22.5, Color: "#336699", Baseline: 1.25}
 			if mode == "Text" {
 				f.Background = "#ffffff"
 			}

@@ -10,8 +10,8 @@ import ModeSelector from '../components/ModeSelector.vue'
 import FormulaControls from '../components/FormulaControls.vue'
 
 const platform = inject<Ref<string>>('platform')!
-const props = defineProps<{ settings: Settings; sample: boolean }>()
-const formula = useFormula(props.settings, props.sample)
+const props = defineProps<{ settings: Settings; sample: boolean; seed: CompileRequest | null }>()
+const formula = useFormula(props.settings, props.sample, props.seed)
 const { body, preamble, requested, mode, size, color, draft } = formula
 const preview = ref<InstanceType<typeof FormulaPreview>>()
 const editor = ref<InstanceType<typeof SourceEditor>>()
@@ -44,8 +44,16 @@ function beforeInput(e: InputEvent) {
   if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') history(e, e.inputType === 'historyRedo')
 }
 
+function historyError(message: string) { preview.value?.inform(message, true) }
+async function duplicate() {
+  try {
+    await DesktopService.DuplicateFormula({ ...draft.value, mode: requested.value, revision: 0 })
+  } catch (err) { historyError(String(err)) }
+}
 function command(action: string) {
   switch (action) {
+    case 'duplicate': void duplicate(); break
+    case 'history': void DesktopService.OpenHistory(); break
     case 'open': case 'paste-pdf': void preview.value?.openPDF(action === 'paste-pdf'); break
     case 'save': case 'copy': void preview.value?.transfer(action); break
     case 'compile': void compile(); break
@@ -55,7 +63,7 @@ function command(action: string) {
     case 'zoom-reset': preview.value?.adjust(0); break
   }
 }
-defineExpose({ command })
+defineExpose({ command, historyError })
 
 // Native menu equivalents take precedence on macOS. Also accept the unshifted = key.
 function shortcut(e: KeyboardEvent) {
@@ -72,6 +80,8 @@ function shortcut(e: KeyboardEvent) {
   else if (e.key === '+' || e.key === '=') action = 'zoom-in'
   else if (!e.shiftKey && e.key === '-') action = 'zoom-out'
   else if (!e.shiftKey && e.key === '0') action = 'zoom-reset'
+  else if (e.shiftKey && e.key.toLowerCase() === 'h') action = 'history'
+  else if (e.shiftKey && e.key.toLowerCase() === 'd') action = 'duplicate'
   else if (e.shiftKey && e.key.toLowerCase() === 'p') action = 'preamble'
   else return
   e.preventDefault()
@@ -97,7 +107,7 @@ onUnmounted(() => {
   <main class="workbench" data-file-drop-target>
     <div class="panels" :class="{ compact: settings.compactEditor }"
       :style="{ '--min-editor': Math.max(94, Math.ceil(settings.editorSize * 4 / 3) + 70) + 'px' }">
-      <FormulaPreview :settings="settings" ref="preview" :imported="imported" :result="result" :stale="stale" :mac="platform==='darwin'" :failure="failure"
+      <FormulaPreview @duplicate="duplicate" :settings="settings" ref="preview" :imported="imported" :result="result" :stale="stale" :mac="platform==='darwin'" :failure="failure"
         @locate="(section, line) => editor?.locate(section, line)" />
       <SourceEditor :settings="settings" ref="editor" :math="mode !== 'Text'" v-model:source="body" v-model:preamble="preamble" />
     </div>

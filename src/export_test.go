@@ -44,7 +44,7 @@ func TestPreviewIdentity(t *testing.T) {
 	first, w := editorForTest(t, s)
 	other, _ := editorForTest(t, s)
 	session := s.jobs.sessions[w]
-	session.latest = tex.Artifact{PDF: []byte("first"), WidthBP: 40, HeightBP: 20}
+	session.latest.Artifact = tex.Artifact{PDF: []byte("first"), WidthBP: 40, HeightBP: 20}
 	session.resultID = 1
 	for range 2 {
 		if got, err := s.previewPDF(first, 1); err != nil || string(got) != "first" {

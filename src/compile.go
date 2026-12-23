@@ -7,18 +7,21 @@ import (
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"texlet.local/app/internal/formulaid"
+	"texlet.local/app/internal/history"
 	"texlet.local/app/internal/tex"
 )
 
 type CompileRequest struct {
-	Preamble string  `json:"preamble"`
-	Body     string  `json:"body"`
-	Mode     string  `json:"mode"`
-	Color    string  `json:"color"`
-	Size     float64 `json:"size"`
-	Revision int     `json:"revision"`
-	Auto     bool    `json:"auto,omitempty"`
-	Retain   []int   `json:"retain,omitempty"`
+	FormulaID string  `json:"formulaID,omitempty"`
+	Preamble  string  `json:"preamble"`
+	Body      string  `json:"body"`
+	Mode      string  `json:"mode"`
+	Color     string  `json:"color"`
+	Size      float64 `json:"size"`
+	Revision  int     `json:"revision"`
+	Auto      bool    `json:"auto,omitempty"`
+	Retain    []int   `json:"retain,omitempty"`
 }
 
 type CompileResult struct {
@@ -34,15 +37,23 @@ type CompileResult struct {
 	Cancelled bool    `json:"cancelled"`
 }
 
+type compiledPage struct {
+	tex.Artifact
+	formulaID string
+	thumbnail string
+}
+
 // Only a registered editor can submit a job. The window comes from Wails,
 // never from a client-supplied window number or the currently focused window.
 type compileSession struct {
-	retained     map[int]tex.Artifact
+	retained     map[int]compiledPage
 	resultID     int
 	output       preparedPDF
 	cancelOutput context.CancelFunc
 	cancel       context.CancelFunc
-	latest       tex.Artifact
+	latest       compiledPage
+	initial      *CompileRequest
+	defaultID    string
 	revision     int
 }
 
@@ -53,7 +64,8 @@ type compileJobs struct {
 	stopped  bool
 }
 
-func (j *compileJobs) open(win *application.WebviewWindow) {
+func (j *compileJobs) open(win *application.WebviewWindow) { j.openDraft(win, nil) }
+func (j *compileJobs) openDraft(win *application.WebviewWindow, initial *CompileRequest) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.stopped {
@@ -62,13 +74,13 @@ func (j *compileJobs) open(win *application.WebviewWindow) {
 	if j.sessions == nil {
 		j.sessions = make(map[*application.WebviewWindow]*compileSession)
 	}
-	j.sessions[win] = &compileSession{}
+	j.sessions[win] = &compileSession{initial: initial, defaultID: formulaid.New()}
 }
 
 // Keep the original, unmodified PDFs for at most four import undo/redo
 // checkpoints in this window. Never accept PDF data from the frontend.
 func (session *compileSession) retain(ids []int) {
-	keep := make(map[int]tex.Artifact)
+	keep := make(map[int]compiledPage)
 	for _, id := range ids[:min(len(ids), 4)] {
 		if id == session.resultID && id > 0 {
 			keep[id] = session.latest
@@ -136,7 +148,10 @@ func (s *DesktopService) Compile(ctx context.Context, req CompileRequest) (resul
 	j.running.Add(1)
 	j.mu.Unlock()
 
-	var artifact tex.Artifact
+	artifact := compiledPage{formulaID: req.FormulaID}
+	if !formulaid.Valid(artifact.formulaID) {
+		artifact.formulaID = session.defaultID
+	}
 	var output preparedPDF
 	defer func() {
 		j.mu.Lock()
@@ -152,6 +167,9 @@ func (s *DesktopService) Compile(ctx context.Context, req CompileRequest) (resul
 		}
 		session.cancel = nil
 		j.mu.Unlock()
+		if result.ResultID > 0 {
+			s.recordHistory(artifact, false)
+		}
 		cancel()
 		j.running.Done()
 	}()
@@ -161,14 +179,14 @@ func (s *DesktopService) Compile(ctx context.Context, req CompileRequest) (resul
 	source := tex.Source{Preamble: req.Preamble, Body: req.Body, Mode: req.Mode, Color: req.Color}
 	result.Revision = req.Revision
 	var err error
-	artifact, result.Log, err = c.Compile(ctx, source, req.Size)
+	artifact.Artifact, result.Log, err = c.Compile(ctx, source, req.Size)
 	artifact.Auto = req.Auto
 	if err == nil {
 		var image []byte
 		var log string
 		// Prepare the default transfer before the first mouse drag. An export
 		// failure must not prevent previewing a valid typeset page.
-		display := artifact
+		display := artifact.Artifact
 		if key, e := prefs.exportKey(); e == nil {
 			if ready, e := key.prepare(ctx, artifact); e == nil {
 				output = ready
@@ -182,6 +200,7 @@ func (s *DesktopService) Compile(ctx context.Context, req CompileRequest) (resul
 			result.Log += "\n[Preview]\n" + log
 		}
 		if err == nil {
+			artifact.thumbnail = history.Thumbnail(image)
 			result.Image = "data:image/png;base64," + base64.StdEncoding.EncodeToString(image)
 			result.Width, result.Height = artifact.WidthBP, artifact.HeightBP
 			return result

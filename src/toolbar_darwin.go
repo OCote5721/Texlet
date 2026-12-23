@@ -58,9 +58,11 @@ func (*DesktopService) applyTheme(w *application.WebviewWindow, theme string) {
 }
 
 func (s *DesktopService) trackPreferencesLevel() {
-	syncLevel := func(*application.WindowEvent) {
-		application.InvokeSync(func() { C.syncTeXletPreferencesLevel(s.preferences.NativeWindow(), C.int(len(s.pinnedEditors()))) })
+	for _, window := range []*application.WebviewWindow{s.preferences, s.historyWindow} {
+		syncLevel := func(*application.WindowEvent) {
+			application.InvokeSync(func() { C.syncTeXletPreferencesLevel(window.NativeWindow(), C.int(len(s.pinnedEditors()))) })
+		}
+		window.OnWindowEvent(events.Mac.WindowDidBecomeKey, syncLevel)
+		window.OnWindowEvent(events.Mac.WindowDidResignKey, syncLevel)
 	}
-	s.preferences.OnWindowEvent(events.Mac.WindowDidBecomeKey, syncLevel)
-	s.preferences.OnWindowEvent(events.Mac.WindowDidResignKey, syncLevel)
 }

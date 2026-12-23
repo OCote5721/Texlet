@@ -14,6 +14,7 @@ func (s *DesktopService) SyncAppearance() {
 		s.applyTheme(win, theme)
 	}
 	s.applyTheme(s.preferences, theme)
+	s.applyTheme(s.historyWindow, theme)
 }
 
 // ActionMenuItem contains presentation data only. Vue retains the actual actions.

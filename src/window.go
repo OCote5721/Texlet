@@ -107,7 +107,9 @@ func (s *DesktopService) NewEditor() {
 	application.InvokeAsync(s.createEditor)
 }
 
-func (s *DesktopService) createEditor() {
+func (s *DesktopService) createEditor() { s.createDraft(nil) }
+
+func (s *DesktopService) createDraft(initial *CompileRequest) {
 	number, size := s.editors.allocate()
 	opts := s.editors.options
 	// Only the Windows editor draws its caption. Settings keeps the system frame.
@@ -121,7 +123,7 @@ func (s *DesktopService) createEditor() {
 	opts.BackgroundColour = initialBackgroundColour(theme)
 	opts.Windows.Theme = windowsTheme(theme)
 	win := s.app.Window.NewWithOptions(opts)
-	s.jobs.open(win)
+	s.jobs.openDraft(win, initial)
 	s.registerPDFDrop(win)
 	s.editors.add(win)
 	s.restoreFrame(win, size, ((number-1)%6)*22)

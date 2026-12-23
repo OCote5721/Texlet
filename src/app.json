@@ -3,7 +3,7 @@
   "identifier": "io.github.texlet",
   "executable": "TeXlet",
   "version": "0.1.0",
-  "build": 11,
+  "build": 12,
   "channel": "DEV",
   "tray": false
 }
