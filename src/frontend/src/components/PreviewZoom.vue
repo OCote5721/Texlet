@@ -1,21 +1,27 @@
 <script setup lang="ts">
-import { onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { zoomPercent, zoomPosition, zoomStep } from '../zoom'
 
-const zoom = defineModel<number>({ required: true })
+const props = defineProps<{ zoom: number; fit: boolean }>()
+const emit = defineEmits<{ change: [value?: number] }>()
+const position = computed(() => zoomPosition(Math.max(25, props.zoom)))
+const label = computed(() => Number(props.zoom.toFixed(1)) + '%')
 const feedback = ref(false)
 const track = ref<HTMLElement>()
 const pointer = ref<number>()
 let timer: number | undefined
 let grabOffset = 0
 
-function set(value: number) {
-  zoom.value = value
+function set(value?: number) {
+  emit('change', value)
   feedback.value = true
   window.clearTimeout(timer)
   timer = window.setTimeout(() => { feedback.value = false }, 1000)
 }
-function adjust(step: number) { set(zoomStep(zoom.value, step)) }
+function adjust(step: number) {
+  if (step < 0 && props.zoom <= 25) return
+  set(step ? zoomStep(Math.round(props.zoom), step) : undefined)
+}
 function move(e: PointerEvent) {
   if (pointer.value !== e.pointerId || !track.value) return
   const rect = track.value.getBoundingClientRect()
@@ -24,7 +30,7 @@ function move(e: PointerEvent) {
 function start(e: PointerEvent) {
   if (e.button !== 0 || pointer.value !== undefined) return
   const rect = track.value!.getBoundingClientRect()
-  const offset = e.clientY - (rect.bottom - rect.height * zoomPosition(zoom.value))
+  const offset = e.clientY - (rect.bottom - rect.height * position.value)
   grabOffset = Math.abs(offset) <= 4 ? offset : 0
   pointer.value = e.pointerId
   track.value!.setPointerCapture(e.pointerId)
@@ -38,14 +44,14 @@ defineExpose({ adjust })
   <div class="zoom" role="group" aria-label="预览缩放">
     <button title="放大预览" aria-label="放大预览" :disabled="zoom >= 400" @click="adjust(1)">+</button>
     <div ref="track" class="track" role="slider" tabindex="0" aria-label="预览缩放"
-      title="拖动缩放，双击恢复 100%" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="400"
-      :aria-valuenow="zoom" :aria-valuetext="zoom + '%'" @pointerdown="start" @pointermove="move"
+      :title="fit ? '拖动缩放，双击恢复自动适应' : '拖动缩放，双击恢复 100%'" aria-orientation="vertical" :aria-valuemin="Math.min(25, zoom)" aria-valuemax="400"
+      :aria-valuenow="zoom" :aria-valuetext="label" @pointerdown="start" @pointermove="move"
       @lostpointercapture="pointer=undefined" @dblclick="adjust(0)"
       @keydown.up.prevent="adjust(1)" @keydown.right.prevent="adjust(1)"
       @keydown.down.prevent="adjust(-1)" @keydown.left.prevent="adjust(-1)"
       @keydown.home.prevent="set(25)" @keydown.end.prevent="set(400)" @keydown.enter.prevent="adjust(0)">
-      <span class="thumb" :style="{ bottom: zoomPosition(zoom)*100 + '%' }">
-        <span v-if="feedback || pointer !== undefined" class="percent">{{ zoom }}%</span>
+      <span class="thumb" :style="{ bottom: position*100 + '%' }">
+        <span v-if="feedback || pointer !== undefined" class="percent">{{ label }}</span>
       </span>
     </div>
     <button title="缩小预览" aria-label="缩小预览" :disabled="zoom <= 25" @click="adjust(-1)">−</button>

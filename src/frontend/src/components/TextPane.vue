@@ -3,9 +3,10 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { EditorState } from '@codemirror/state'
 import { undo, undoDepth } from '@codemirror/commands'
 import { EditorView } from '@codemirror/view'
-import { changeLanguage, texState } from '../texEditor'
+import type { Settings } from '../bridge'
+import { changeEditing, changeLanguage, texState } from '../texEditor'
 
-const props = defineProps<{ label: string; autofocus?: boolean; math?: boolean }>()
+const props = defineProps<{ label: string; settings: Settings; autofocus?: boolean; math?: boolean }>()
 const value = defineModel<string>({ required: true })
 const host = ref<HTMLElement>()
 let view: EditorView | undefined
@@ -19,7 +20,7 @@ function state() {
     EditorView.updateListener.of(update => {
       if (update.docChanged) value.value = update.state.doc.toString()
     }),
-  ])
+  ], props.settings)
 }
 onMounted(() => {
   view = new EditorView({ state: state(), parent: host.value })
@@ -29,6 +30,10 @@ onMounted(() => {
 watch(() => props.math, () => {
   view?.dispatch({ effects: changeLanguage(!!props.math) })
 })
+watch([() => props.settings.syntaxHighlight, () => props.settings.tabSpaces, () => props.settings.tabWidth],
+  () => view?.dispatch({ effects: changeEditing(props.settings) }))
+watch([() => props.settings.editorFont, () => props.settings.editorSize],
+  () => view?.requestMeasure(), { flush: 'post' })
 watch(value, next => {
   // Only a replacement from outside the editor should reset its history.
   if (view && next !== view.state.doc.toString()) view.setState(state())
@@ -41,7 +46,10 @@ function locate(line: number) {
 }
 function restore(saved?: EditorState, focus = false) {
   if (!view) return
-  view.setState(saved ?? state())
+  // The view preferences may have changed while this snapshot was in the undo stack.
+  view.setState(saved ? saved.update({
+    effects: [changeEditing(props.settings), changeLanguage(!!props.math)],
+  }).state : state())
   if (focus) view.focus()
 }
 defineExpose({
@@ -52,7 +60,11 @@ onBeforeUnmount(() => { view?.destroy(); view = undefined })
 </script>
 
 <template>
-  <div ref="host" class="text-pane" />
+  <div ref="host" class="text-pane" :style="{
+    '--font-family': settings.editorFont === 'monospace' ? 'ui-monospace, monospace' : settings.editorFont,
+    '--font-size': settings.editorSize + 'px',
+    '--line-height': Math.ceil(settings.editorSize * 4 / 3) + 'px',
+  }" />
 </template>
 
 <style scoped>
@@ -70,14 +82,14 @@ onBeforeUnmount(() => { view?.destroy(); view = undefined })
 [data-platform='darwin'] .text-pane { --editor-font: Monaco, Menlo; }
 .text-pane :deep(.cm-editor) { height: 100%; outline: none; }
 .text-pane :deep(.cm-scroller) {
-  font: 400 12px/16px 'JetBrains Mono NL', var(--editor-font, Consolas), ui-monospace, monospace;
+  font: 400 var(--font-size)/var(--line-height) var(--font-family), var(--editor-font, Consolas), ui-monospace, monospace;
   font-variant-ligatures: none;
   overscroll-behavior: none; overflow: auto;
 }
 .text-pane :deep(.cm-content) { padding: var(--pane-inset, 2px) 0; caret-color: var(--accent); }
 .text-pane :deep(.cm-line) { padding: 0 5px; }
 .text-pane :deep(.cm-gutters) {
-  color: var(--muted); font-size: 11px;
+  color: var(--muted); font-size: calc(var(--font-size) - 1px);
   background: color-mix(in srgb, var(--panel) 52%, var(--input));
   border-right: 1px solid var(--divider);
 }

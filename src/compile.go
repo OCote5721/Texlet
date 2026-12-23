@@ -172,7 +172,7 @@ func (s *DesktopService) Compile(ctx context.Context, req CompileRequest) (resul
 		if key, e := prefs.exportKey(); e == nil {
 			if ready, e := key.prepare(ctx, artifact); e == nil {
 				output = ready
-				if key.opts.Scale == 100 && !key.opts.WhiteBackground {
+				if key.opts.PreservesPage() {
 					display.PDF = output.data
 				}
 			}

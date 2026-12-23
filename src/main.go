@@ -163,7 +163,7 @@ func main() {
 		view.AddSeparator()
 		addCommand(view, "放大预览", "CmdOrCtrl+plus", "zoom-in")
 		addCommand(view, "缩小预览", "CmdOrCtrl+-", "zoom-out")
-		addCommand(view, "恢复预览原始大小", "CmdOrCtrl+0", "zoom-reset")
+		addCommand(view, "复位预览缩放", "CmdOrCtrl+0", "zoom-reset")
 		// Give AppKit a Windows menu so it can list and switch between editors.
 		windows := menu.AddSubmenu("窗口")
 		menu.FindByLabel("窗口").SetRole(application.WindowMenu)

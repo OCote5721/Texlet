@@ -9,7 +9,7 @@ Go 模块 `texlet.local/app` 使用 Wails 3.0.0，前端为 Vue 3、TypeScript �
 1. `src/main.go` 通过 go:embed 读取 app.json。系统配置根目录由 os.UserConfigDir 返回，子目录采用应用标识符。读取配置后创建单实例应用、WebView、系统菜单及可选托盘。
 2. `src/frontend/src/main.ts` 根据 URL 装载主窗口或 Windows 托盘浮窗。App.vue 通过 bridge.ts 访问 DesktopService，获取应用信息和设置。托盘窗口只加载 TrayMenu.vue。
 3. `src/frontend/src/views/` 提供工作区和设置视图。App.vue 以 ?settings 区分设置窗口。组件共享 platform 注入及 CSS 变量。设置界面把更改发给 App.vue，保存成功后更新界面。Go 同步原生外观并广播 settings:changed。WorkspaceView 挂载时通过 useFormula.ts 复制一次默认导言区、模式、字号和颜色。每份临时草稿及其模式、字号、颜色和缩放只在当前 WebView 内存中维护。正文与导言区各有自己的 CodeMirror EditorState，折叠不销毁历史。首窗只预填源码。
-4. `src/settings.go` 用默认值补齐旧记录，检查模式、字号、颜色、主题、导出格式及比例后向同一目录临时文件写入，刷新并替换 settings.json。失败时保留旧状态并在界面提示。配置损坏时使用默认值，在用户主动保存前不重写原文件。
+4. `src/settings.go` 用默认值补齐旧记录，检查模式、字号、颜色、主题、编辑器偏好、导出格式、比例及四边留白后向同一目录临时文件写入，刷新并替换 settings.json。失败时保留旧状态并在界面提示。配置损坏时使用默认值，在用户主动保存前不重写原文件。
 
 ### 平台边界
 
@@ -86,6 +86,12 @@ Ghostscript 从裁切后的 PDF 渲染透明 PNG，避免依赖系统 PDF 插件
 3. Build 6 按窗口给每次成功结果分配编号。保留裁切 PDF，按格式、比例、白底和 Ghostscript 路径缓存一份派生 PDF。pdfcpu 应用缩放及白底，轮廓格式再用 Ghostscript pdfwrite 转曲。默认 100% 透明时直接用导出结果渲染预览。其他比例或白底只应用于输出。转曲失败时仍可预览原页，导出时提示错误。
    文件保存、macOS 复制和拖出共享相同设置下的输出字节。窗口关闭时取消准备任务。拖出时通过 NSPasteboardTypePDF 提供数据，并用 NSFilePromiseProvider 按需写入目标目录。
 4. 编译失败保留草稿与最近的成功结果，错误提示与日志可复制。没有成功结果时不允许导出。
+
+### 工作台偏好与留白（Build 11）
+
+外观与编辑器偏好随设置事件同步。CodeMirror 使用 Compartment 更新高亮和缩进，恢复导入前的编辑状态时重新套用当前偏好。导入本身保留导言区高度和上次展开高度。自动对比使用编译请求中保存的前景色，自动适应只改变图像的屏幕尺寸。
+
+留白使用成品 PDF 点（1/72 英寸）。导出时先缩放，再以左、下留白平移内容，扩大页面矩形，基线的纵坐标随比例缩放后再加底边留白。仅原比例、透明且无额外留白的导出可直接用于生成预览。留白参与缓存键，调整时无需重编译。
 
 ### 可编辑 PDF 导出（Build 10）
 

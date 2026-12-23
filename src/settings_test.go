@@ -159,3 +159,60 @@ func TestFormulaDefaults(t *testing.T) {
 		t.Fatal("invalid update replaced saved settings")
 	}
 }
+
+func TestWorkspacePreferences(t *testing.T) {
+	dir := t.TempDir()
+	old := []byte(`{"theme":"dark","defaultPreamble":"","defaultMode":"Inline","exportScale":125,"embedSource":false}`)
+	path := filepath.Join(dir, "settings.json")
+	if err := os.WriteFile(path, old, 0600); err != nil {
+		t.Fatal(err)
+	}
+	v, err := readSettings(dir)
+	if err != nil || v.PreviewFit || v.CustomPaper || v.PreviewContrast || v.PreviewPaper != "" || v.CompactEditor ||
+		v.EditorFont != "JetBrains Mono NL" || v.EditorSize != 12 || !v.SyntaxHighlight || !v.TabSpaces || v.TabWidth != 2 ||
+		v.Margins.Top != 0 || v.Margins.Bottom != 0 || v.Margins.Left != 0 || v.Margins.Right != 0 ||
+		v.DefaultPreamble != "" || v.Theme != "dark" || v.DefaultMode != "Inline" || v.ExportScale != 125 || v.EmbedSource {
+		t.Fatal(v, err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != string(old) {
+		t.Fatal("migration rewrote settings")
+	}
+	before, _ := v.exportKey()
+	v.PreviewFit, v.PreviewContrast, v.PreviewPaper, v.CompactEditor = true, true, "#012ABc", true
+	if err := writeSettings(dir, v); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := readSettings(dir); err != nil || got.CustomPaper || got.PreviewPaper != v.PreviewPaper {
+		t.Fatal("forgot custom paper while following theme", got, err)
+	}
+	v.CustomPaper = true
+	v.EditorFont, v.EditorSize, v.SyntaxHighlight, v.TabSpaces, v.TabWidth = "monospace", 18, false, false, 4
+	if after, _ := v.exportKey(); after != before {
+		t.Fatal("display settings modified PDF")
+	}
+	v.Margins.Top, v.Margins.Right, v.Margins.Bottom, v.Margins.Left = 2.5, 4, 5, 1
+	if after, _ := v.exportKey(); after == before || after.opts.Margins != v.Margins {
+		t.Fatal("missing margins in export cache key")
+	}
+	if err := writeSettings(dir, v); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func(*Settings){
+		func(p *Settings) { p.PreviewPaper = "#abc" },
+		func(p *Settings) { p.PreviewPaper = "" },
+		func(p *Settings) { p.EditorFont = "unknown" },
+		func(p *Settings) { p.EditorSize = 8 }, func(p *Settings) { p.EditorSize = 33 },
+		func(p *Settings) { p.TabWidth = 0 }, func(p *Settings) { p.TabWidth = 9 },
+		func(p *Settings) { p.Margins.Top = -1 }, func(p *Settings) { p.Margins.Right = 145 },
+		func(p *Settings) { p.Margins.Bottom = .25 }, func(p *Settings) { p.Margins.Left = -.5 },
+	} {
+		bad := v
+		change(&bad)
+		if writeSettings(dir, bad) == nil {
+			t.Errorf("saved invalid setting %+v", bad)
+		}
+	}
+	if got, err := readSettings(dir); err != nil || got != v {
+		t.Fatal(got, err)
+	}
+}

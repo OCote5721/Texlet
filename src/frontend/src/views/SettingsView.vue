@@ -23,6 +23,23 @@ const formats = [
 ]
 const modeOptions = ['Auto', ...modes].map(value => ({ value, label: value }))
 const tabs = ['常规','外观','编辑','编译','导出','关于']
+const fonts = computed(() => [
+  { value: 'JetBrains Mono NL', label: 'JetBrains Mono NL' },
+  { value: 'monospace', label: '系统等宽字体' },
+  ...(props.windows ? ['Consolas'] : ['Monaco', 'Menlo']).map(value => ({ value, label: value })),
+  { value: 'Courier New', label: 'Courier New' },
+])
+const sides = [
+  { key: 'top', label: '上' }, { key: 'bottom', label: '下' },
+  { key: 'left', label: '左' }, { key: 'right', label: '右' },
+] as const
+const pivot = ref<HTMLElement>()
+const paperModes = [{value:'theme',label:'跟随主题'}, {value:'custom',label:'自定义'}]
+function paperMode(mode: string) {
+  const previewPaper = props.settings.previewPaper ||
+    getComputedStyle(pivot.value!).getPropertyValue('--preview-paper').trim()
+  emit('save', { ...props.settings, customPaper: mode === 'custom', previewPaper })
+}
 const colorWarning = ref(false)
 function saveColor(event: Event) {
   const input = event.target as HTMLInputElement
@@ -37,7 +54,6 @@ const preamble = ref(props.settings.defaultPreamble)
 watch(() => props.settings.defaultPreamble, (next, previous) => {
   if (preamble.value === previous) preamble.value = next
 })
-const pivot=ref<HTMLElement>()
 const line=ref<HTMLElement>()
 const index=computed(()=>tabs.indexOf(section.value))
 useSlidingIndicator(pivot,line,()=>index.value,()=>props.windows && props.visible,16)
@@ -99,10 +115,47 @@ const leaving=useCrossfade(section,key=>document.getElementById('pane-'+key),
                 @update:model-value="$emit('save',{...settings,theme:$event})"/>
             </div>
           </div>
+          <h2>工作台</h2>
+          <div class="settings-group">
+            <ToggleRow label="缩小编辑区" :fluent="fluent" :model-value="settings.compactEditor"
+              :disabled="saving" @update:model-value="$emit('save',{...settings,compactEditor:$event})"/>
+            <ToggleRow label="预览自动适应窗口" :fluent="fluent" :model-value="settings.previewFit"
+              :disabled="saving" @update:model-value="$emit('save',{...settings,previewFit:$event})"/>
+            <div class="setting-row">
+              <span>预览背景</span>
+              <div class="color-fields">
+                <input v-if="settings.customPaper" type="color" aria-label="自定义预览背景"
+                  :value="settings.previewPaper" :disabled="saving"
+                  @change="$emit('save',{...settings,previewPaper:($event.target as HTMLInputElement).value})" />
+                <SelectMenu :model-value="settings.customPaper ? 'custom' : 'theme'" :options="paperModes"
+                  aria-label="预览背景" :disabled="saving" @update:model-value="paperMode"/>
+              </div>
+            </div>
+            <ToggleRow label="自动调整背景对比度" :fluent="fluent" :model-value="settings.previewContrast"
+              :disabled="saving" @update:model-value="$emit('save',{...settings,previewContrast:$event})"/>
+          </div>
+          <p class="subtle">预览设置不影响导出。<template v-if="settings.previewFit">长公式会缩小显示，手动缩放后双击滑块恢复自动适应。</template></p>
         </template>
         <template v-else-if="key==='编辑'">
+          <h2>源码编辑器</h2>
+          <div class="settings-group">
+            <div class="setting-row">
+              <span>字体</span>
+              <SelectMenu :model-value="settings.editorFont" :options="fonts" aria-label="编辑器字体"
+                :disabled="saving" @update:model-value="$emit('save',{...settings,editorFont:$event})"/>
+            </div>
+            <SettingNumber label="字号（px）" :model-value="settings.editorSize" :min="9" :max="32"
+              :active="section===key" :disabled="saving" @update:model-value="$emit('save',{...settings,editorSize:$event})"/>
+            <ToggleRow label="语法高亮" :fluent="fluent" :model-value="settings.syntaxHighlight"
+              :disabled="saving" @update:model-value="$emit('save',{...settings,syntaxHighlight:$event})"/>
+            <ToggleRow label="Tab 键插入空格" :fluent="fluent" :model-value="settings.tabSpaces"
+              :disabled="saving" @update:model-value="$emit('save',{...settings,tabSpaces:$event})"/>
+            <SettingNumber label="缩进宽度" :model-value="settings.tabWidth" :min="1" :max="8"
+              :active="section===key" :disabled="saving" @update:model-value="$emit('save',{...settings,tabWidth:$event})"/>
+          </div>
+          <p class="subtle">字体和字号只影响源码显示。按 Esc 再按 Tab 可移出编辑器。</p>
           <h2>默认导言区</h2>
-          <TextPane v-model="preamble" label="默认导言区" class="default-preamble" />
+          <TextPane :settings="settings" v-model="preamble" label="默认导言区" class="default-preamble" />
           <div class="setting-row">
             <span class="setting-note subtle">保存后仅用于新窗口</span>
             <button :disabled="saving || preamble===settings.defaultPreamble"
@@ -130,6 +183,14 @@ const leaving=useCrossfade(section,key=>document.getElementById('pane-'+key),
           <p class="subtle">保存、复制和拖出使用相同设置。{{ settings.embedSource
             ? '接收者可从 PDF 恢复编译时的正文和完整导言区，包括注释。'
             : 'PDF 不嵌入可编辑源码，请另行保存正文和导言区。' }}</p>
+          <h2>额外留白（pt）</h2>
+          <div class="settings-group">
+            <SettingNumber v-for="side in sides" :key="side.key" :label="side.label"
+              :model-value="settings.margins[side.key]" :min="0" :max="144" :step-size="0.5"
+              :active="section===key" :disabled="saving"
+              @update:model-value="$emit('save',{...settings,margins:{...settings.margins,[side.key]:$event}})"/>
+          </div>
+          <p class="subtle">缩放后再添加留白。设为 0 可保持原来的裁切尺寸。</p>
         </template>
         <AboutPane v-else :app="app" />
         <div v-if="key!=='关于'" class="reset-section">

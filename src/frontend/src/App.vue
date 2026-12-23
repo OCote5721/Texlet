@@ -117,10 +117,10 @@ onUnmounted(() => {
         <SettingsView :key="settingsGeneration" v-model:section="section" :app="app" :settings="prefs" :saving="saving"
           visible :windows="windows" :fluent="useFluent" @save="save" @reset="reset=true"/>
       </main>
-      <WorkspaceView v-else ref="workspace" :initial="prefs" :sample="editorNumber === '1'" />
+      <WorkspaceView v-else ref="workspace" :settings="prefs" :sample="editorNumber === '1'" />
     </template>
     <WarningDialog v-if="reset" :platform="platform" title="恢复默认设置？"
-      message="公式默认值、外观、默认导言区、编译路径和导出偏好将恢复为初始值。已打开的公式保持不变。"
+      message="公式默认值、外观、编辑偏好、默认导言区、编译路径和导出偏好将恢复为初始值。已打开的公式保持不变。"
       confirm-label="恢复" @cancel="reset=false" @confirm="save()"/>
   </div>
 </template>

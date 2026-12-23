@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import type { Settings } from '../bridge'
 import TextPane from './TextPane.vue'
 
-const props = defineProps<{ math: boolean }>()
+const props = defineProps<{ math: boolean; settings: Settings }>()
 const source = defineModel<string>('source',{required:true})
 const preamble = defineModel<string>('preamble',{required:true})
 const panel = ref<HTMLElement>()
@@ -32,7 +33,7 @@ function toggle() {
     height.value = 0
   } else {
     // A queued menu command can run before the first ResizeObserver measurement.
-    height.value = Math.max(21, previous)
+    height.value = Math.max(21, Math.ceil(props.settings.editorSize * 4 / 3) + 5, previous)
   }
 }
 function start(e: PointerEvent) {
@@ -73,8 +74,10 @@ function snapshot() {
   }
 }
 async function restore(saved?: ReturnType<typeof snapshot>) {
-  height.value = saved?.height ?? 84
-  previous = saved?.previous ?? 100
+  if (saved) {
+    height.value = saved.height
+    previous = saved.previous
+  }
   await nextTick()
   header.value?.restore(saved?.header, !!saved?.headerFocused)
   body.value?.restore(saved?.body, !saved?.headerFocused)
@@ -92,7 +95,7 @@ defineExpose({ toggle, locate, snapshot, restore, undoEdit })
 <template>
   <section ref="panel" class="editor" aria-label="公式编辑">
     <div v-show="displayed" class="preamble" :style="{ '--preamble-height': displayed + 'px' }">
-      <TextPane ref="header" v-model="preamble" label="导言区" />
+      <TextPane :settings="settings" ref="header" v-model="preamble" label="导言区" />
     </div>
     <div class="handle" role="separator" tabindex="0" aria-label="导言区高度"
       :aria-valuenow="displayed" :aria-valuemax="limit" aria-valuemin="0"
@@ -101,7 +104,7 @@ defineExpose({ toggle, locate, snapshot, restore, undoEdit })
       @pointercancel="finish" @lostpointercapture="finish" @dblclick="toggle"
       @keydown.enter.prevent="toggle" @keydown.space.prevent="toggle"
       @keydown.down.prevent="resize(displayed+24)" @keydown.up.prevent="resize(displayed-24)" />
-    <TextPane ref="body" v-model="source" class="body" label="公式正文" :math="math" autofocus />
+    <TextPane :settings="settings" ref="body" v-model="source" class="body" label="公式正文" :math="math" autofocus />
   </section>
 </template>
 
@@ -109,10 +112,12 @@ defineExpose({ toggle, locate, snapshot, restore, undoEdit })
 .editor { min-height: 0; display: flex; flex-direction: column; }
 .preamble {
   flex: none; overflow: hidden; height: var(--preamble-height);
-  /* Give the first line and both borders priority over vertical padding. */
-  --pane-inset: clamp(0px, (var(--preamble-height) - 18px) / 2, 2px);
 }
-.preamble > .text-pane { height: 100%; }
+.preamble > .text-pane {
+  height: 100%;
+  /* Give the first line and both borders priority over vertical padding. */
+  --pane-inset: clamp(0px, (var(--preamble-height) - var(--line-height) - 2px) / 2, 2px);
+}
 .body { flex: 1; }
 .handle {
   flex: none; height: 14px; display: grid; place-items: center; touch-action: none;

@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+
+	"texlet.local/app/internal/tex"
 )
 
 const defaultPreamble = `\documentclass[10pt]{article}
@@ -17,18 +19,29 @@ const defaultPreamble = `\documentclass[10pt]{article}
 \usepackage{xcolor}`
 
 type Settings struct {
-	XeLaTeXPath       string  `json:"xelatexPath"`
-	GhostscriptPath   string  `json:"ghostscriptPath"`
-	DefaultPreamble   string  `json:"defaultPreamble"`
-	DefaultMode       string  `json:"defaultMode"`
-	DefaultSize       float64 `json:"defaultSize"`
-	DefaultColor      string  `json:"defaultColor"`
-	ExportFormat      string  `json:"exportFormat"`
-	ExportScale       int     `json:"exportScale"`
-	IncludeBackground bool    `json:"includeBackground"`
-	EmbedSource       bool    `json:"embedSource"`
-	Theme             string  `json:"theme"`
-	HideOnClose       bool    `json:"hideOnClose"`
+	XeLaTeXPath       string      `json:"xelatexPath"`
+	GhostscriptPath   string      `json:"ghostscriptPath"`
+	DefaultPreamble   string      `json:"defaultPreamble"`
+	DefaultMode       string      `json:"defaultMode"`
+	DefaultSize       float64     `json:"defaultSize"`
+	DefaultColor      string      `json:"defaultColor"`
+	ExportFormat      string      `json:"exportFormat"`
+	ExportScale       int         `json:"exportScale"`
+	IncludeBackground bool        `json:"includeBackground"`
+	EmbedSource       bool        `json:"embedSource"`
+	PreviewFit        bool        `json:"previewFit"`
+	CustomPaper       bool        `json:"customPaper"`
+	PreviewPaper      string      `json:"previewPaper"`
+	PreviewContrast   bool        `json:"previewContrast"`
+	CompactEditor     bool        `json:"compactEditor"`
+	EditorFont        string      `json:"editorFont"`
+	EditorSize        int         `json:"editorSize"`
+	SyntaxHighlight   bool        `json:"syntaxHighlight"`
+	TabSpaces         bool        `json:"tabSpaces"`
+	TabWidth          int         `json:"tabWidth"`
+	Margins           tex.Margins `json:"margins"`
+	Theme             string      `json:"theme"`
+	HideOnClose       bool        `json:"hideOnClose"`
 }
 
 func defaults() Settings {
@@ -36,6 +49,8 @@ func defaults() Settings {
 		DefaultPreamble: defaultPreamble,
 		DefaultMode:     "Display", DefaultSize: 20, DefaultColor: "#000000",
 		ExportFormat: "pdf-outlined", ExportScale: 100, EmbedSource: true,
+		EditorFont: "JetBrains Mono NL", EditorSize: 12, SyntaxHighlight: true,
+		TabSpaces: true, TabWidth: 2,
 		Theme: "system", HideOnClose: product.Tray,
 	}
 }
@@ -45,6 +60,15 @@ func (s *DesktopService) DefaultSettings() Settings { return defaults() }
 var formulaColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 func (v Settings) valid() bool {
+	switch v.EditorFont {
+	case "JetBrains Mono NL", "monospace", "Monaco", "Menlo", "Consolas", "Courier New":
+	default:
+		return false
+	}
+	if v.EditorSize < 9 || v.EditorSize > 32 || v.TabWidth < 1 || v.TabWidth > 8 ||
+		((v.CustomPaper || v.PreviewPaper != "") && !formulaColor.MatchString(v.PreviewPaper)) || !v.Margins.Valid() {
+		return false
+	}
 	switch v.DefaultMode {
 	case "Auto", "Display", "Inline", "Align", "Text":
 	default:
@@ -71,7 +95,7 @@ func readSettings(dir string) (Settings, error) {
 		return defaults(), err
 	}
 	if !v.valid() {
-		return defaults(), fmt.Errorf("公式默认值、主题或导出选项无效")
+		return defaults(), fmt.Errorf("公式默认值、外观、编辑或导出选项无效")
 	}
 	if !product.Tray {
 		v.HideOnClose = false
@@ -81,7 +105,7 @@ func readSettings(dir string) (Settings, error) {
 
 func writeSettings(dir string, v Settings) error {
 	if !v.valid() {
-		return fmt.Errorf("公式默认值、主题或导出选项无效")
+		return fmt.Errorf("公式默认值、外观、编辑或导出选项无效")
 	}
 	return writeJSON(dir, "settings.json", v)
 }

@@ -28,8 +28,11 @@ func (v Settings) exportKey() (exportKey, error) {
 		return exportKey{}, errors.New("请在「设置 → 导出」选择普通或轮廓字体 PDF")
 	}
 	return exportKey{
-		opts: tex.PDFOptions{Outlined: v.ExportFormat == "pdf-outlined", Scale: v.ExportScale, WhiteBackground: v.IncludeBackground},
-		gs:   v.GhostscriptPath, embed: v.EmbedSource,
+		opts: tex.PDFOptions{
+			Outlined: v.ExportFormat == "pdf-outlined", Scale: v.ExportScale,
+			WhiteBackground: v.IncludeBackground, Margins: v.Margins,
+		},
+		gs: v.GhostscriptPath, embed: v.EmbedSource,
 	}, nil
 }
 
@@ -51,7 +54,7 @@ func (k exportKey) prepare(ctx context.Context, a tex.Artifact) (preparedPDF, er
 			f.Background = "#ffffff"
 		}
 		if a.BaselineBP != nil {
-			f.Baseline = *a.BaselineBP * float64(k.opts.Scale) / 100
+			f.Baseline = *a.BaselineBP*float64(k.opts.Scale)/100 + k.opts.Margins.Bottom
 		}
 		data, err = latexit.Embed(ctx, data, f, k.opts.Outlined, product.Version)
 		if err != nil {

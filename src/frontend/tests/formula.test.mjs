@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { undo } from '@codemirror/commands'
-import { zoomPercent, zoomPosition, zoomStep } from '../src/zoom.ts'
+import { zoomPercent, zoomPosition, zoomStep, fitPercent, previewPaper } from '../src/zoom.ts'
 import { texState } from '../src/texEditor.ts'
 import { useCompilation } from '../src/useCompilation.ts'
 import { detectMode, useFormula, useImports } from '../src/useFormula.ts'
@@ -82,7 +82,7 @@ test('import, undo and redo restore the whole editor and its exportable preview 
     },
   })
   let ui = { zoom: 150, height: 0 }
-  const history = useImports(formula, output, () => ui, saved => { ui = saved ?? { zoom: 100, height: 84 } })
+  const history = useImports(formula, output, () => ui, saved => { ui = saved ?? { zoom: 100, height: ui.height } })
   const pdf = { body: 'α+β', preamble: '', mode: 'Inline', color: '#336699', size: 20.5 }
   formula.requested.value = 'Auto'
   formula.body.value = 'a&=b'
@@ -93,6 +93,7 @@ test('import, undo and redo restore the whole editor and its exportable preview 
   assert.equal(requests[0].mode, 'Align')
   formula.body.value = 'unsaved'
   assert.equal(history.recover(pdf), true)
+  assert.equal(ui.height, 0)
   assert.deepEqual(formula.draft.value, pdf)
   assert.equal(output.preview.value, undefined)
   assert.equal(history.imported.value, true)
@@ -146,4 +147,20 @@ test('vertical zoom is exponential, centred, reversible and bounded', () => {
   assert.equal(zoomStep(33, -1), 25)
   assert.equal(zoomStep(399, 1), 400)
   assert.equal(zoomStep(314, 0), 100)
+})
+
+test('fit limits oversized equations without enlarging short ones', () => {
+  assert.equal(fitPercent(70, 24, 310, 180), 100)
+  assert.equal(fitPercent(1200, 24, 310, 180), 25)
+  assert.equal(fitPercent(1200, 1800, 310, 180), 10)
+  assert.equal(fitPercent(24000, 60, 120, 80), .5)
+  assert.equal(fitPercent(1400, 50, 0, 0), 100)
+})
+
+test('paper stays unchanged unless the compiled ink needs more contrast', () => {
+  assert.deepEqual(previewPaper('#b8b8b8', '#000000'), { color: '#b8b8b8', dark: false })
+  assert.deepEqual(previewPaper('#001122'), { color: '#001122', dark: true })
+  assert.equal(previewPaper('#f5f5f3', '#ffffff').dark, true)
+  assert.equal(previewPaper('#001122', '#112233').color, '#ffffff')
+  assert.equal(previewPaper('#001122', '#ffffff').color, '#001122')
 })

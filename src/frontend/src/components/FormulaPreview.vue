@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Events } from '@wailsio/runtime'
+import { fitPercent, previewPaper } from '../zoom'
 import PreviewZoom from './PreviewZoom.vue'
 import ActionMenu from './ActionMenu.vue'
-import { DesktopService, type CompileResult } from '../bridge'
+import { DesktopService, type CompileResult, type Settings } from '../bridge'
 const props = defineProps<{
   imported: boolean
   mac: boolean
-  result?: CompileResult
+  settings: Settings
+  result?: CompileResult & { color: string }
   stale: boolean
   failure?: Pick<CompileResult, 'message' | 'section' | 'line' | 'log'>
 }>()
@@ -15,11 +17,38 @@ defineEmits<{ locate: [section: string, line: number] }>()
 const expanded = ref(false)
 watch(() => props.failure, () => { expanded.value = false })
 
-const zoom = ref(100)
+const anchor = ref<HTMLElement>()
+const themePaper = ref('#f5f5f3')
+const systemTheme = matchMedia('(prefers-color-scheme: dark)')
+function readPaper() {
+  if (anchor.value) themePaper.value = getComputedStyle(anchor.value).getPropertyValue('--preview-paper').trim()
+}
+watch(() => props.settings.theme, readPaper, { flush: 'post' })
+const paper = computed(() => previewPaper(
+  props.settings.customPaper ? props.settings.previewPaper : themePaper.value,
+  props.settings.previewContrast ? props.result?.color : undefined))
+const area = ref({ width: 0, height: 0 })
+const observer = new ResizeObserver(([entry]) => { area.value = entry.contentRect })
+onMounted(() => {
+  readPaper()
+  systemTheme.addEventListener('change', readPaper)
+  observer.observe(anchor.value!)
+})
+onUnmounted(() => {
+  systemTheme.removeEventListener('change', readPaper)
+  observer.disconnect()
+})
+const manual = ref<number>()
+watch(() => props.settings.previewFit, () => { manual.value = undefined })
+const zoom = computed(() => {
+  if (manual.value !== undefined) return manual.value
+  if (!props.settings.previewFit || !props.result) return 100
+  return fitPercent(props.result.width, props.result.height, area.value.width - 12, area.value.height - 12)
+})
 const slider = ref<InstanceType<typeof PreviewZoom>>()
 function adjust(step: number) { slider.value?.adjust(step) }
-function restore(value = 100) {
-  zoom.value = value
+function restore(value?: number) {
+  manual.value = value
   notice.value = ''
   fallback.value = false
   expanded.value = false
@@ -63,7 +92,6 @@ async function openPDF(clipboard: boolean) {
   }
 }
 
-const anchor = ref<HTMLElement>()
 const point = ref({ x: 0, y: 0 })
 const fallback = ref(false)
 const actions = computed(() => [
@@ -108,12 +136,13 @@ function move(e: PointerEvent) {
 }
 
 onUnmounted(() => { window.clearTimeout(hideNotice) })
-defineExpose({ zoom, adjust, restore, transfer, openPDF, inform })
+defineExpose({ manualZoom: manual, adjust, restore, transfer, openPDF, inform })
 </script>
 
 <template>
   <div class="preview-row">
-    <section class="preview" aria-label="公式预览" :class="{ failed: failure }">
+    <section class="preview" aria-label="公式预览" :class="{ failed: failure, dark: paper.dark }"
+      :style="{ '--paper': paper.color }">
       <div ref="anchor" class="canvas" :class="{ draggable: result && mac }"
         :title="result ? (mac ? '拖出 PDF，或右键选择复制和导出' : '右键导出 PDF') : '拖入公式 PDF，或右键打开文件'"
         @pointerdown="down" @pointermove="move" @lostpointercapture="start=undefined"
@@ -139,7 +168,7 @@ defineExpose({ zoom, adjust, restore, transfer, openPDF, inform })
       <ActionMenu v-if="fallback && anchor" :anchor="anchor" :point="point" :items="actions"
         @choose="choose" @close="fallback=false" />
     </section>
-    <PreviewZoom ref="slider" v-model="zoom" />
+    <PreviewZoom ref="slider" :zoom="zoom" :fit="settings.previewFit" @change="manual = $event" />
   </div>
 </template>
 
@@ -148,12 +177,14 @@ defineExpose({ zoom, adjust, restore, transfer, openPDF, inform })
 .preview {
   flex: 1; min-width: 0;
   position: relative;
-  background: var(--preview-paper);
+  background: var(--paper);
   border-radius: 5px;
-  border: 1px solid color-mix(in srgb, var(--preview-paper) 80%, black);
+  border: 1px solid color-mix(in srgb, var(--paper) 80%, black);
   overflow: hidden;
 }
 .canvas { position: absolute; inset: 0; display: flex; overflow: auto; color-scheme: light; }
+.dark .canvas { color-scheme: dark; }
+.dark .recovered { color: white; }
 .canvas img { margin: auto; flex: none; height: auto; }
 .recovered {
   position: absolute; inset: 0; display: grid; align-content: center; justify-items: center;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { undo, redo, toggleLineComment } from '@codemirror/commands'
 import { syntaxTree } from '@codemirror/language'
-import { texState, changeLanguage } from '../src/texEditor.ts'
+import { texState, changeLanguage, changeEditing, insertIndent } from '../src/texEditor.ts'
 
 function pane(doc, math = false) {
   const target = { state: texState(doc, math) }
@@ -40,4 +40,25 @@ test('LaTeX commands, comments and independent line numbers', () => {
     assert.ok(undo(editor))
     assert.equal(editor.state.doc.toString(), doc)
   }
+})
+
+test('changing preferences keeps undo, tab indentation and LaTeX commands independent', () => {
+  const editor = pane('abc')
+  assert.ok(insertIndent(editor))
+  assert.equal(editor.state.doc.toString(), '  abc')
+  editor.dispatch(editor.state.update({ effects: changeEditing({ syntaxHighlight: false, tabSpaces: false, tabWidth: 4 }) }))
+  assert.equal(editor.state.tabSize, 4)
+  assert.ok(undo(editor))
+  assert.equal(editor.state.doc.toString(), 'abc')
+  assert.ok(insertIndent(editor))
+  assert.equal(editor.state.doc.toString(), '\tabc')
+  assert.ok(toggleLineComment(editor))
+  assert.ok(editor.state.doc.toString().includes('%'))
+  const multiline = pane('a\nb')
+  multiline.dispatch(multiline.state.update({ selection: { anchor: 0, head: 3 },
+    effects: changeEditing({ syntaxHighlight: true, tabSpaces: true, tabWidth: 4 }) }))
+  assert.ok(insertIndent(multiline))
+  assert.equal(multiline.state.doc.toString(), '    a\n    b')
+  assert.ok(undo(multiline))
+  assert.equal(multiline.state.doc.toString(), 'a\nb')
 })

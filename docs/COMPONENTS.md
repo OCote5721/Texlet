@@ -4,9 +4,9 @@
 
 ## 公式编辑
 
-- TextPane.vue 接收 v-model 字符串、label、autofocus 和 math 属性。texEditor.ts 定义 CodeMirror 6 的语法、历史和快捷键。切换数学模式只替换语言配置，不重建编辑状态。
+- TextPane.vue 接收 v-model 字符串、settings、label、autofocus 和 math 属性。texEditor.ts 定义 CodeMirror 6 的语法、历史和快捷键。切换数学模式只替换语言配置，不重建编辑状态。
 - SourceEditor.vue 使用 v-show 折叠导言区。正文和导言区独立维护光标、滚动和撤销历史。
-- WorkspaceView.vue 通过 useFormula.ts 从 initial 复制新窗口的默认设置。ModeSelector.vue 用 v-model 保存选择，applied 显示实际模式。sample 控制首窗源码预填。useCompilation.ts 提交快照、取消任务和标识过期预览。FormulaPreview.vue 显示结果和可展开的错误日志，SourceEditor.locate 按区域定位行号。PreviewZoom.vue 提供垂直滑块与步进按钮。缩放与导言区菜单命令只发送到当前编辑窗口。useImports 保存窗口内的导入与撤销记录，恢复时一并切换两块编辑器的 CodeMirror 状态。
+- WorkspaceView.vue 通过 useFormula.ts 从 settings 一次性复制新窗口的公式默认值，显示和编辑偏好持续同步。ModeSelector.vue 用 v-model 保存选择，applied 显示实际模式。sample 控制首窗源码预填。useCompilation.ts 提交快照、取消任务和标识过期预览。FormulaPreview.vue 显示结果和可展开的错误日志，SourceEditor.locate 按区域定位行号。PreviewZoom.vue 提供垂直滑块与步进按钮。缩放与导言区菜单命令只发送到当前编辑窗口。useImports 保存窗口内的导入与撤销记录，恢复时一并切换两块编辑器的 CodeMirror 状态。
 - CompilerSettings.vue 在编译标签页探测和选择本机工具。路径保存后下次编译生效。
 
 ## 输入与选择

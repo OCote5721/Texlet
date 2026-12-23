@@ -116,3 +116,35 @@ func TestPDFExportLocal(t *testing.T) {
 		}
 	}
 }
+
+func TestPDFMargins(t *testing.T) {
+	ctx := t.Context()
+	a, err := crop(ctx, Page{PDF: samplePDF("4 0 R", ""), BaseSizePT: 10}, inkBox{10, 20, 40, 60}, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := Compiler{}
+	for _, scale := range []int{100, 150} {
+		opts := PDFOptions{Scale: scale, Margins: Margins{Top: 2.5, Right: 4, Bottom: 5, Left: 1}}
+		data, err := c.ExportPDF(ctx, a, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pdf, p, attrs, err := readPage(ctx, data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ratio := float64(scale) / 100
+		if attrs.MediaBox.Width() != 61*ratio+5 || attrs.CropBox.Height() != 81*ratio+7.5 {
+			t.Fatal(attrs.MediaBox)
+		}
+		stream, err := pdf.PageContent(p, 1)
+		if err != nil || !bytes.Contains(stream, []byte(" 1.000000000000 5.000000000000 cm")) {
+			t.Fatal(string(stream), err)
+		}
+	}
+	a.WidthBP = 14400
+	if _, err := c.ExportPDF(ctx, a, PDFOptions{Scale: 100, Margins: Margins{Right: .5}}); err == nil {
+		t.Fatal("oversize margins")
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -142,6 +143,23 @@ func TestDesktopCompileLocal(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertSnapshot(enabled)
+	// When a padded export is prepared during compile, preview dimensions
+	// and pixels must still describe the original unpadded page.
+	s.prefs.Margins.Left = 40
+	paddedPreview := s.Compile(ctx2, req)
+	check(paddedPreview, false)
+	if paddedPreview.Width != result.Width || paddedPreview.Height != result.Height {
+		t.Fatal("export margins changed preview bounds")
+	}
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(paddedPreview.Image, "data:image/png;base64,"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(raw))
+	if err != nil || math.Abs(float64(cfg.Width)-result.Width*8) > 1 {
+		t.Fatal("padded preview image", cfg, err)
+	}
+	s.prefs.Margins.Left = 0
 	second := req
 	second.Color = "#ffffff"
 	second.Body = `\begin{pmatrix}1&2\\3&4\end{pmatrix}`
@@ -186,6 +204,18 @@ func TestDesktopCompileLocal(t *testing.T) {
 	assertSnapshot(scaled)
 	if got, err := s.previewPDF(ctx, result.ResultID); err != nil || !bytes.Equal(got, scaled) {
 		t.Fatal("did not reuse the scaled PDF", err)
+	}
+
+	s.prefs.Margins.Bottom = 3.5
+	padded, err := s.previewPDF(ctx, result.ResultID)
+	if err != nil || bytes.Equal(scaled, padded) {
+		t.Fatal("did not invalidate export after margin change", err)
+	}
+	assertSnapshot(padded)
+	before, err := latexit.Read(ctx, scaled)
+	after, err2 := latexit.Read(ctx, padded)
+	if err != nil || err2 != nil || math.Abs(after.Baseline-before.Baseline-3.5) > 1e-8 {
+		t.Fatal("wrong baseline", before.Baseline, after.Baseline, err, err2)
 	}
 
 	// Cancel a real in-flight process without waiting for the XeLaTeX timeout.

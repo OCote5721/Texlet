@@ -10,8 +10,8 @@ import ModeSelector from '../components/ModeSelector.vue'
 import FormulaControls from '../components/FormulaControls.vue'
 
 const platform = inject<Ref<string>>('platform')!
-const props = defineProps<{ initial: Settings; sample: boolean }>()
-const formula = useFormula(props.initial, props.sample)
+const props = defineProps<{ settings: Settings; sample: boolean }>()
+const formula = useFormula(props.settings, props.sample)
 const { body, preamble, requested, mode, size, color, draft } = formula
 const preview = ref<InstanceType<typeof FormulaPreview>>()
 const editor = ref<InstanceType<typeof SourceEditor>>()
@@ -19,7 +19,7 @@ const editor = ref<InstanceType<typeof SourceEditor>>()
 const compilation = useCompilation(draft, DesktopService)
 const { busy, cancelling, preview: result, stale, failure, cancel } = compilation
 const { imported, recover, available, step, compile } = useImports(formula, compilation,
-  () => ({ editor: editor.value?.snapshot(), zoom: preview.value?.zoom }),
+  () => ({ editor: editor.value?.snapshot(), zoom: preview.value?.manualZoom }),
   saved => {
     void editor.value?.restore(saved?.editor)
     preview.value?.restore(saved?.zoom)
@@ -95,10 +95,11 @@ onUnmounted(() => {
 
 <template>
   <main class="workbench" data-file-drop-target>
-    <div class="panels">
-      <FormulaPreview ref="preview" :imported="imported" :result="result" :stale="stale" :mac="platform==='darwin'" :failure="failure"
+    <div class="panels" :class="{ compact: settings.compactEditor }"
+      :style="{ '--min-editor': Math.max(94, Math.ceil(settings.editorSize * 4 / 3) + 70) + 'px' }">
+      <FormulaPreview :settings="settings" ref="preview" :imported="imported" :result="result" :stale="stale" :mac="platform==='darwin'" :failure="failure"
         @locate="(section, line) => editor?.locate(section, line)" />
-      <SourceEditor ref="editor" :math="mode !== 'Text'" v-model:source="body" v-model:preamble="preamble" />
+      <SourceEditor :settings="settings" ref="editor" :math="mode !== 'Text'" v-model:source="body" v-model:preamble="preamble" />
     </div>
     <ModeSelector v-model="requested" :applied="mode" />
     <FormulaControls v-model:size="size" v-model:color="color" :busy="busy" :cancelling="cancelling"
@@ -121,6 +122,7 @@ onUnmounted(() => {
   display: grid;
   grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr);
 }
+.panels.compact { grid-template-rows: minmax(0, 3fr) minmax(var(--min-editor), 1fr); }
 @media (max-height: 450px) {
   .workbench { gap: 9px; padding-block: 10px; }
 }

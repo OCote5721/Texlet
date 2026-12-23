@@ -29,6 +29,7 @@ test('explicit submit captures a snapshot and stale previews survive errors', as
   assert.equal(e.requests[0].color, '#000000')
   e.finish({ image: 'first' })
   await work
+  assert.equal(e.preview.value.color, '#000000')
   assert.ok(e.stale.value)
   const bad = e.compile()
   e.finish({ message: 'error', line: 1, section: '正文' })
