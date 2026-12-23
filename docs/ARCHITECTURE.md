@@ -16,20 +16,23 @@ Go 模块 `texlet.local/app` 使用 Wails 3.0.0，前端为 Vue 3、TypeScript �
 | 入口 | 职责 |
 | --- | --- |
 | desktopservice.go | 显示设置、同步外观、系统菜单、确认弹窗的 Go 绑定 |
-| toolbar_darwin.go / .m | 使用 AppKit 恢复主窗口外框尺寸，跟随用户选择的主题 |
+| toolbar_darwin.go / .m | 使用 AppKit 恢复主窗口外框尺寸、切换主题并管理原生标题栏图钉 |
 | menu_darwin.go / .m | NSMenu 和 NSAlert。确认结果通过 cgo.Handle 返回 |
+| frame_windows.go / WindowsCaption.vue | 仅公式窗口使用自绘标题栏，通过 Wails 切换置顶、最小化、最大化与关闭。设置窗口保留系统标题栏 |
 | toolbar_windows.go | 按系统能力和透明度配置启用 Mica，回退实色背景 |
 | tray.go 与 tray_* | 单击显示主窗口，菜单可打开设置，退出调用应用退出入口 |
 | tray_windows.go | 独立的 Acrylic 浮窗、焦点收起和屏幕边缘定位。按住 Shift 右击可使用原生托盘菜单 |
 
 window.go 管理编辑窗口列表和本次进程内单调递增的编号。每个编辑窗口有单独的 URL 参数 editor 和名称，首窗编号为 1。macOS 显示菜单通过 DispatchWailsEvent 定向发送到活动编辑窗口，设置窗口不接收编辑操作。关闭设置只隐藏它，关闭编辑窗口只丢弃对应草稿。最后一个编辑窗口关闭时按托盘策略隐藏或退出，退出时保存最近一次正常调整的窗口尺寸至 window.json。
 
+置顶状态属于单个窗口，不写入用户设置。macOS 通过 NSTitlebarAccessoryViewController 安装图钉并切换普通与浮动层级。Windows 通过 Wails SetAlwaysOnTop 切换。新窗按可用屏幕范围和已置顶窗口的位置减少遮挡。存在可见的置顶公式窗口时，设置窗口只在获得焦点期间临时提高层级。
+
 ### 生成物与开发模式
 
 - `wails3 dev` 由 build/config.yml 驱动。Go 开发构建使用 assets_dev.go，前端由 Vite 提供。macOS 开发 bundle 额外允许本地网络。更改 app.json 后重启开发进程。
 - `wails3 package` 通过 Taskfile.yml 分发到平台任务。build/Taskfile.yml 安装 npm 依赖、生成 Wails 绑定并编译前端。production 构建用 assets_production.go 嵌入 dist。
 - build/metadata.mjs 读取 app.json，在产物目录生成 plist 或 Windows 资源数据，不要将生成结果回填到源码。Windows 的 syso 按架构生成并由 Git 忽略。
-- build/project.mjs 统一校验应用身份。DEV 渠道由 build/stamp.mjs 生成 Go 链接参数，构建时间及可用的 Git 短提交号保留在交付记录中。关于页只展示品牌、版本、渠道和 Build。打包后按平台记录实际可执行文件的 SHA-256，macOS 在签名后取值。
+- build/project.mjs 统一校验应用身份。DEV 渠道由 build/stamp.mjs 生成 Go 链接参数，构建时间及可用的 Git 短提交号保留在交付记录中。关于页展示品牌、版本、渠道、Build 和两个链接。GitHub 通过系统浏览器打开，开源协议由 Vite 直接从仓库根目录的 LICENSE 嵌入。打包后按平台记录实际可执行文件的 SHA-256，macOS 在签名后取值。
 - build/promote.mjs 核对打包记录与当前源码，准备并验证本地交付包。新批次归档上一批，同一 Build 可补包或指定替换。详见[本地交付](DELIVERY.md)。
 
 ## 工作台模式识别（Step 3.4）

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import type { Product, Settings } from '../bridge'
 import { modes } from '../useFormula'
+import AboutPane from '../components/AboutPane.vue'
 import CompilerSettings from '../components/CompilerSettings.vue'
 import TextPane from '../components/TextPane.vue'
 import SelectMenu from '../components/SelectMenu.vue'
@@ -126,13 +127,7 @@ const leaving=useCrossfade(section,key=>document.getElementById('pane-'+key),
           <p v-if="settings.exportFormat==='png'" class="error">请先选择 PDF 格式，当前版本尚不支持 PNG。</p>
           <p class="subtle">保存、复制和拖出使用相同的导出设置。PDF 暂不嵌入可编辑源码，请另行保留正文和导言区。</p>
         </template>
-        <div v-else class="about-heading">
-          <img src="/mark.svg" width="96" height="96" alt=""/>
-          <h2>{{app.name}}</h2>
-          <div class="version-row">
-            <span>{{ app.version }} {{ app.channel }} (Build {{ app.build }})</span>
-          </div>
-        </div>
+        <AboutPane v-else :app="app" />
         <div v-if="key!=='关于'" class="reset-section">
           <button :disabled="saving" @click="$emit('reset')">恢复默认设置…</button>
         </div>
@@ -142,7 +137,6 @@ const leaving=useCrossfade(section,key=>document.getElementById('pane-'+key),
 </template>
 
 <style scoped>
-.about-heading { min-height: 100%; align-content: center; }
 .color-fields { display: flex; align-items: center; gap: 8px; }
 .color-fields input[type=text] { width: 83px; font: 12px ui-monospace, monospace; }
 .color-fields input[type=color] { width: 46px; height: 24px; padding: 3px; }

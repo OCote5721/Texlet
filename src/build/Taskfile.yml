@@ -17,7 +17,7 @@ tasks:
   build:frontend:
     deps: [install:frontend:deps, generate:bindings]
     dir: frontend
-    sources: ['src/**/*', 'public/**/*', 'bindings/**/*', index.html, package-lock.json, tsconfig.json, vite.config.ts]
+    sources: ['../../LICENSE', 'src/**/*', 'public/**/*', 'bindings/**/*', index.html, package-lock.json, tsconfig.json, vite.config.ts]
     generates: ['dist/**/*']
     cmds:
       - npm run build

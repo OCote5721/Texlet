@@ -1,23 +1,51 @@
 package main
 
 /*
-void restoreTeXletFrame(void*, int, int, int);
+#include <CoreGraphics/CGGeometry.h>
+CGRect teXletWorkArea(void*);
+CGRect teXletPinnedFrame(void*);
+void restoreTeXletFrame(void*, int, int, int, int);
 void applyTeXletTheme(void*, int);
+void syncTeXletPreferencesLevel(void*, int);
 */
 import "C"
 
 import (
+	"image"
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
-func restoreFrame(w *application.WebviewWindow, size windowSize, offset int) {
+func nativeRect(r C.CGRect) image.Rectangle {
+	return image.Rect(int(r.origin.x), int(r.origin.y), int(r.origin.x+r.size.width), int(r.origin.y+r.size.height))
+}
+
+func (s *DesktopService) pinnedEditors() []image.Rectangle {
+	var pinned []image.Rectangle
+	for _, editor := range s.editors.snapshot() {
+		if r := nativeRect(C.teXletPinnedFrame(editor.NativeWindow())); !r.Empty() {
+			pinned = append(pinned, r)
+		}
+	}
+	return pinned
+}
+
+func (s *DesktopService) restoreFrame(w *application.WebviewWindow, size windowSize, offset int) {
 	var once sync.Once
 	w.OnWindowEvent(events.Mac.WebViewDidFinishNavigation, func(*application.WindowEvent) {
 		once.Do(func() {
-			application.InvokeSync(func() { C.restoreTeXletFrame(w.NativeWindow(), C.int(size.Width), C.int(size.Height), C.int(offset)) })
+			application.InvokeSync(func() {
+				ptr := w.NativeWindow()
+				work := nativeRect(C.teXletWorkArea(ptr))
+				width, height := min(work.Dx(), size.Width), min(work.Dy(), size.Height)
+				x := work.Min.X + min(work.Dx()-width, (work.Dx()-width+1)/2+offset)
+				y := work.Min.Y + max(0, (work.Dy()-height+1)/2-offset)
+				frame := image.Rect(x, y, x+width, y+height)
+				x = editorLeft(frame, work, s.pinnedEditors(), 12)
+				C.restoreTeXletFrame(ptr, C.int(x), C.int(y), C.int(width), C.int(height))
+			})
 		})
 	})
 }
@@ -27,4 +55,12 @@ func (*DesktopService) applyTheme(w *application.WebviewWindow, theme string) {
 	application.InvokeSync(func() {
 		C.applyTeXletTheme(w.NativeWindow(), C.int(appearance))
 	})
+}
+
+func (s *DesktopService) trackPreferencesLevel() {
+	syncLevel := func(*application.WindowEvent) {
+		application.InvokeSync(func() { C.syncTeXletPreferencesLevel(s.preferences.NativeWindow(), C.int(len(s.pinnedEditors()))) })
+	}
+	s.preferences.OnWindowEvent(events.Mac.WindowDidBecomeKey, syncLevel)
+	s.preferences.OnWindowEvent(events.Mac.WindowDidResignKey, syncLevel)
 }

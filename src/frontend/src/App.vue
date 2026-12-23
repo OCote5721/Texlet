@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, provide, ref } from 'vue'
 import { Events, Window } from '@wailsio/runtime'
 import { DesktopService as desktop, type Product, type Settings } from './bridge'
 import { useFluentSettings } from './fluent/settingsFluent'
+import WindowsCaption from './components/WindowsCaption.vue'
 import WarningDialog from './components/WarningDialog.vue'
 import WorkspaceView from './views/WorkspaceView.vue'
 import SettingsView from './views/SettingsView.vue'
@@ -109,6 +110,7 @@ onUnmounted(() => {
 
 <template>
   <div ref="shell" class="app-shell" :data-theme="prefs?.theme ?? 'system'" :data-platform="platform" :data-mica="mica || undefined">
+    <WindowsCaption v-if="windows && !isSettings && app" :title="app.name + '-' + editorNumber" />
     <div v-if="error" role="alert" class="alert">{{ error }}</div>
     <template v-if="app && prefs">
       <main v-if="isSettings" class="workspace">

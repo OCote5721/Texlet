@@ -3,9 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"image"
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sync"
 
@@ -103,6 +105,8 @@ func (s *DesktopService) NewEditor() {
 func (s *DesktopService) createEditor() {
 	number, size := s.editors.allocate()
 	opts := s.editors.options
+	// Only the Windows editor draws its caption. Settings keeps the system frame.
+	opts.Frameless = runtime.GOOS == "windows"
 	opts.Name = fmt.Sprintf("editor-%d", number)
 	opts.Title = fmt.Sprintf("%s-%d", product.Name, number)
 	opts.URL = fmt.Sprintf("/?editor=%d", number)
@@ -113,7 +117,7 @@ func (s *DesktopService) createEditor() {
 	win := s.app.Window.NewWithOptions(opts)
 	s.jobs.open(win)
 	s.editors.add(win)
-	restoreFrame(win, size, ((number-1)%6)*22)
+	s.restoreFrame(win, size, ((number-1)%6)*22)
 	win.OnWindowEvent(events.Common.WindowDidResize, func(*application.WindowEvent) {
 		if win.IsMinimised() || win.IsMaximised() || win.IsFullscreen() {
 			return
@@ -152,4 +156,38 @@ func (s *DesktopService) rememberSize(initial windowSize) {
 			}
 		}
 	})
+}
+
+// Keep a centred editor when possible. Compare both sides of every pinned
+// window before moving once, even if the monitor is too narrow for a full fit.
+func editorLeft(frame, work image.Rectangle, pinned []image.Rectangle, gap int) int {
+	best := frame.Min.X
+	if frame.Empty() || !frame.In(work) {
+		return best
+	}
+	overlap := func(x int) int {
+		candidate := frame.Add(image.Pt(x-frame.Min.X, 0))
+		area := 0
+		for _, p := range pinned {
+			r := candidate.Intersect(p)
+			area += r.Dx() * r.Dy()
+		}
+		return area
+	}
+	score := overlap(best)
+	for _, p := range pinned {
+		if score == 0 {
+			break
+		}
+		if !p.Overlaps(work) {
+			continue
+		}
+		for _, x := range []int{p.Max.X + gap, p.Min.X - gap - frame.Dx()} {
+			x = max(work.Min.X, min(x, work.Max.X-frame.Dx()))
+			if area := overlap(x); area < score {
+				best, score = x, area
+			}
+		}
+	}
+	return best
 }

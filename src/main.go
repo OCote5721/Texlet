@@ -122,6 +122,7 @@ func main() {
 	options.Width, options.Height = 500, 410
 	options.MinWidth, options.MinHeight = 420, 360
 	s.preferences = app.Window.NewWithOptions(options)
+	s.trackPreferencesLevel()
 	s.preferences.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		e.Cancel()
 		application.InvokeAsync(func() { s.preferences.Hide() })

@@ -6,6 +6,8 @@ import "github.com/wailsapp/wails/v3/pkg/application"
 
 func (*DesktopService) applyTheme(*application.WebviewWindow, string) {}
 
+func (*DesktopService) trackPreferencesLevel() {}
+
 func (*DesktopService) openActionMenu(int, float64, float64, float64, []ActionMenuItem) int {
 	return -2
 }
