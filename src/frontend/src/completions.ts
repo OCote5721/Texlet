@@ -1,5 +1,5 @@
 import {
-  acceptCompletion, autocompletion, snippetCompletion,
+  acceptCompletion, autocompletion, snippetCompletion, startCompletion,
   type Completion, type CompletionContext, type CompletionResult,
 } from '@codemirror/autocomplete'
 import { Prec } from '@codemirror/state'
@@ -106,7 +106,11 @@ export function completionSource(preamble: () => string) {
 
 export function commandCompletion(automatic: boolean, preamble: () => string) {
   return [
-    Prec.highest(keymap.of([{ key: 'Tab', run: acceptCompletion }])),
+    // The standard macOS Option-I binding can enter a dead key in WKWebView.
+    Prec.highest(keymap.of([
+      { key: 'Mod-j', run: startCompletion },
+      { key: 'Tab', run: acceptCompletion },
+    ])),
     autocompletion({
       override: [completionSource(preamble)], activateOnTyping: automatic,
       activateOnTypingDelay: 110, interactionDelay: 0, icons: false,

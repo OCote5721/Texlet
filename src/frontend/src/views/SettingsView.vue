@@ -198,7 +198,8 @@ onUnmounted(() => {
                 :active="section===key" :disabled="saving" @update:model-value="$emit('save',{...settings,editorSize:$event})"/>
               <ToggleRow label="语法高亮" :fluent="fluent" :model-value="settings.syntaxHighlight"
                 :disabled="saving" @update:model-value="$emit('save',{...settings,syntaxHighlight:$event})"/>
-              <ToggleRow label="自动提示 LaTeX 命令" :fluent="fluent" :model-value="settings.autoComplete"
+              <ToggleRow label="自动提示 LaTeX 命令" :title="windows ? '手动补全 Ctrl+J' : '手动补全 ⌘J'"
+                :fluent="fluent" :model-value="settings.autoComplete"
                 :disabled="saving" @update:model-value="$emit('save',{...settings,autoComplete:$event})"/>
               <ToggleRow label="Tab 键插入空格" :fluent="fluent" :model-value="settings.tabSpaces"
                 :disabled="saving" @update:model-value="$emit('save',{...settings,tabSpaces:$event})"/>
