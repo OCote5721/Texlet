@@ -24,6 +24,9 @@ const section=defineModel<string>('section',{required:true})
 const themes=[{value:'system',label:'跟随系统'},{value:'light',label:'浅色'},{value:'dark',label:'深色'}]
 const editorModes = [{value:'auto',label:'跟随应用'}, {value:'light',label:'浅色'}, {value:'dark',label:'深色'}]
 const modeOptions = ['Auto', ...modes].map(value => ({ value, label: value }))
+const formatOptions = formats.map(({ value, label }) => ({
+  value, label: value === 'pdf-outlined' ? label + ' (Recommended)' : label,
+}))
 const tabs = ['常规','外观','编辑','模板','编译','导出','历史','快捷键','关于']
 const fonts = computed(() => [
   { value: 'JetBrains Mono NL', label: 'JetBrains Mono NL' },
@@ -240,7 +243,7 @@ onUnmounted(() => {
             <div class="settings-group">
               <div class="setting-row">
                 <span>默认格式</span>
-                <SelectMenu :model-value="settings.exportFormat" :options="formats" aria-label="默认格式" :disabled="saving"
+                <SelectMenu :model-value="settings.exportFormat" :options="formatOptions" aria-label="默认格式" :disabled="saving"
                   @update:model-value="$emit('save',{...settings,exportFormat:$event})"/>
               </div>
               <SettingNumber label="导出比例（%）" :model-value="settings.exportScale" :min="1" :max="1000"
