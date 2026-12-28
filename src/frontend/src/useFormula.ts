@@ -5,6 +5,11 @@ import type { CompileRequest, Settings } from './bridge'
 
 export const modes = ['Align', 'Display', 'Inline', 'Text'] as const
 
+// Imported formulas may have finer precision than the editor's half-point step.
+export function formatPointSize(size: number) {
+  return Number.isInteger(size) ? size.toFixed(1) : String(size)
+}
+
 // Match LaTeXiT 2.16.6 MyDocument.detectLatexMode on raw body text.
 // Keep detection synchronous with editing, including a paste immediately followed by compile.
 export function detectMode(body: string) {

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatPointSize } from '../useFormula'
+
 const size = defineModel<number>('size', {required:true})
 const color = defineModel<string>('color', {required:true})
 defineProps<{ busy: boolean; cancelling: boolean; shortcut: string }>()
@@ -7,7 +9,7 @@ defineEmits<{ compile: []; cancel: [] }>()
 function update(event: Event) {
   const input = event.target as HTMLInputElement
   if (input.validity.valid) size.value = input.valueAsNumber
-  input.value = String(size.value)
+  input.value = formatPointSize(size.value)
 }
 </script>
 
@@ -15,7 +17,7 @@ function update(event: Event) {
   <footer>
     <label>字号
       <span class="size">
-        <input type="number" min="1" max="512" step="0.5" required :value="size" @change="update"
+        <input type="number" min="1" max="512" step="0.5" required :value="formatPointSize(size)" @change="update"
           @keydown.enter="($event.target as HTMLInputElement).blur()" aria-label="公式字号"/>
         <span>pt</span>
       </span>
@@ -37,10 +39,10 @@ label { gap: 6px; }
   background: var(--input); border: 1px solid var(--border); border-radius: 5px;
   height: 24px;
 }
-.size { padding: 0 6px; gap: 4px; }
+.size { padding: 0 5px; gap: 2px; }
 .size:focus-within { outline: 2px solid var(--accent); }
 footer input[type=number] {
-  width: 55px; min-height: 0; height: 100%; padding: 0; background: transparent; border: none; outline: none;
+  width: calc(4ch + 20px); min-height: 0; height: 100%; padding: 0; background: transparent; border: none; outline: none;
   font-variant-numeric: tabular-nums;
 }
 .size span { color: var(--muted); font-size: 12px; }

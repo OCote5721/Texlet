@@ -3,7 +3,7 @@ import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import type { Product, Settings } from '../bridge'
 import { DesktopService } from '../bridge'
 import WarningDialog from '../components/WarningDialog.vue'
-import { modes } from '../useFormula'
+import { formatPointSize, modes } from '../useFormula'
 import { palettes } from '../editorColors'
 import ShortcutSettings from '../components/ShortcutSettings.vue'
 import AboutPane from '../components/AboutPane.vue'
@@ -47,7 +47,7 @@ function paperMode(mode: string) {
   emit('save', { ...props.settings, customPaper: mode === 'custom', previewPaper })
 }
 const historyModes = [
-  { value: 'smart', label: '智能记录' },
+  { value: 'smart', label: '复制、拖出或导出时' },
   { value: 'all', label: '每次编译成功时' },
   { value: 'off', label: '关闭' },
 ]
@@ -136,7 +136,7 @@ onUnmounted(() => {
                 <SelectMenu :model-value="settings.defaultMode" :options="modeOptions" aria-label="默认模式" :disabled="saving"
                   @update:model-value="$emit('save',{...settings, defaultMode:$event})"/>
               </div>
-              <SettingNumber label="默认字号（pt）" :model-value="settings.defaultSize" :min="1" :max="512" :step-size="0.5"
+              <SettingNumber label="默认字号（pt）" :model-value="settings.defaultSize" :min="1" :max="512" :step-size="0.5" :format="formatPointSize"
                 :active="section===key" :disabled="saving" @update:model-value="$emit('save',{...settings, defaultSize:$event})"/>
               <div class="setting-row">
                 <label for="default-color-hex">默认颜色</label>
@@ -255,7 +255,6 @@ onUnmounted(() => {
                 :disabled="saving" @update:model-value="$emit('save',{...settings,includeBackground:$event})"/>
             </div>
             <p v-if="settings.exportFormat==='png'" class="error">请先选择 PDF 格式，当前版本尚不支持 PNG。</p>
-            <p class="subtle" v-if="settings.embedSource">PDF 包含正文、导言区和注释。</p>
             <h2>额外留白（pt）</h2>
             <div class="settings-group">
               <SettingNumber v-for="side in sides" :key="side.key" :label="side.label"
@@ -275,9 +274,7 @@ onUnmounted(() => {
               <SettingNumber label="保留天数" :model-value="settings.historyDays" :min="0" :max="3650" automatic="不限"
                 :reset-key="daysKey" :active="section===key" :disabled="saving" @update:model-value="changeDays"/>
             </div>
-            <p class="subtle" v-if="settings.historyMode==='off'">已有记录仍按保留期限清理。</p>
-            <p class="subtle" v-else><template v-if="settings.historyMode==='smart'">复制、拖出或导出时记录。</template>完整源码保存在本机。</p>
-            <button @click="DesktopService.OpenHistory()">打开历史记录…</button>
+            <button class="open-history" @click="DesktopService.OpenHistory()">打开历史记录…</button>
           </template>
           <ShortcutSettings v-else-if="key==='快捷键'" :active="section===key" :windows="windows"
             :changes="settings.shortcuts" :saving="saving" @save="$emit('save',{...settings,shortcuts:$event})"/>
@@ -301,6 +298,7 @@ onUnmounted(() => {
 .color-fields input::-webkit-color-swatch-wrapper { padding: 0; }
 .color-fields input::-webkit-color-swatch { border-radius: 3px; border: 1px solid #0002; }
 .pane-content { display:flow-root; }
+.open-history { margin-top: 14px; }
 .settings-group + .settings-group { margin-top: 12px; }
 .settings-scroll h2 { margin:18px 8px 8px; }
 .settings-scroll h2:first-child { margin-top:4px; }

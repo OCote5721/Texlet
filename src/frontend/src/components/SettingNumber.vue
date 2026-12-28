@@ -8,6 +8,7 @@ const props = withDefaults(defineProps<{
   min: number
   max?: number
   stepSize?: number
+  format?: (value: number) => string
   automatic?: string
   disabled?: boolean
   active?: boolean
@@ -15,6 +16,7 @@ const props = withDefaults(defineProps<{
 }>(), {
   active: true,
   stepSize: 1,
+  format: String,
   resetKey: 0,
 })
 const emit = defineEmits<{ 'update:modelValue': [value: number], change: [] }>()
@@ -71,9 +73,10 @@ function commit(event: Event) {
       ? (props.min === 0 ? '非负整数' : '正整数')
       : `${props.min} 到 ${props.max} 之间的${props.stepSize === 1 ? '整数' : '数值，步长为 ' + props.stepSize}`
     warning.value = `请输入${range}，已恢复为 ${props.modelValue}。`
-    input.value = String(props.modelValue)
+    input.value = props.format(props.modelValue)
     return
   }
+  input.value = props.format(value)
   update(value)
 }
 
@@ -90,7 +93,7 @@ function update(value: number) {
     <span>{{ label }}</span>
     <div class="stepper" :style="{ '--number-width': fieldWidth }" role="group" :aria-label="label">
       <input ref="editor" type="number" :disabled="disabled" :aria-label="label" :min="min" :max="max" :step="stepSize" required
-        :value="draft ?? modelValue" :aria-valuetext="modelValue === 0 && !focused ? automatic : undefined"
+        :value="draft ?? format(modelValue)" :aria-valuetext="modelValue === 0 && !focused ? automatic : undefined"
         @focus="focused = true" @input="edit" @change="commit" @blur="focused = false; commit($event)"
         @keydown.up.prevent="step(1)" @keydown.down.prevent="step(-1)" @keydown.enter.prevent="editor?.blur()" />
       <span v-if="automatic && !focused && modelValue === 0" class="automatic" aria-hidden="true">{{ automatic }}</span>

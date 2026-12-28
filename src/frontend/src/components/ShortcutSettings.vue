@@ -3,6 +3,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { binding, formatShortcut, primaryShortcut, rebind, recordedShortcut, shortcuts, type Shortcut, type Overrides } from '../shortcuts'
 import { Events } from '@wailsio/runtime'
 import { DesktopService } from '../bridge'
+import WarningDialog from './WarningDialog.vue'
 
 const props = defineProps<{ changes: Overrides; windows: boolean; saving: boolean; active: boolean }>()
 const emit = defineEmits<{ save: [overrides: Overrides] }>()
@@ -14,6 +15,7 @@ const editing = ref<Shortcut>()
 const choice = ref('')
 const error = ref('')
 const ready = ref(false)
+const confirmingReset = ref(false)
 const changed = computed(() => Object.keys(props.changes ?? {}).length > 0)
 let session = 0
 let pending = Promise.resolve()
@@ -104,9 +106,9 @@ onUnmounted(() => {
   <div class="shortcuts">
     <div class="heading">
       <h2>快捷键</h2>
-      <button :disabled="saving || !changed" @click="cancel(); emit('save', {})">恢复默认快捷键</button>
+      <button :disabled="saving || !changed" @click="cancel(); confirmingReset = true">恢复默认快捷键…</button>
     </div>
-    <div class="list" tabindex="0" aria-label="快捷键列表">
+    <div class="list scroll-pane" tabindex="0" aria-label="快捷键列表">
       <template v-for="section in groups" :key="section.group">
         <h3>{{ section.group }}</h3>
         <div class="settings-group">
@@ -133,6 +135,10 @@ onUnmounted(() => {
         </div>
       </template>
     </div>
+    <WarningDialog v-if="confirmingReset" :platform="windows ? 'windows' : 'darwin'"
+      title="恢复默认快捷键？" message="自定义组合将被替换，已清除的快捷键也会恢复。"
+      confirm-label="恢复默认" @cancel="confirmingReset = false"
+      @confirm="confirmingReset = false; emit('save', {})" />
   </div>
 </template>
 
@@ -140,7 +146,7 @@ onUnmounted(() => {
 .heading, .picker { display:flex; align-items:center; gap:6px; }
 .heading { justify-content:space-between; padding:10px 4px 2px 10px; }
 .heading h2:first-of-type { margin:0; }
-.list { max-height: 424px; overflow: auto; padding:0 4px 4px 0; }
+.list { max-height: 424px; padding:0 4px 4px 0; }
 h3 { margin:16px 10px 6px; font-weight:500; font-size:12px; color:var(--muted); }
 .setting-row { gap:8px; min-height:34px; padding-block:5px; }
 .setting-row > span { flex:none; }

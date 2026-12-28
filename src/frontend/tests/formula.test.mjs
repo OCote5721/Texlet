@@ -4,7 +4,14 @@ import { undo } from '@codemirror/commands'
 import { zoomPercent, zoomPosition, zoomStep, fitPercent, previewPaper } from '../src/zoom.ts'
 import { texState } from '../src/texEditor.ts'
 import { useCompilation } from '../src/useCompilation.ts'
-import { detectMode, useFormula, useImports } from '../src/useFormula.ts'
+import { detectMode, formatPointSize, useFormula, useImports } from '../src/useFormula.ts'
+
+test('point sizes show the decimal step and preserve imported precision', () => {
+  assert.equal(formatPointSize(20), '20.0')
+  assert.equal(formatPointSize(20.5), '20.5')
+  assert.equal(formatPointSize(512), '512.0')
+  assert.equal(formatPointSize(12.25), '12.25')
+})
 
 const defaults = {
   preambles: [{name: '默认', source: 'header'}], defaultPreambleIndex: 0, defaultMode: 'Display', defaultSize: 20, defaultColor: '#000000',
