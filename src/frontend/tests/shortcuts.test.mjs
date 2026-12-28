@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {binding, conflict, formatShortcut, shortcuts, workspaceAction} from '../src/shortcuts.ts'
+import {binding, conflict, formatShortcut, recordedShortcut, shortcuts, workspaceAction} from '../src/shortcuts.ts'
 
 function press(key, overrides = {}, mac = true, flags = {}) {
   const event = { key, metaKey: mac, ctrlKey: !mac, ...flags }
@@ -47,4 +47,24 @@ test('preview zoom and system editing keys keep their original behavior', () => 
   assert.equal(press('-'), 'zoom-out')
   for (const k of ['0','-','Enter']) assert.equal(press(k,{},true,{shiftKey:true}), undefined)
   for (const k of ['x','c','v','j','z','n','w','/']) assert.equal(press(k), undefined)
+})
+
+test('recorded keys use the same spelling and conflicts as the native and WebView bindings', () => {
+  for (const mac of [true, false]) {
+    const changes = {history:'b'}
+    for (const [key, shift, expected] of [['R',false,'r'],['B',true,'shift+b'],['h',true,'shift+h'],['t',false,'t']]) {
+      const result = recordedShortcut('compile',key,shift,mac,changes)
+      assert.deepEqual(result, {key:expected,error:''})
+      assert.equal(press(key,{...changes,compile:result.key},mac,{shiftKey:shift}), 'compile')
+    }
+    for (const [key, shift, label] of [['S',false,'导出预览为 PDF'],['w',false,'关闭窗口'],['b',false,'历史记录'],
+      ['Enter',false,'编译公式（备用）'],['+',true,'放大预览'],['=',false,'放大预览'],['/',false,'切换行注释']]) {
+      assert.equal(recordedShortcut('compile',key,shift,mac,changes).error, '已用于「' + label + '」')
+    }
+    for (const invalid of ['','1','F7','ä','ArrowUp','Dead']) {
+      const result = recordedShortcut('compile',invalid,false,mac,changes)
+      assert.equal(result.key, '')
+      assert.ok(result.error.includes(mac ? '⌘' : 'Ctrl'))
+    }
+  }
 })

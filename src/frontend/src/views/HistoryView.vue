@@ -203,7 +203,7 @@ label input { width: 100%; min-width: 0; height: 28px; padding-left: 30px; }
 svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 p, footer, time, .info span, .empty { color: var(--muted); font-size: 12px; }
 p { padding-bottom: 9px; }
-.error { color: var(--danger); }
+p[role=alert] { color: var(--error-text); }
 .scroll-pane { flex: 1; padding: 0 15px; }
 section { background: var(--panel); border-radius: 11px; margin-bottom: 9px; }
 article { min-height: 86px; padding: 10px; }

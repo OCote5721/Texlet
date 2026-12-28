@@ -90,5 +90,5 @@ async function detect() {
 .settings-scroll .tool input:not([type='checkbox']) { width:100%; min-width:0; font-size:12px;
   text-align:left; background:var(--input); border-color:var(--border); text-overflow:ellipsis; }
 .tool span { grid-column:2/-1; font-size:12px; }
-.tool span, .tool input[aria-invalid=true] { color:var(--danger); }
+.tool span, .tool input[aria-invalid=true] { color:var(--error-text); }
 </style>

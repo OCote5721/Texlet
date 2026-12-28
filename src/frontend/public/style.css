@@ -54,7 +54,7 @@ input:not([type='checkbox']), textarea, [contenteditable='true'], pre,
   --danger: #a82435;
   --channel-beta: #7340b8;
   --channel-release: #3c7a57;
-  --field-error: #b42318;
+  --error-text: #b42318;
   --link: #065ebc;
   --toolbar-fill: #e0dfdd;
   --toolbar-border: #d4d2cf;
@@ -95,7 +95,7 @@ input:not([type='checkbox']), textarea, [contenteditable='true'], pre,
   --danger: #ff8f97;
   --channel-beta: #c29dff;
   --channel-release: #82c49a;
-  --field-error: #ff6757;
+  --error-text: #ff6757;
   --link: #6aaaff;
   --toolbar-fill: #474543;
   --toolbar-border: #565452;
@@ -128,7 +128,7 @@ input:not([type='checkbox']), textarea, [contenteditable='true'], pre,
     --danger: #ff8f97;
     --channel-beta: #c29dff;
     --channel-release: #82c49a;
-    --field-error: #ff6757;
+    --error-text: #ff6757;
     --link: #6aaaff;
     --toolbar-fill: #474543;
     --toolbar-border: #565452;
@@ -265,7 +265,8 @@ select option { background: var(--panel); color: var(--text); }
 }
 button.primary { background: var(--accent); color: #fff; }
 button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent), white 10%); }
-button.danger, .error { color: var(--danger); }
+button.danger { color: var(--danger); }
+.error { color: var(--error-text); }
 
 .workspace { flex: 1; min-height: 0; padding: 30px 34px 32px; display: flex; }
 .workspace > section { min-width: 0; width: 100%; }
@@ -281,7 +282,7 @@ button.danger, .error { color: var(--danger); }
 .progress span { display: block; height: 100%; border-radius: inherit; background: var(--muted); }
 .task-card[data-transferring='true'] .progress span, .progress.indeterminate span { background: var(--accent); }
 .task-card[data-status='completed'] .progress span { background: var(--success); }
-.task-card[data-status='failed'] .progress span { background: var(--danger); }
+.task-card[data-status='failed'] .progress span { background: var(--error-text); }
 .progress.indeterminate span { width: 30% !important; animation: travel 1.3s ease-in-out infinite alternate; }
 @keyframes travel { to { transform: translateX(233%); } }
 @media (prefers-reduced-motion: reduce) { .progress.indeterminate span, .loading-icon { animation: none; } }

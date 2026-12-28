@@ -1,6 +1,6 @@
 # LaTeXiT 功能对照与开发优先级
 
-对照 LaTeXiT 2.16.6，TeXlet 桌面验收包为 0.1.0 DEV · Build 18。本文按用户操作归并相关选项，开发顺序见[路线图](ROADMAP.md)。
+对照 LaTeXiT 2.16.6，TeXlet 桌面验收包为 0.1.0 DEV · Build 19。本文按用户操作归并相关选项，开发顺序见[路线图](ROADMAP.md)。
 
 **首要验收场景**　在 Mac 上把一张已有的 LaTeXiT 公式从保存并重开的 PowerPoint 中取回，改一个指数，手动编译并放回原页。即使本机没有这条历史记录，也应能从图片恢复源码。
 

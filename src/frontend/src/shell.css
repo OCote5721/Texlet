@@ -15,7 +15,7 @@
 .settings-scroll, .scroll-pane { min-height:0; overflow:auto; overscroll-behavior:none; }
 .setting-row { justify-content: space-between; gap: 14px; }
 .settings-scroll.roomy .setting-row { padding-block: 12px; }
-.field-status.failure, .alert { color:var(--danger); }
+.field-status.failure, .alert { color:var(--error-text); }
 .field-status.success { color:var(--success); }
 .alert { margin:8px 24px 0; max-height:72px; overflow:auto; overflow-wrap:anywhere; }
 .alert, .path-label { -webkit-user-select:text; user-select:text; }

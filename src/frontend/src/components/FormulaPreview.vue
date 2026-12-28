@@ -15,7 +15,24 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ duplicate: []; locate: [section: string, line: number] }>()
 const expanded = ref(false)
-watch(() => props.failure, () => { expanded.value = false })
+const copyState = ref<'idle' | 'copying' | 'copied' | 'failed'>('idle')
+let clearCopy: number | undefined
+watch(() => props.failure, () => {
+  expanded.value = false
+  copyState.value = 'idle'
+  window.clearTimeout(clearCopy)
+})
+async function copyLog() {
+  const failure = props.failure
+  if (!failure?.log || copyState.value === 'copying') return
+  window.clearTimeout(clearCopy)
+  copyState.value = 'copying'
+  const ok = await DesktopService.CopyCompileLog(failure.log).catch(() => false)
+  if (props.failure !== failure) return
+  copyState.value = ok ? 'copied' : 'failed'
+  if (ok) clearCopy = window.setTimeout(() => { copyState.value = 'idle' }, 1600)
+}
+onUnmounted(() => window.clearTimeout(clearCopy))
 
 const anchor = ref<HTMLElement>()
 const themePaper = ref('#f5f5f3')
@@ -162,11 +179,14 @@ defineExpose({ manualZoom: manual, adjust, restore, transfer, openPDF, inform })
       <div v-if="failure" class="diagnostic" role="alert">
         <div class="summary">
           <span :title="failure.message">{{ expanded ? '编译失败' : failure.message }}</span>
+          <button v-if="expanded && failure.log" :disabled="copyState==='copying'" aria-live="polite"
+            @click="copyLog">{{ copyState==='copied' ? '已复制' : '复制编译日志' }}</button>
           <button v-if="failure.section==='正文'||failure.section==='导言区'"
             @click="$emit('locate', failure.section, failure.line)">定位</button>
           <button :aria-expanded="expanded" @click="expanded=!expanded">{{ expanded ? '收起详情' : '展开详情' }}</button>
         </div>
         <div v-if="expanded" class="details" tabindex="0">
+          <div v-if="copyState==='failed'" class="error">复制失败，请展开编译日志后手动选择并复制。</div>
           <div class="message">{{ failure.message }}</div>
           <details v-if="failure.log">
             <summary>编译日志</summary>
@@ -211,11 +231,11 @@ defineExpose({ manualZoom: manual, adjust, restore, transfer, openPDF, inform })
   left: 50%; top: 7px; transform: translateX(-50%); width: max-content; max-width: 94%;
   padding: 3px 8px; border-radius: 5px; overflow-wrap: anywhere; pointer-events: none;
 }
-.notice.problem { color: var(--danger); }
+.notice.problem { color: var(--error-text); }
 .diagnostic { bottom: 0; width: 100%; max-height: 90%; display: flex; flex-direction: column; }
 .summary { flex: none; padding: 3px 6px 3px 9px; display: flex; align-items: center; gap: 5px; }
 .summary span {
-  color: var(--field-error); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  color: var(--error-text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; -webkit-user-select: text; user-select: text;
 }
 .summary button { padding: 0 7px; min-height: 21px; font-size: 11px; }
@@ -227,7 +247,7 @@ defineExpose({ manualZoom: manual, adjust, restore, transfer, openPDF, inform })
   white-space: pre-wrap; overflow-wrap: anywhere;
   -webkit-user-select: text; user-select: text;
 }
-.message { font-size: 12px; }
+.message { font-size: 12px; color: var(--error-text); }
 summary { cursor: pointer; color: var(--muted); margin-top: 6px; }
 pre { margin: 5px 0 0; font: 11px/1.45 ui-monospace, monospace; }
 .failed .canvas { bottom: 27px; }

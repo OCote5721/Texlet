@@ -4,13 +4,29 @@
 extern void texletSettingsSelected(uintptr_t handle, int index);
 extern void texletReleaseSettings(uintptr_t handle);
 
+extern void texletShortcutPressed(uintptr_t handle, int session, const char *key, int shift);
+static char settingsBarKey;
+
 @interface TeXletSettingsBar : NSObject<NSToolbarDelegate>
 @property(nonatomic, copy) NSArray<NSString *> *labels;
 @property(nonatomic) uintptr_t handle;
+@property(nonatomic, assign) id shortcutMonitor;
+- (void)stopRecording;
 @end
 
 @implementation TeXletSettingsBar
+- (void)stopRecording {
+    if (_shortcutMonitor) [NSEvent removeMonitor:_shortcutMonitor];
+    _shortcutMonitor = nil;
+}
+
+- (void)didResignKey:(NSNotification *)notification {
+    [self stopRecording];
+}
+
 - (void)dealloc {
+    [self stopRecording];
+    [NSNotificationCenter.defaultCenter removeObserver:self];
     if (_handle) texletReleaseSettings(_handle);
     [_labels release];
     [super dealloc];
@@ -35,6 +51,7 @@ extern void texletReleaseSettings(uintptr_t handle);
 }
 
 - (void)selectPane:(NSToolbarItem *)item {
+    [self stopRecording];
     NSUInteger i = [self.labels indexOfObject:item.itemIdentifier];
     if (i != NSNotFound) texletSettingsSelected(self.handle, (int)i);
 }
@@ -44,8 +61,7 @@ extern void texletReleaseSettings(uintptr_t handle);
 int texletSettingsLayout(void *ptr, const char *json, int index, int height, uintptr_t handle) {
     NSWindow *window = (NSWindow *)ptr;
     if (!window) return 0;
-    static char key;
-    TeXletSettingsBar *delegate = objc_getAssociatedObject(window, &key);
+    TeXletSettingsBar *delegate = objc_getAssociatedObject(window, &settingsBarKey);
     BOOL install = !delegate;
     if (install) {
         NSData *data = [NSData dataWithBytes:json length:strlen(json)];
@@ -54,7 +70,9 @@ int texletSettingsLayout(void *ptr, const char *json, int index, int height, uin
         delegate = [[[TeXletSettingsBar alloc] init] autorelease];
         delegate.labels = labels;
         delegate.handle = handle;
-        objc_setAssociatedObject(window, &key, delegate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [NSNotificationCenter.defaultCenter addObserver:delegate selector:@selector(didResignKey:)
+             name:NSWindowDidResignKeyNotification object:window];
+        objc_setAssociatedObject(window, &settingsBarKey, delegate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         NSToolbar *bar = [[[NSToolbar alloc] initWithIdentifier:@"TeXletSettings"] autorelease];
         bar.delegate = delegate;
         bar.displayMode = NSToolbarDisplayModeIconAndLabel;
@@ -77,4 +95,31 @@ int texletSettingsLayout(void *ptr, const char *json, int index, int height, uin
         if (!NSEqualRects(window.frame, frame)) [window setFrame:frame display:YES animate:animate];
     }
     return install ? 2 : 1;
+}
+
+// AppKit consumes menu equivalents before WKWebView can preventDefault.
+// Listen only to Command combinations in the focused settings window.
+int texletRecordShortcut(void *ptr, int session) {
+    NSWindow *window = (NSWindow *)ptr;
+    TeXletSettingsBar *bar = objc_getAssociatedObject(window, &settingsBarKey);
+    [bar stopRecording];
+    if (!session) return 1;
+    if (!bar || !window.isKeyWindow || !window.isVisible) return 0;
+    uintptr_t handle = bar.handle;
+    NSInteger number = window.windowNumber;
+    bar.shortcutMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown
+        handler:^NSEvent *(NSEvent *event) {
+            NSEventModifierFlags flags = event.modifierFlags;
+            if (event.windowNumber != number || NSApp.keyWindow.windowNumber != number ||
+                !(flags & NSEventModifierFlagCommand)) return event;
+            if (!event.isARepeat) {
+                NSString *key = event.charactersIgnoringModifiers.lowercaseString;
+                if (flags & (NSEventModifierFlagOption | NSEventModifierFlagControl) || key.length != 1)
+                    key = @"";
+                else if (event.keyCode == 36 || event.keyCode == 76) key = @"Enter";
+                texletShortcutPressed(handle, session, key.UTF8String, !!(flags & NSEventModifierFlagShift));
+            }
+            return nil;
+        }];
+    return bar.shortcutMonitor != nil;
 }

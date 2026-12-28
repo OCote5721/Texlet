@@ -123,5 +123,5 @@ defineExpose({ add })
 .default { padding:12px 0; }
 .default :deep(select), .default :deep(.select-trigger) { max-width:60%; }
 .actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.actions span { flex:1; font-size:12px; color:var(--danger); }
+.actions span { flex:1; font-size:12px; color:var(--error-text); }
 </style>

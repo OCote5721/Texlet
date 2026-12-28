@@ -3,6 +3,7 @@ package main
 /*
 #include <stdint.h>
 #include <stdlib.h>
+int texletRecordShortcut(void*, int);
 int texletSettingsLayout(void*, const char*, int, int, uintptr_t);
 */
 import "C"
@@ -41,3 +42,17 @@ func texletSettingsSelected(handle C.uintptr_t, index C.int) {
 
 //export texletReleaseSettings
 func texletReleaseSettings(handle C.uintptr_t) { cgo.Handle(handle).Delete() }
+
+func (s *DesktopService) recordShortcut(session int) bool {
+	return application.InvokeSyncWithResult(func() bool {
+		return C.texletRecordShortcut(s.preferences.NativeWindow(), C.int(session)) != 0
+	})
+}
+
+//export texletShortcutPressed
+func texletShortcutPressed(handle C.uintptr_t, session C.int, key *C.char, shift C.int) {
+	w := cgo.Handle(handle).Value().(*application.WebviewWindow)
+	w.DispatchWailsEvent(&application.CustomEvent{Name: "settings:shortcut", Data: map[string]any{
+		"session": int(session), "key": C.GoString(key), "shift": shift != 0,
+	}})
+}

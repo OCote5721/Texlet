@@ -55,3 +55,17 @@ func TestShortcutPreferences(t *testing.T) {
 		t.Fatal("shortcut recovery lost unrelated settings", fixed, err)
 	}
 }
+
+func TestRecorderAndLogWindowScope(t *testing.T) {
+	s := &DesktopService{}
+	settings, prefs := editorForTest(t, s)
+	editor, w := editorForTest(t, s)
+	s.preferences = prefs
+	s.editors.add(w)
+	if s.RecordShortcut(editor, 1) || s.RecordShortcut(t.Context(), 1) || s.RecordShortcut(settings, -1) || s.RecordShortcut(settings, 1<<31-1) {
+		t.Fatal("accepted a recording outside settings or with an invalid session")
+	}
+	if s.CopyCompileLog(settings, "log") || s.CopyCompileLog(t.Context(), "log") || s.CopyCompileLog(editor, "") {
+		t.Fatal("copied an empty log or a log outside the editor")
+	}
+}

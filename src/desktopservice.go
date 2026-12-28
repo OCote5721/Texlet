@@ -61,3 +61,16 @@ func (s *DesktopService) OpenPreambles(ctx context.Context, saveAs bool, source 
 	w.Focus()
 	w.DispatchWailsEvent(&application.CustomEvent{Name: "settings:preambles", Data: map[string]any{"saveAs": saveAs, "source": source}})
 }
+
+// Only the preferences window may temporarily intercept its own menu equivalents.
+func (s *DesktopService) RecordShortcut(ctx context.Context, session int) bool {
+	if s.preferences == nil || caller(ctx) != s.preferences || session < 0 || session > 1<<30 {
+		return false
+	}
+	return s.recordShortcut(session)
+}
+
+// The Wails JS clipboard wrapper discards SetText's success flag.
+func (s *DesktopService) CopyCompileLog(ctx context.Context, log string) bool {
+	return s.editors.contains(caller(ctx)) && log != "" && s.app.Clipboard.SetText(log)
+}
