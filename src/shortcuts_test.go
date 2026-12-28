@@ -114,3 +114,26 @@ func TestOptionShortcut(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestFormatShortcuts(t *testing.T) {
+	v := defaults()
+	for _, f := range formatList {
+		for _, action := range []string{"copy", "save"} {
+			id := action + ":" + f.Value
+			if !shortcuts[id].Editable || (v.shortcut(id) != "") != (f.Value == "pdf-outlined") {
+				t.Fatal(id)
+			}
+		}
+	}
+	if v.accelerator("copy:pdf-outlined") != "CmdOrCtrl+Alt+Shift+c" || v.accelerator("save:pdf-outlined") != "CmdOrCtrl+Alt+Shift+s" {
+		t.Fatal("missing outlined PDF accelerators")
+	}
+	v.Shortcuts["copy:svg"] = "alt+shift+c"
+	if v.checkShortcuts() == nil {
+		t.Fatal("accepted duplicate")
+	}
+	v.Shortcuts["copy:pdf-outlined"] = ""
+	if err := v.checkShortcuts(); err != nil {
+		t.Fatal(err)
+	}
+}

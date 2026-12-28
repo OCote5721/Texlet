@@ -40,7 +40,7 @@ type pdfBuffer []byte
 
 func (b *pdfBuffer) Write(p []byte) (int, error) {
 	if len(p) > maxPDF-len(*b) {
-		return 0, errors.New("转曲后的 PDF 超过大小限制")
+		return 0, errors.New("转换结果超过大小限制")
 	}
 	*b = append(*b, p...)
 	return len(p), nil

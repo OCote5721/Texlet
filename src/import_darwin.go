@@ -3,7 +3,7 @@ package main
 /*
 #include <stdint.h>
 #include <stdlib.h>
-int texletPaste(void **bytes, int limit);
+int texletPaste(void **bytes, int limit,int *plain);
 void texletRegisterDrop(void *window, uintptr_t handle, int limit);
 */
 import "C"
@@ -18,11 +18,12 @@ import (
 	"texlet.local/app/internal/latexit"
 )
 
-func pasteFormula() ([]byte, error) {
+func pasteFormula() ([]byte, bool, error) {
+	var plain C.int
 	var data []byte
 	err := application.InvokeSyncWithError(func() error {
 		var p unsafe.Pointer
-		n := C.texletPaste(&p, latexit.MaxFile)
+		n := C.texletPaste(&p, latexit.MaxFile, &plain)
 		if n < 0 {
 			return latexit.ErrLimit
 		}
@@ -33,7 +34,7 @@ func pasteFormula() ([]byte, error) {
 		data = C.GoBytes(p, n)
 		return nil
 	})
-	return data, err
+	return data, plain != 0, err
 }
 
 type formulaDrop struct {

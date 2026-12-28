@@ -20,6 +20,7 @@
     "@fluentui/web-components": "3.2.7",
     "@lezer/highlight": "^1.2.5",
     "@wailsio/runtime": "3.0.0",
+    "katex": "^0.19.4",
     "vue": "^3.2.45"
   },
   "devDependencies": {

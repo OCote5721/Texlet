@@ -33,7 +33,7 @@ var shortcuts = func() map[string]shortcutSpec {
 	return result
 }()
 
-var customKey = regexp.MustCompile(`^((shift|alt)\+)?[a-z]$`)
+var customKey = regexp.MustCompile(`^(alt\+)?(shift\+)?[a-z]$`)
 
 func (v Settings) shortcut(id string) string {
 	if key, ok := v.Shortcuts[id]; ok {

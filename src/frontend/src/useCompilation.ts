@@ -11,7 +11,7 @@ export function useCompilation(draft: Ref<Draft>, desktop: Compiler) {
   const busy = ref(false)
   const cancelling = ref(false)
   const revision = ref(0)
-  const preview = shallowRef<CompileResult & { color: string }>()
+  const preview = shallowRef<CompileResult & { color: string; body: string; mode: string }>()
   const failure = shallowRef<Pick<CompileResult, 'message' | 'section' | 'line' | 'log' | 'revision'>>()
   const stale = computed(() => !!preview.value && preview.value.revision !== revision.value)
 
@@ -38,7 +38,7 @@ export function useCompilation(draft: Ref<Draft>, desktop: Compiler) {
     try {
       const result = await desktop.Compile(request)
       if (result.cancelled || result.revision !== request.revision) return
-      if (result.image) preview.value = { ...result, color: request.color }
+      if (result.image) preview.value = { ...result, color: request.color, body: request.body, mode: request.mode }
       else if (result.revision === revision.value) failure.value = result
     } catch (e) {
       if (request.revision === revision.value) {

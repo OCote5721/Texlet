@@ -14,4 +14,6 @@ CodeMirror 6、Lezer 及相关依赖的 MIT 许可和版权声明见 [editor-lic
 
 历史预览缩略图使用 golang.org/x/image/draw v0.47.0。版权及许可见 [x-image-license.txt](src/frontend/public/x-image-license.txt)，随前端资源嵌入应用。
 
+MathML 转换使用 [KaTeX](https://github.com/KaTeX/KaTeX) v0.19.4，MIT 许可和版权声明见 [katex-license.txt](src/frontend/public/katex-license.txt)，随前端静态资源嵌入应用。SVG 转换调用本机 Poppler 的 pdftocairo，开发包未随附该程序。
+
 第三方组件采用各自许可。Go 与前端的依赖清单见 src/go.mod 和 src/frontend/package-lock.json。对外分发前，请复核所用组件的许可、声明和对应源码提供方式。

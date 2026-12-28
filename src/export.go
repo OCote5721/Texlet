@@ -29,6 +29,9 @@ func (v Settings) exportKey() (exportKey, error) {
 	if !ok {
 		return exportKey{}, errors.New("请在「设置 → 导出」选择支持的格式")
 	}
+	if format.Value == "text" || format.Value == "mathml" {
+		return exportKey{format: format, embed: format.Value == "mathml" && v.EmbedSource, opts: tex.PDFOptions{Scale: 100}}, nil
+	}
 	dpi := 0
 	if format.Bitmap {
 		dpi = v.PNGDPI
@@ -42,14 +45,20 @@ func (v Settings) exportKey() (exportKey, error) {
 	}, nil
 }
 
-func (k exportKey) prepare(ctx context.Context, a compiledPage) (preparedExport, error) {
+func (k exportKey) prepare(ctx context.Context, a compiledPage, markup string) (preparedExport, error) {
 	c := tex.Compiler{GhostscriptPath: k.gs}
 	var data []byte
 	var err error
 	switch k.format.Value {
 	case "png", "jpeg", "tiff":
 		data, err = c.ExportBitmap(ctx, a.Artifact, k.opts, k.dpi, k.format.Value)
-	case "pdf", "pdf-outlined":
+	case "svg", "eps":
+		data, err = c.ExportVector(ctx, a.Artifact, k.opts, k.format.Value)
+	case "mathml":
+		data, err = tex.MathDocument(markup)
+	case "text":
+		return preparedExport{key: k, data: []byte(a.Source.Body)}, ctx.Err()
+	case "pdf", "pdf-outlined", "rtfd":
 		data, err = c.ExportPDF(ctx, a.Artifact, k.opts)
 	default:
 		return preparedExport{}, errors.New("不支持的导出格式")
@@ -71,7 +80,9 @@ func (k exportKey) prepare(ctx context.Context, a compiledPage) (preparedExport,
 		if a.BaselineBP != nil {
 			f.Baseline = *a.BaselineBP*float64(k.opts.Scale)/100 + k.opts.Margins.Bottom
 		}
-		if k.format.Bitmap {
+		if k.format.Value == "svg" || k.format.Value == "mathml" || k.format.Value == "eps" {
+			data, err = latexit.EmbedMarkup(data, f, k.format.Value)
+		} else if k.format.Bitmap {
 			data, err = latexit.EmbedBitmap(ctx, data, f)
 		} else {
 			data, err = latexit.Embed(ctx, data, f, k.opts.Outlined, product.Version)
@@ -97,6 +108,10 @@ func (s *DesktopService) previewData(ctx context.Context, id int) ([]byte, error
 }
 
 func (s *DesktopService) previewForKey(ctx context.Context, id int, key exportKey) ([]byte, error) {
+	return s.prepareTransfer(ctx, id, key, "")
+}
+
+func (s *DesktopService) prepareTransfer(ctx context.Context, id int, key exportKey, markup string) ([]byte, error) {
 	win := caller(ctx)
 	j := &s.jobs
 	j.mu.Lock()
@@ -128,7 +143,7 @@ func (s *DesktopService) previewForKey(ctx context.Context, id int, key exportKe
 	j.mu.Unlock()
 	defer j.running.Done()
 	defer cancel()
-	out, err := key.prepare(ctx, page)
+	out, err := key.prepare(ctx, page, markup)
 	defaultKey, _ := s.Settings().exportKey()
 	j.mu.Lock()
 	defer j.mu.Unlock()
@@ -160,12 +175,15 @@ func (v Settings) transferKey(action, override string) (exportKey, error) {
 }
 
 // Only the native dialog chooses a destination. Never accept a path from JS.
-func (s *DesktopService) ExportPreview(ctx context.Context, id int, action, override string) (string, error) {
+func (s *DesktopService) ExportPreview(ctx context.Context, id int, action, override, markup string) (string, error) {
 	key, err := s.Settings().transferKey(action, override)
 	if err != nil {
 		return "", err
 	}
-	data, err := s.previewForKey(ctx, id, key)
+	if (key.format.Value == "mathml") != (markup != "") {
+		return "", errPreviewChanged
+	}
+	data, err := s.prepareTransfer(ctx, id, key, markup)
 	if err != nil {
 		return "", err
 	}
@@ -182,7 +200,9 @@ func (s *DesktopService) ExportPreview(ctx context.Context, id int, action, over
 	switch action {
 	case "save":
 		message := "导出当前预览（不含可编辑源码）"
-		if key.embed {
+		if format.Value == "text" {
+			message = "仅导出已编译的公式正文"
+		} else if key.embed {
 			message = "导出当前预览（含正文与完整导言区）"
 		}
 		path, err := s.app.Dialog.SaveFile().AttachToWindow(win).SetMessage(message).
@@ -215,6 +235,12 @@ func (format exportFormat) writeFile(path string, data []byte) error {
 	ext := filepath.Ext(path)
 	if ext != "" && !format.accepts(ext) {
 		return fmt.Errorf("请使用 %s 扩展名", format.Extension)
+	}
+	if format.Value == "rtfd" {
+		if ext == "" {
+			path += format.Extension
+		}
+		return writeRTFD(path, data)
 	}
 	f, err := os.CreateTemp(filepath.Dir(path), ".texlet-*")
 	if err != nil {

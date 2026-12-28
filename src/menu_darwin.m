@@ -71,8 +71,8 @@ int showTeXletActionMenu(void *ptr, int session, double right, double top, doubl
                     NSString *key = shortcut.length ? [shortcut componentsSeparatedByString:@"+"].lastObject : @"";
                     NSMenuItem *child = [submenu addItemWithTitle:choice[@"title"] action:@selector(choose:) keyEquivalent:key];
                     child.keyEquivalentModifierMask = NSEventModifierFlagCommand |
-                        ([shortcut hasPrefix:@"shift+"] ? NSEventModifierFlagShift : 0) |
-                        ([shortcut hasPrefix:@"alt+"] ? NSEventModifierFlagOption : 0);
+                        ([shortcut containsString:@"shift+"] ? NSEventModifierFlagShift : 0) |
+                        ([shortcut containsString:@"alt+"] ? NSEventModifierFlagOption : 0);
                     child.tag = leaf++;
                     child.target = selection;
                 }

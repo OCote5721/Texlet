@@ -3,10 +3,22 @@
 extern void texletReleaseDrop(uintptr_t);
 extern void texletDropped(uintptr_t, void *, int, char *);
 
-int texletPaste(void **bytes, int limit) {
+static NSData *formulaData(NSPasteboard *pb) {
+    for (NSString *type in @[NSPasteboardTypePDF, @"public.svg-image", @"com.adobe.encapsulated-postscript",
+                             NSPasteboardTypePNG, @"public.jpeg", NSPasteboardTypeTIFF, NSPasteboardTypeHTML]) {
+        if ([pb.types containsObject:type]) return [pb dataForType:type];
+    }
+    return nil;
+}
+
+int texletPaste(void **bytes, int limit, int *plain) {
     @autoreleasepool {
         NSPasteboard *pb = NSPasteboard.generalPasteboard;
-        NSData *data = [pb dataForType:NSPasteboardTypePDF] ?: [pb dataForType:NSPasteboardTypePNG] ?: [pb dataForType:@"public.jpeg"] ?: [pb dataForType:NSPasteboardTypeTIFF];
+        NSData *data = formulaData(pb);
+        if (!data) {
+            data = [pb dataForType:NSPasteboardTypeString];
+            *plain = 1;
+        }
         if (data.length > limit) return -1;
         if (!data.length) return 0;
         *bytes = malloc(data.length);
@@ -27,6 +39,14 @@ int texletPaste(void **bytes, int limit) {
 - (NSView *)hitTest:(NSPoint)point { return nil; }
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
     if (sender.draggingSource) return NSDragOperationNone;
+    // Don't claim ordinary rich text dragged into the source editor.
+    NSPasteboard *pb = sender.draggingPasteboard;
+    if ([pb.types containsObject:NSPasteboardTypeHTML] && ![pb.types containsObject:NSPasteboardTypeFileURL]) {
+        NSData *html = [pb dataForType:NSPasteboardTypeHTML];
+        NSData *marker = [@"<!--latexit:" dataUsingEncoding:NSUTF8StringEncoding];
+        if (html.length > self.limit || [html rangeOfData:marker options:0 range:NSMakeRange(0, html.length)].location == NSNotFound)
+            return NSDragOperationNone;
+    }
     return NSDragOperationCopy;
 }
 - (BOOL)prepareForDragOperation:(id<NSDraggingInfo>)sender { return !sender.draggingSource; }
@@ -34,7 +54,7 @@ int texletPaste(void **bytes, int limit) {
     NSPasteboard *pb = sender.draggingPasteboard;
     if (sender.draggingSource) return NO;
     if (pb.pasteboardItems.count == 1) {
-        NSData *data = [pb dataForType:NSPasteboardTypePDF] ?: [pb dataForType:NSPasteboardTypePNG] ?: [pb dataForType:@"public.jpeg"] ?: [pb dataForType:NSPasteboardTypeTIFF];
+        NSData *data = formulaData(pb);
         if (data.length) {
             texletDropped(self.handle, (void *)data.bytes, data.length > self.limit ? -1 : (int)data.length, NULL);
             return YES;
@@ -61,7 +81,7 @@ void texletRegisterDrop(void *ptr, uintptr_t handle, int limit) {
     view.handle = handle;
     view.limit = limit;
     view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    [view registerForDraggedTypes:@[NSPasteboardTypePDF, NSPasteboardTypePNG, @"public.jpeg", NSPasteboardTypeTIFF, NSPasteboardTypeFileURL]];
+    [view registerForDraggedTypes:@[NSPasteboardTypePDF, NSPasteboardTypePNG, @"public.jpeg", NSPasteboardTypeTIFF, @"public.svg-image", @"com.adobe.encapsulated-postscript", NSPasteboardTypeHTML, NSPasteboardTypeFileURL]];
     [content addSubview:view positioned:NSWindowAbove relativeTo:nil];
     [view release];
 }

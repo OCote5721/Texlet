@@ -7,10 +7,10 @@ import WarningDialog from './WarningDialog.vue'
 
 const props = defineProps<{ changes: Overrides; windows: boolean; saving: boolean; active: boolean }>()
 const emit = defineEmits<{ save: [overrides: Overrides] }>()
-const sections = { formula: '公式', preview: '文件与预览', editor: '编辑', window: '窗口' }
+const sections = { formula: '公式', preview: '文件与预览', copyFormat: '复制为', saveFormat: '导出为', editor: '编辑', window: '窗口' }
 const groups = computed(() => Object.entries(sections).map(([id, group]) => ({
   group, items: shortcuts.filter(item => item.group === id && (!item.mac || !props.windows)),
-})))
+})).filter(section => section.items.length))
 const editing = ref<Shortcut>()
 const choice = ref('')
 const error = ref('')
@@ -155,7 +155,7 @@ h3 { margin:16px 10px 6px; font-weight:500; font-size:12px; color:var(--muted); 
 .hint:not(.error), kbd, .key.empty:not(.recording) { color:var(--muted); }
 kbd, .key { flex:none; width:88px; text-align:center; font:500 12px system-ui; }
 .key { height:24px; padding:0 4px; }
-[data-platform='windows'] :is(kbd, .key) { width:112px; }
+[data-platform='windows'] :is(kbd, .key) { width:132px; }
 .shortcuts .key.recording { background:var(--input); border-color:var(--accent); outline:none; }
 .shortcuts .key[aria-invalid=true] { border-color:var(--error-text); }
 .shortcuts .picker .clear {

@@ -35,7 +35,8 @@ test('compile binding can move, keeping Enter, and restoring defaults releases t
     }
     for (const spec of shortcuts.filter(s => s.editable)) {
       const key = binding(spec, {})
-      assert.equal(press(key.at(-1),{},mac,{shiftKey:key.startsWith('shift+'),altKey:key.startsWith('alt+')}), spec.mac && !mac ? undefined : spec.id)
+      if (!key) continue
+      assert.equal(press(key.at(-1),{},mac,{shiftKey:key.includes('shift+'),altKey:key.startsWith('alt+')}), spec.mac && !mac ? undefined : spec.id)
     }
   }
 })
@@ -114,9 +115,27 @@ test('both format submenus dispatch one-shot actions without shifting the other 
   assert.equal(make(true,true,{copy:''}).items[0].choices[0].shortcut,'')
   assert.equal(make(true,true,{copy:'b'}).items[0].choices[0].shortcut,'b')
   for (const f of run) f()
-  const options = ['', 'pdf-outlined', 'pdf', 'png', 'jpeg', 'tiff']
+  const options = ['', 'pdf-outlined', 'pdf', 'png', 'jpeg', 'tiff', 'svg', 'eps', 'text', 'mathml', 'rtfd']
   assert.deepEqual(log, [...options.map(id=>['copy',id]), ...options.map(id=>['save',id]), true,false,'duplicate','history'])
   assert.equal(make(false,true).items[0].title,'导出为')
   assert.equal(make(true,false).items[0].title,'粘贴公式')
   assert.equal(make(false,false).items[0].title,'打开公式…')
+})
+
+test('per-format bindings stay independent from the default and the submenu follows overrides', () => {
+  const flags = { altKey:true, shiftKey:true, code:'KeyC' }
+  assert.equal(press('Ç',{},true,flags),'copy:pdf-outlined')
+  assert.equal(press('S',{},true,{...flags,code:'KeyS'}),'save:pdf-outlined')
+  assert.equal(press('S',{},false,{...flags,code:'KeyS'}),'save:pdf-outlined')
+  assert.equal(press('C',{},false,flags),undefined)
+  assert.equal(recordedShortcut('save:svg','s',true,true,{},true).error,'已用于「导出为PDF（轮廓字体）」')
+  const changes = {'copy:pdf-outlined':'','copy:svg':'alt+shift+c','save:mathml':'b'}
+  assert.equal(press('Ç',changes,true,flags),'copy:svg')
+  assert.equal(press('b',changes,true),'save:mathml')
+  assert.equal(formatShortcut('alt+shift+s',true),'⌘⌥⇧S')
+  const groups = previewMenu(true,true,'jpeg',changes).items
+  assert.equal(groups[0].choices[0].shortcut,'alt+c')
+  assert.equal(groups[0].choices[1].shortcut,'')
+  assert.equal(groups[0].choices.find(item=>item.title==='SVG').shortcut,'alt+shift+c')
+  assert.equal(groups[1].choices.find(item=>item.title.startsWith('MathML')).shortcut,'b')
 })

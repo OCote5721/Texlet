@@ -64,3 +64,36 @@ func TestImportFile(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestTextAndAttachmentIsolation(t *testing.T) {
+	s := &DesktopService{prefs: defaults()}
+	for _, bad := range []string{"  ", "a\x00b", "\xff"} {
+		if _, err := s.decodeFormula(t.Context(), []byte(bad), true); err == nil {
+			t.Fatal("invalid body")
+		}
+	}
+	if _, err := s.decodeFormula(t.Context(), []byte("x^2"), false); err == nil {
+		t.Fatal("silently treated document as source")
+	}
+	path := filepath.Join(t.TempDir(), "test.rtfd")
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(t.TempDir(), "other.pdf")
+	if err := os.WriteFile(src, []byte("private"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(src, filepath.Join(path, "file.pdf")); err == nil {
+		if _, err = readFormulaFile(path); err == nil {
+			t.Fatal("followed attachment symlink")
+		}
+	}
+	for _, name := range []string{"first.pdf", "second.pdf"} {
+		if err := os.WriteFile(filepath.Join(path, name), []byte("data"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := readFormulaFile(path); err == nil {
+		t.Fatal("accepted ambiguous attachment")
+	}
+}

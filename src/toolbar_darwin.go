@@ -67,10 +67,11 @@ func setHistoryKey(w *application.WebviewWindow, key string) {
 		letter = C.char(strings.ToUpper(key)[len(key)-1])
 	}
 	modifier := 0
-	if strings.HasPrefix(key, "shift+") {
+	if strings.Contains(key, "shift+") {
 		modifier = 1
-	} else if strings.HasPrefix(key, "alt+") {
-		modifier = 2
+	}
+	if strings.Contains(key, "alt+") {
+		modifier |= 2
 	}
 	C.teXletHistoryKey(w.NativeWindow(), C.int(modifier), letter)
 }

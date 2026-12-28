@@ -53,6 +53,8 @@ async function duplicate() {
   } catch (err) { historyError(String(err)) }
 }
 function command(action: string) {
+  const [kind, format] = action.split(':')
+  if (format && (kind === 'copy' || kind === 'save')) return void preview.value?.transfer(kind, format)
   switch (action) {
     case 'duplicate': void duplicate(); break
     case 'history': void DesktopService.OpenHistory(); break

@@ -82,7 +82,7 @@ func TestExportPreferences(t *testing.T) {
 	for _, tc := range []struct {
 		format string
 		scale  int
-	}{{"svg", 100}, {"pdf", 0}, {"png", 1001}} {
+	}{{"bogus", 100}, {"pdf", 0}, {"png", 1001}} {
 		bad := want
 		bad.ExportScale, bad.ExportFormat = tc.scale, tc.format
 		if writeSettings(dir, bad) == nil {

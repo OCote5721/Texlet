@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Events } from '@wailsio/runtime'
 import { fitPercent, previewPaper } from '../zoom'
 import { previewMenu, type TransferAction } from '../previewMenu'
+import { mathMarkup } from '../mathml'
 import formats from '../formats.json'
 import PreviewZoom from './PreviewZoom.vue'
 import ActionMenu from './ActionMenu.vue'
@@ -11,7 +12,7 @@ const props = defineProps<{
   imported: boolean
   mac: boolean
   settings: Settings
-  result?: CompileResult & { color: string }
+  result?: CompileResult & { color: string; body: string; mode: string }
   stale: boolean
   failure?: Pick<CompileResult, 'message' | 'section' | 'line' | 'log'>
 }>()
@@ -88,7 +89,10 @@ async function transfer(action: TransferAction, override = '') {
   if (!props.result) return inform('请先编译公式', true)
   transferring.value = true
   try {
-    const message = await DesktopService.ExportPreview(props.result.resultID, action, override)
+    const { resultID, body, mode } = props.result
+    const format = override || props.settings.exportFormat
+    const markup = format === 'mathml' ? await mathMarkup(body, mode) : ''
+    const message = await DesktopService.ExportPreview(resultID, action, override, markup)
     if (message) inform(message)
   } catch (err) {
     inform(err instanceof Error ? err.message : String(err), true)

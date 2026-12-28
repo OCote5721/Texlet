@@ -18,7 +18,8 @@ export function previewMenu(mac: boolean, ready: boolean, current: string, chang
     const choices = [{ title: '默认格式 · ' + label, divider: false, shortcut }]
     run.push(() => transfer(action, ''))
     for (const f of formats) {
-      choices.push({ title: f.label, divider: choices.length === 1, shortcut: '' })
+      const item = shortcuts.find(item => item.id === action + ':' + f.value)!
+      choices.push({ title: f.label, divider: choices.length === 1, shortcut: binding(item, changes) })
       run.push(() => transfer(action, f.value))
     }
     items.push({ title, icon, choices, divider: false, disabled: false })

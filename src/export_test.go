@@ -90,7 +90,7 @@ func TestFormatRouting(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "公式")
 	v := defaults()
-	if len(formats) != 5 {
+	if len(formats) != 10 {
 		t.Fatal(formats)
 	}
 	for _, id := range []string{"pdf", "pdf-outlined", "png", "jpeg", "tiff"} {
@@ -289,5 +289,83 @@ func TestOneShotBitmapsLocal(t *testing.T) {
 	}
 	if cached := s.jobs.sessions[w].output; cached.key != cache.key || !bytes.Equal(cached.data, cache.data) {
 		t.Fatal("one-shot replaced drag cache")
+	}
+}
+
+func TestAdditionalFormatsLocal(t *testing.T) {
+	if os.Getenv("TEXLET_TEST_COMPILE") != "1" {
+		t.Skip("requires XeLaTeX and Ghostscript")
+	}
+	s := &DesktopService{prefs: defaults()}
+	defer s.jobs.shutdown()
+	ctx, w := editorForTest(t, s)
+	req := CompileRequest{Revision: 1, Body: "E=mc^2\n% α 中文 𝛑", Preamble: defaultPreamble, Mode: "Display", Size: 22.5, Color: "#336699"}
+	r := s.Compile(ctx, req)
+	if r.Image == "" {
+		t.Fatal(r.Message, r.Log)
+	}
+	cache := s.jobs.sessions[w].output
+	for _, format := range []string{"svg", "eps", "mathml", "text", "rtfd"} {
+		t.Run(format, func(t *testing.T) {
+			if format == "svg" && os.Getenv("TEXLET_TEST_SVG") != "1" {
+				t.Skip("set TEXLET_TEST_SVG=1 for Poppler")
+			}
+			for _, embed := range []bool{false, true} {
+				v := s.Settings()
+				v.EmbedSource = embed
+				v.ExportScale = 125
+				v.Margins = tex.Margins{Left: 7, Right: 1, Top: 6, Bottom: 4}
+				key, err := v.transferKey("save", format)
+				if err != nil {
+					t.Fatal(err)
+				}
+				markup := ""
+				if format == "mathml" {
+					markup = "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mi>E</mi></math>"
+				}
+				data, err := s.prepareTransfer(ctx, r.ResultID, key, markup)
+				if err != nil {
+					t.Fatal(err)
+				}
+				path := filepath.Join(t.TempDir(), "输出"+key.format.Extension)
+				if err = key.format.writeFile(path, data); err != nil {
+					t.Fatal(err)
+				}
+				b, err := readFormulaFile(path)
+				if err != nil || !bytes.Equal(b, data) {
+					t.Fatal("file mismatch", err)
+				}
+				got, err := s.decodeFormula(ctx, b, format == "text")
+				switch format {
+				case "text":
+					if err != nil || string(b) != req.Body || got.Body != req.Body || got.Size != v.DefaultSize {
+						t.Fatal("plain text", got, err)
+					}
+					continue
+				case "rtfd":
+					if !bytes.HasPrefix(b, []byte("%PDF-")) || key.format.writeFile(path, b) == nil {
+						t.Fatal("package")
+					}
+				case "svg":
+					if !bytes.Contains(b, []byte("<path")) || bytes.Contains(b, []byte("<text")) {
+						t.Fatal("SVG paths")
+					}
+				case "eps":
+					if !bytes.HasPrefix(b, []byte("%!PS-Adobe")) || !bytes.Contains(b, []byte("%%HiResBoundingBox: 0 0 ")) {
+						t.Fatal("EPS bounds")
+					}
+				}
+				if !embed {
+					if !errors.Is(err, latexit.ErrMissing) {
+						t.Fatal("unexpected metadata", err)
+					}
+				} else if err != nil || got.Body != req.Body || got.Preamble != req.Preamble || got.Mode != req.Mode || got.Size != req.Size || got.Color != req.Color || got.FormulaID != s.jobs.sessions[w].latest.formulaID {
+					t.Fatal(got, err)
+				}
+				if !reflect.DeepEqual(cache, s.jobs.sessions[w].output) {
+					t.Fatal("default cache changed")
+				}
+			}
+		})
 	}
 }

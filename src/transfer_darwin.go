@@ -4,7 +4,7 @@ package main
 #include <stdlib.h>
 #include <stdint.h>
 int texletCopy(const void *data, size_t len, const char *uti, const char *board);
-int texletDrag(void *window, const void *data, size_t len, const char *uti, uintptr_t token);
+int texletDrag(void *window, const void *data, size_t len, const char *uti, const char *filename, uintptr_t token);
 */
 import "C"
 
@@ -43,8 +43,10 @@ func (format exportFormat) drag(win *application.WebviewWindow, data []byte, com
 	return application.InvokeSyncWithError(func() error {
 		uti := C.CString(format.UTI)
 		defer C.free(unsafe.Pointer(uti))
+		filename := C.CString("TeXlet" + format.Extension)
+		defer C.free(unsafe.Pointer(filename))
 		handle := cgo.NewHandle(completed)
-		if C.texletDrag(win.NativeWindow(), unsafe.Pointer(unsafe.SliceData(data)), C.size_t(len(data)), uti, C.uintptr_t(handle)) == 0 {
+		if C.texletDrag(win.NativeWindow(), unsafe.Pointer(unsafe.SliceData(data)), C.size_t(len(data)), uti, filename, C.uintptr_t(handle)) == 0 {
 			handle.Delete()
 			return errors.New("未能开始拖出，请按住鼠标重试或使用复制")
 		}

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -175,6 +176,12 @@ func main() {
 		addCommand := func(menu *application.Menu, command string) {
 			spec := shortcuts[command]
 			label := spec.Label
+			if action, format, ok := strings.Cut(command, ":"); ok {
+				label = formats[format].Label
+				if action == "save" {
+					label += "…"
+				}
+			}
 			if command == "open" || command == "save" || command == "history" {
 				label += "…"
 			}
@@ -201,6 +208,12 @@ func main() {
 		addCommand(edit, "compile")
 		addCommand(edit, "copy")
 		addCommand(edit, "paste-pdf")
+		saveAs := file.AddSubmenu("导出为")
+		copyAs := edit.AddSubmenu("复制为")
+		for _, f := range formatList {
+			addCommand(saveAs, "save:"+f.Value)
+			addCommand(copyAs, "copy:"+f.Value)
+		}
 		addCommand(view, "history")
 		addCommand(view, "preamble")
 		view.AddSeparator()

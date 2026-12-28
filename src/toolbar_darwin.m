@@ -132,7 +132,7 @@ void teXletHistoryKey(void *ptr, int modifier, char key) {
     NSWindow *window = (NSWindow *)ptr;
     for (NSTitlebarAccessoryViewController *item in window.titlebarAccessoryViewControllers) {
         if ([item isKindOfClass:TeXletTitlebar.class]) {
-            ((TeXletTitlebar *)item).history.toolTip = !key ? @"历史记录" : [NSString stringWithFormat:@"历史记录  ⌘%@%c", modifier==2 ? @"⌥" : modifier==1 ? @"⇧" : @"", key];
+            ((TeXletTitlebar *)item).history.toolTip = !key ? @"历史记录" : [NSString stringWithFormat:@"历史记录  ⌘%@%c", modifier==3 ? @"⌥⇧" : modifier==2 ? @"⌥" : modifier==1 ? @"⇧" : @"", key];
         }
     }
 }

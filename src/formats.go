@@ -16,13 +16,17 @@ type exportFormat struct {
 //go:embed frontend/src/formats.json
 var formatJSON []byte
 
-var formats = func() map[string]exportFormat {
+var formatList = func() []exportFormat {
 	var list []exportFormat
 	if err := json.Unmarshal(formatJSON, &list); err != nil {
 		panic(err)
 	}
-	result := make(map[string]exportFormat, len(list))
-	for _, f := range list {
+	return list
+}()
+
+var formats = func() map[string]exportFormat {
+	result := make(map[string]exportFormat, len(formatList))
+	for _, f := range formatList {
 		result[f.Value] = f
 	}
 	return result

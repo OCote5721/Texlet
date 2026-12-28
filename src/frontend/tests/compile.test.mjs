@@ -35,6 +35,7 @@ test('explicit submit captures a snapshot and stale previews survive errors', as
   e.finish({ message: 'error', line: 1, section: '正文' })
   await bad
   assert.equal(e.preview.value.image, 'first')
+  assert.equal(e.preview.value.body, 'x^3')
   assert.equal(e.failure.value.line, 1)
   e.edit({ preamble: 'fixed' })
   assert.equal(e.failure.value, undefined)
@@ -61,4 +62,17 @@ test('cancellation and late diagnostics stay local to their window and revision'
   a.finish({ image: 'wrong revision', revision: 123 })
   await other
   assert.equal(a.preview.value, undefined)
+})
+
+import { mathMarkup } from '../src/mathml.ts'
+test('MathML conversion uses presentation markup only and fails on unknown macros', async () => {
+  for (const [mode, body, tag] of [['Display','\\frac{1}{2}','mfrac'],['Align','x&=y\\\\a&=b','mtable'],
+    ['Inline','x^2','msup'],['Text','\\[\\sqrt{x}\\]','msqrt'],['Text','hello $x$','mtext']]) {
+    const markup = await mathMarkup(body + (mode==='Display' ? ' % private' : ''),mode)
+    assert.match(markup,new RegExp('<'+tag+'[ >]'))
+    assert.equal(markup.includes('display="block"'),mode!=='Inline')
+    assert.doesNotMatch(markup,/annotation|private|<span/)
+  }
+  await assert.rejects(mathMarkup('\\myCustomMacro{x}','Display'),/MathML/)
+  await assert.rejects(mathMarkup('\\href{https://example.org}{x}','Display'),/MathML/)
 })

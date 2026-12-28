@@ -33,7 +33,7 @@ func Read(ctx context.Context, data []byte) (out Formula, err error) {
 		return readPNG(ctx, data)
 	}
 	if !bytes.HasPrefix(data, []byte("%PDF-")) {
-		return Formula{}, ErrPDF
+		return readMarkup(data)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()

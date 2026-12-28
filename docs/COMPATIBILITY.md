@@ -1,10 +1,17 @@
 # LaTeXiT 兼容性研究
 
-**状态** Build 22 已验证 PDF、PNG、JPEG 和 TIFF 的 TeXlet 自读与 LaTeXiT 2.16.6 组件互读。用户反馈在 Mac 上的 PDF 经 PowerPoint 往返可保留信息。具体 Office 版本、保存重开步骤与各插入路径未分别核实。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
+**状态** Build 23 已验证 PDF、PNG、JPEG、TIFF、SVG 和 MathML 的 TeXlet 自读与 LaTeXiT 2.16.6 组件互读。用户反馈在 Mac 上的 PDF 经 PowerPoint 往返可保留信息。具体 Office 版本、保存重开步骤与各插入路径未分别核实。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
 
 ## 参考版本
 
 以 [LaTeXiT 官方下载页](https://www.chachatelier.fr/latexit/latexit-downloads.php?lang=en) 的 2.16.6 源码为基准。压缩包 SHA-256 为 `056a3790ec3944b3848664bf6bfff7fb29d03ef10fffa3780382dec26ca82797`。本地可将解压后的源码目录放在 `references/LaTeXiT-2.16.6/`。该目录由 Git 忽略，正常构建无需下载。
+
+## Build 23 · SVG、EPS、正文、MathML 与 RTFD
+
+- **参照 LaTeXiT 2.16.6。** `LaTeXProcessor.m` 2478–2527、2761–2793、2880–2903 涵盖 EPS 转换、文本选项以及 SVG 和 MathML 注释。`LatexitEquation.m` 1840–1879、2935–2982 处理两种注释和 RTFD 附件。TeXlet 文本仅输出正文，RTFD 以 PDF 自然尺寸插入，未复刻富文本基线偏移。
+- **TeXlet 自读。** macOS ARM64，XeLaTeX 编译后逐项检查开关嵌入、导出文件和回读结果。SVG 为路径，EPS 的源数据放在私有 DSC 注释中。导入只读注释，不执行 PostScript。MathML 使用 HTML 中的 blockquote 和 math，移除 KaTeX 自带的 TeX 注解。纯文本按 UTF-8 正文打开。RTFD 仅取单份普通 PDF 附件。导入均需手动编译。
+- **原版组件互读。** 本机 LaTeXiT 2.16.6 的 CreateEquations.action 从 TeXlet SVG 和 HTML 中读出多行正文、Unicode 注释、导言区、Display、22.5 pt 和前景色。反向用原版组件从 PDF 提取元数据，再由 annotateData 写入无注释 SVG 和 HTML，TeXlet 读回两份样本的公式、导言区、22.5 pt 和 #336699。未验证原版对 EPS、RTFD、纯文本的回读。
+- **macOS 与 PowerPoint。** AppKit 读出了 RTFD 包和专用剪贴板富文本中的原始 PDF。五种新增格式通过独立剪贴板检查。TeXlet 从 RTFD 剪贴板的 PDF 副本回读，不解档第三方独立的扁平 RTFD。尚未实测新格式的跨应用拖放和 PowerPoint 往返。
 
 ## Build 22 · JPEG、TIFF 与单次格式选择
 

@@ -7,7 +7,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
-func pasteFormula() ([]byte, error) { return nil, errChooseFormula }
+func pasteFormula() ([]byte, bool, error) { return nil, false, errChooseFormula }
 func (s *DesktopService) registerFormulaDrop(win *application.WebviewWindow) {
 	win.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
 		files := e.Context().DroppedFiles()

@@ -24,6 +24,7 @@ const section=defineModel<string>('section',{required:true})
 const themes=[{value:'system',label:'跟随系统'},{value:'light',label:'浅色'},{value:'dark',label:'深色'}]
 const editorModes = [{value:'auto',label:'跟随应用'}, {value:'light',label:'浅色'}, {value:'dark',label:'深色'}]
 const modeOptions = ['Auto', ...modes].map(value => ({ value, label: value }))
+const graphical = computed(() => !['text', 'mathml'].includes(props.settings.exportFormat))
 const formatOptions = formats.map(({ value, label }) => ({
   value, label: value === 'pdf-outlined' ? label + ' (Recommended)' : label,
 }))
@@ -246,18 +247,18 @@ onUnmounted(() => {
                 <SelectMenu :model-value="settings.exportFormat" :options="formatOptions" aria-label="默认格式" :disabled="saving"
                   @update:model-value="$emit('save',{...settings,exportFormat:$event})"/>
               </div>
-              <SettingNumber label="导出比例（%）" :model-value="settings.exportScale" :min="1" :max="1000"
+              <SettingNumber v-if="graphical" label="导出比例（%）" :model-value="settings.exportScale" :min="1" :max="1000"
                 :active="section===key" :disabled="saving" @update:model-value="$emit('save',{...settings,exportScale:$event})"/>
               <SettingNumber v-if="formats.find(f => f.value === settings.exportFormat)?.bitmap" label="分辨率（dpi）" :model-value="settings.pngDpi"
                 :min="72" :max="1200" :active="section===key" :disabled="saving"
                 @update:model-value="$emit('save',{...settings,pngDpi:$event})"/>
-              <ToggleRow label="嵌入可编辑源码" :fluent="fluent" :model-value="settings.embedSource"
+              <ToggleRow v-if="settings.exportFormat!=='text'" label="嵌入可编辑源码" :fluent="fluent" :model-value="settings.embedSource"
                 :disabled="saving" @update:model-value="$emit('save',{...settings,embedSource:$event})"/>
-              <ToggleRow v-if="settings.exportFormat!=='jpeg'" label="添加白色背景" :fluent="fluent" :model-value="settings.includeBackground"
+              <ToggleRow v-if="graphical && settings.exportFormat!=='jpeg'" label="添加白色背景" :fluent="fluent" :model-value="settings.includeBackground"
                 :disabled="saving" @update:model-value="$emit('save',{...settings,includeBackground:$event})"/>
             </div>
-            <h2>额外留白（pt）</h2>
-            <div class="settings-group">
+            <h2 v-if="graphical">额外留白（pt）</h2>
+            <div v-if="graphical" class="settings-group">
               <SettingNumber v-for="side in sides" :key="side.key" :label="side.label"
                 :model-value="settings.margins[side.key]" :min="0" :max="144" :step-size="0.5"
                 :active="section===key" :disabled="saving"

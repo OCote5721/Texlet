@@ -187,8 +187,8 @@ func (s *DesktopService) Compile(ctx context.Context, req CompileRequest) (resul
 		// Prepare the default transfer before the first mouse drag. An export
 		// failure must not prevent previewing a valid typeset page.
 		display := artifact.Artifact
-		if key, e := prefs.exportKey(); e == nil {
-			if ready, e := key.prepare(ctx, artifact); e == nil {
+		if key, e := prefs.exportKey(); e == nil && key.format.Value != "mathml" {
+			if ready, e := key.prepare(ctx, artifact, ""); e == nil {
 				output = ready
 				if key.format.Extension == ".pdf" && key.opts.PreservesPage() {
 					display.PDF = output.data

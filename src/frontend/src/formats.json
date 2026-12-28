@@ -3,5 +3,10 @@
   {"value":"pdf","label":"PDF","extension":".pdf","name":"PDF","uti":"com.adobe.pdf"},
   {"value":"png","label":"PNG","extension":".png","name":"PNG","uti":"public.png","bitmap":true},
   {"value":"jpeg","label":"JPEG","extension":".jpg","alias":".jpeg","name":"JPEG","uti":"public.jpeg","bitmap":true},
-  {"value":"tiff","label":"TIFF","extension":".tiff","alias":".tif","name":"TIFF","uti":"public.tiff","bitmap":true}
+  {"value":"tiff","label":"TIFF","extension":".tiff","alias":".tif","name":"TIFF","uti":"public.tiff","bitmap":true},
+  {"value":"svg","label":"SVG","extension":".svg","name":"SVG","uti":"public.svg-image"},
+  {"value":"eps","label":"EPS","extension":".eps","name":"EPS","uti":"com.adobe.encapsulated-postscript"},
+  {"value":"text","label":"纯文本（LaTeX 正文）","extension":".tex","alias":".txt","name":"LaTeX","uti":"public.utf8-plain-text"},
+  {"value":"mathml","label":"MathML（HTML）","extension":".html","alias":".htm","name":"MathML","uti":"public.html"},
+  {"value":"rtfd","label":"RTFD","extension":".rtfd","name":"RTFD","uti":"com.apple.flat-rtfd"}
 ]
