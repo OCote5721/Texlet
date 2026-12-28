@@ -4,7 +4,7 @@
 extern void texletSettingsSelected(uintptr_t handle, int index);
 extern void texletReleaseSettings(uintptr_t handle);
 
-extern void texletShortcutPressed(uintptr_t handle, int session, const char *key, int shift);
+extern void texletShortcutPressed(uintptr_t handle, int session, const char *key, int shift, int option);
 static char settingsBarKey;
 
 @interface TeXletSettingsBar : NSObject<NSToolbarDelegate>
@@ -114,10 +114,10 @@ int texletRecordShortcut(void *ptr, int session) {
                 !(flags & NSEventModifierFlagCommand)) return event;
             if (!event.isARepeat) {
                 NSString *key = event.charactersIgnoringModifiers.lowercaseString;
-                if (flags & (NSEventModifierFlagOption | NSEventModifierFlagControl) || key.length != 1)
+                if (flags & NSEventModifierFlagControl || key.length != 1)
                     key = @"";
                 else if (event.keyCode == 36 || event.keyCode == 76) key = @"Enter";
-                texletShortcutPressed(handle, session, key.UTF8String, !!(flags & NSEventModifierFlagShift));
+                texletShortcutPressed(handle, session, key.UTF8String, !!(flags & NSEventModifierFlagShift), !!(flags & NSEventModifierFlagOption));
             }
             return nil;
         }];

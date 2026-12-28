@@ -16,11 +16,11 @@ func previewDPI(w, h float64) int {
 	return int(math.Floor(72 * scale))
 }
 
-type pngBuffer []byte
+type bitmapBuffer []byte
 
-func (b *pngBuffer) Write(p []byte) (int, error) {
+func (b *bitmapBuffer) Write(p []byte) (int, error) {
 	if len(p) > (20<<20)-len(*b) {
-		return 0, errors.New("PNG 超过 20 MiB，请减小字号或分辨率")
+		return 0, errors.New("位图超过 20 MiB，请减小字号或分辨率")
 	}
 	*b = append(*b, p...)
 	return len(p), nil
@@ -42,7 +42,7 @@ func (c Compiler) Preview(ctx context.Context, a Artifact) ([]byte, string, erro
 // the preview's adaptive DPI. Never silently downsample a requested export.
 func (c Compiler) ExportPNG(ctx context.Context, a Artifact, opts PDFOptions, dpi int) ([]byte, error) {
 	if dpi < 72 || dpi > 1200 {
-		return nil, errors.New("PNG 分辨率应为 72 到 1200 dpi")
+		return nil, errors.New("位图分辨率应为 72 到 1200 dpi")
 	}
 	m := opts.Margins
 	pixels := func(bp, margin float64) float64 {
@@ -50,10 +50,10 @@ func (c Compiler) ExportPNG(ctx context.Context, a Artifact, opts PDFOptions, dp
 	}
 	w, h := pixels(a.WidthBP, m.Left+m.Right), pixels(a.HeightBP, m.Top+m.Bottom)
 	if !(w >= 1 && h >= 1) {
-		return nil, errors.New("PNG 尺寸不足 1 像素，请提高导出比例或分辨率")
+		return nil, errors.New("位图尺寸不足 1 像素，请提高导出比例或分辨率")
 	}
 	if w > 8192 || h > 8192 || w*h > 16<<20 {
-		return nil, errors.New("PNG 尺寸过大，请降低导出比例或分辨率")
+		return nil, errors.New("位图尺寸过大，请降低导出比例或分辨率")
 	}
 	opts.Outlined = false
 	pdf, err := c.ExportPDF(ctx, a, opts)
@@ -73,7 +73,7 @@ func (c Compiler) ExportPNG(ctx context.Context, a Artifact, opts PDFOptions, dp
 }
 
 func renderPNG(ctx context.Context, path string, pdf []byte, dpi int, device string, maxPixels int) ([]byte, string, error) {
-	var out pngBuffer
+	var out bitmapBuffer
 	log, err := runGS(ctx, path, pdf, &out, "-sDEVICE="+device, "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4", "-dFirstPage=1", "-dLastPage=1",
 		fmt.Sprintf("-r%d", dpi), "-sstdout=%stderr", "-sOutputFile=%stdout", "-f", "-")
 	if err != nil {

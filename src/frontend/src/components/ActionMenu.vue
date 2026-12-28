@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import type { MenuChoice } from '../previewMenu'
+import { formatShortcut } from '../shortcuts'
 import { trashPath } from './actionIcons'
 import { claimFlyout, releaseFlyout } from './flyout'
-type MenuItem = { title: string, icon: string, disabled?: boolean, divider?: boolean, destructive?: boolean }
+type MenuItem = { title: string, icon: string, disabled?: boolean, divider?: boolean, destructive?: boolean, choices?: MenuChoice[], shortcut?: string }
 
 const props = defineProps<{ anchor: HTMLElement, point?: { x: number; y: number }, items: MenuItem[] }>()
 const emit = defineEmits<{ choose: [index: number], close: [] }>()
 const panel = ref<HTMLDivElement>()
 const icons: Record<string, string> = {
+  back: 'M15 5l-7 7 7 7',
   'info.circle': 'M12 22a10 10 0 1 1 0-20 10 10 0 1 1 0 20 M12 11v6 M12 7v.5',
   toolbox: 'M3 7h18v13H3zM8 7V4h8v3M3 12h18M9 11v3h6v-3',
   quit: 'M12 2v10M6 5a9 9 0 1 0 12 0',
@@ -25,6 +28,33 @@ const icons: Record<string, string> = {
   copy: 'M9 9h10v11H9zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
 }
 
+// The narrow WebView uses a second level in the same flyout, so even a
+// minimum-size window can display long labels without clipping a side panel.
+const parent = ref(-1)
+const rows = computed<MenuItem[]>(() => {
+  const group = props.items[parent.value]
+  if (!group?.choices) return props.items
+  return [{ title: group.title, icon: 'back' }, ...group.choices.map(c => ({ ...c, icon: '' }))]
+})
+function offset(index: number) {
+  return props.items.slice(0, index).reduce((n, row) => n + (row.choices?.length || 1), 0)
+}
+async function level(index: number) {
+  const focus = index < 0 ? parent.value : 1
+  parent.value = index
+  await nextTick()
+  if (!panel.value) return
+  position()
+  panel.value.querySelectorAll('button')[focus]?.focus()
+}
+function choose(index: number) {
+  if (parent.value >= 0) {
+    if (!index) return level(-1)
+    return emit('choose', offset(parent.value) + index - 1)
+  }
+  if (props.items[index].choices) return level(index)
+  emit('choose', offset(index))
+}
 function close() { emit('close') }
 // Keep keyboard navigation inside the menu when a live update disables the
 // focused command. Don't transfer Enter to a different (possibly destructive) item.
@@ -41,6 +71,19 @@ function outside(event: PointerEvent) {
   if (!panel.value?.contains(node) && (props.point || !props.anchor.contains(node))) close()
 }
 function keyboard(event: KeyboardEvent) {
+  if (parent.value >= 0 && ['ArrowLeft','Escape'].includes(event.key)) {
+    event.preventDefault()
+    void level(-1)
+    return
+  }
+  if (event.key === 'ArrowRight' && parent.value < 0) {
+    const index = Array.from(panel.value!.querySelectorAll('button')).findIndex(b => b === document.activeElement)
+    if (props.items[index]?.choices) {
+      event.preventDefault()
+      void level(index)
+    }
+    return
+  }
   if (event.key === 'Tab' || event.key === 'Escape') {
     props.anchor.focus({ preventScroll: true })
     close()
@@ -56,9 +99,9 @@ function keyboard(event: KeyboardEvent) {
   buttons[next].focus()
 }
 
-onMounted(() => {
-  claimFlyout(close)
+function position() {
   const el = panel.value!
+  el.style.maxHeight = ''
   const bounds = props.point
     ? { top: props.point.y, bottom: props.point.y, right: props.point.x + el.offsetWidth }
     : props.anchor.getBoundingClientRect()
@@ -68,6 +111,11 @@ onMounted(() => {
   el.style.maxHeight = Math.max(80, Math.min(340, up ? above : below)) + 'px'
   el.style.left = Math.max(6, Math.min(bounds.right - el.offsetWidth, window.innerWidth - el.offsetWidth - 6)) + 'px'
   el.style.top = Math.max(6, Math.min(up ? bounds.top - el.offsetHeight - 5 : bounds.bottom + 5, window.innerHeight - el.offsetHeight - 6)) + 'px'
+}
+onMounted(() => {
+  claimFlyout(close)
+  position()
+  const el = panel.value!
   const first = el.querySelector<HTMLButtonElement>('button:enabled') ?? el
   first.focus({ preventScroll: true })
   document.addEventListener('pointerdown', outside, true)
@@ -84,12 +132,14 @@ onUnmounted(() => {
 
 <template>
   <div ref="panel" role="menu" class="action-menu" tabindex="-1" :aria-label="anchor.title" @click.stop @keydown="keyboard">
-    <template v-for="(item, index) in items" :key="index">
+    <template v-for="(item, index) in rows" :key="parent + '-' + index">
       <hr v-if="item.divider" />
       <button role="menuitem" tabindex="-1" :disabled="item.disabled" :title="item.title"
-        :class="{ destructive: item.destructive }" @click="emit('choose', index)">
-        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[item.icon]" /></svg>
+        :class="{ destructive: item.destructive }" :aria-haspopup="item.choices ? 'menu' : undefined" @click="choose(index)">
+        <svg v-if="item.icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[item.icon]" /></svg>
         <span>{{ item.title }}</span>
+        <svg v-if="item.choices" class="trailing" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        <small v-if="item.shortcut" class="trailing">{{ formatShortcut(item.shortcut, !!anchor.closest('[data-platform=darwin]')) }}</small>
       </button>
     </template>
   </div>
@@ -131,6 +181,7 @@ button {
   font-size: 13px;
 }
 svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linejoin: round; stroke-linecap: round; }
+.trailing { margin-left:auto; flex:none; }
 span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .destructive { color: var(--danger); }
 button:hover:not(:disabled), button:focus-visible { background: var(--accent); color: white; outline: none; }

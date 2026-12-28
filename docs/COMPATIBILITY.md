@@ -1,10 +1,17 @@
 # LaTeXiT 兼容性研究
 
-**状态** Build 21 已验证 PDF 和 PNG 的 TeXlet 自读与 LaTeXiT 2.16.6 组件互读。用户反馈在 Mac 上的 PDF 经 PowerPoint 往返可保留信息。具体 Office 版本、保存重开步骤与各插入路径未分别核实。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
+**状态** Build 22 已验证 PDF、PNG、JPEG 和 TIFF 的 TeXlet 自读与 LaTeXiT 2.16.6 组件互读。用户反馈在 Mac 上的 PDF 经 PowerPoint 往返可保留信息。具体 Office 版本、保存重开步骤与各插入路径未分别核实。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
 
 ## 参考版本
 
 以 [LaTeXiT 官方下载页](https://www.chachatelier.fr/latexit/latexit-downloads.php?lang=en) 的 2.16.6 源码为基准。压缩包 SHA-256 为 `056a3790ec3944b3848664bf6bfff7fb29d03ef10fffa3780382dec26ca82797`。本地可将解压后的源码目录放在 `references/LaTeXiT-2.16.6/`。该目录由 Git 忽略，正常构建无需下载。
+
+## Build 22 · JPEG、TIFF 与单次格式选择
+
+- **原版行为。** LaTeXiT 2.16.6 的 MyImageView.m 第 179–214、909–955 行提供复制格式子菜单，选项只覆盖本次复制。TeXlet 将同样的选择方式用于文件导出。LaTeXProcessor.m 第 2528–2600、2800–2841 行及 LatexitEquation.m 第 1810–1835 行使用 EXIF UserComment。
+- **TeXlet 自读。** macOS ARM64 测试真实排版后切换三种位图，检查像素尺寸、背景、正文、导言区、模式、字号、颜色、公式 ID 和关闭嵌入的结果。嵌入前后解码像素一致，默认 PDF 缓存未改变。系统读取 JPEG 和 TIFF 分辨率均为 300 dpi，JPEG 无透明通道，透明 TIFF 含透明通道。
+- **原版组件互读。** 本机 LaTeXiT 2.16.6 的 CreateEquations.action 通过 initWithData:sourceUTI:useDefaults: 读出 TeXlet 生成的 JPEG、TIFF 的多行正文、Unicode 注释、导言区、Display、22.5 pt 和前景色。反向使用原版组件提取 PDF 元数据并写入两种干净位图，TeXlet 均读出公式和样式。
+- **PowerPoint。** 尚未验证跨应用拖放和 JPEG、TIFF 在 Office 保存重开后的元数据保留情况。
 
 ## Build 21 · 可编辑 PNG
 

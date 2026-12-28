@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Events } from '@wailsio/runtime'
 import { fitPercent, previewPaper } from '../zoom'
+import { previewMenu, type TransferAction } from '../previewMenu'
 import formats from '../formats.json'
 import PreviewZoom from './PreviewZoom.vue'
 import ActionMenu from './ActionMenu.vue'
@@ -82,12 +83,12 @@ function inform(text: string, error = false) {
   problem.value = error
   hideNotice = window.setTimeout(() => { notice.value = '' }, error ? 6000 : 1600)
 }
-async function transfer(action: 'copy' | 'save' | 'drag') {
+async function transfer(action: TransferAction, override = '') {
   if (transferring.value) return
   if (!props.result) return inform('请先编译公式', true)
   transferring.value = true
   try {
-    const message = await DesktopService.ExportPreview(props.result.resultID, action)
+    const message = await DesktopService.ExportPreview(props.result.resultID, action, override)
     if (message) inform(message)
   } catch (err) {
     inform(err instanceof Error ? err.message : String(err), true)
@@ -113,17 +114,11 @@ async function openFormula(clipboard: boolean) {
 const point = ref({ x: 0, y: 0 })
 const fallback = ref(false)
 const format = computed(() => formats.find(f => f.value === props.settings.exportFormat)?.name)
-const actions = computed(() => [
-  ...(props.result && props.mac ? [{ run: () => transfer('copy'), title: `复制预览为 ${format.value}`, icon: 'doc.on.doc', disabled: false, divider: false }] : []),
-  ...(props.result ? [{ run: () => transfer('save'), title: `导出预览为 ${format.value}…`, icon: 'square.and.arrow.up', disabled: false, divider: false }] : []),
-  ...(props.mac ? [{ run: () => openFormula(true), title: '粘贴公式', icon: 'doc.on.clipboard', disabled: false, divider: !!props.result }] : []),
-  { run: () => openFormula(false), title: '打开公式…', icon: 'folder', disabled: false, divider: !props.mac && !!props.result },
-  { run: () => emit('duplicate'), title: '新建独立副本', icon: 'plus.square.on.square', disabled: false, divider: true },
-  { run: () => DesktopService.OpenHistory(), title: '历史记录…', icon: 'clock', disabled: false, divider: false },
-])
+const actions = computed(() => previewMenu(props.mac, !!props.result, props.settings.exportFormat,
+  props.settings.shortcuts, transfer, openFormula, () => emit('duplicate'), () => DesktopService.OpenHistory()))
 function choose(index: number) {
   fallback.value = false
-  void actions.value[index]?.run()
+  void actions.value.run[index]?.()
 }
 async function menu(e: MouseEvent) {
   if (!anchor.value || transferring.value) return
@@ -132,10 +127,9 @@ async function menu(e: MouseEvent) {
   point.value = { x, y }
   if (props.mac) {
     try {
-      const commands = actions.value
-      const items = commands.map(({ run, ...item }) => item)
+      const { items, run } = actions.value
       const index = await DesktopService.OpenActionMenu(0, x, y, y, items)
-      if (index !== -2) { void commands[index]?.run(); return }
+      if (index !== -2) { void run[index]?.(); return }
     } catch { /* Use the in-window menu if native presentation is unavailable. */ }
   }
   fallback.value = true
@@ -166,7 +160,7 @@ defineExpose({ manualZoom: manual, adjust, restore, transfer, openFormula, infor
     <section class="preview" aria-label="公式预览" :class="{ failed: failure, dark: paper.dark }"
       :style="{ '--paper': paper.color }">
       <div ref="anchor" class="canvas" :class="{ draggable: result && mac }"
-        :title="result ? (mac ? `拖出 ${format}，或右键选择复制和导出` : `右键导出 ${format}`) : '拖入公式 PDF 或 PNG，或右键打开文件'"
+        :title="result ? (mac ? `拖出 ${format}，或右键选择复制和导出` : `右键导出 ${format}`) : '拖入含源码的公式图片，或右键打开文件'"
         @pointerdown="down" @pointermove="move" @lostpointercapture="start=undefined"
         @contextmenu.prevent="menu">
         <img v-if="result" :src="result.image" alt="XeLaTeX 排版结果" draggable="false"
@@ -196,7 +190,7 @@ defineExpose({ manualZoom: manual, adjust, restore, transfer, openFormula, infor
           </details>
         </div>
       </div>
-      <ActionMenu v-if="fallback && anchor" :anchor="anchor" :point="point" :items="actions"
+      <ActionMenu v-if="fallback && anchor" :anchor="anchor" :point="point" :items="actions.items"
         @choose="choose" @close="fallback=false" />
     </section>
     <PreviewZoom ref="slider" :zoom="zoom" :fit="settings.previewFit" @change="manual = $event" />

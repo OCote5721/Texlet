@@ -12,8 +12,8 @@ import (
 	"texlet.local/app/internal/latexit"
 )
 
-var errChooseFormula = errors.New("请选择一个本地 PDF 或 PNG 文件")
-var errNoClipboard = errors.New("剪贴板中没有公式 PDF 或 PNG，请尝试打开文件")
+var errChooseFormula = errors.New("请选择一个本地 PDF、PNG、JPEG 或 TIFF 文件")
+var errNoClipboard = errors.New("剪贴板中没有公式 PDF、PNG、JPEG 或 TIFF，请尝试打开文件")
 
 func readFormulaFile(name string) ([]byte, error) {
 	if !supportedExtension(filepath.Ext(name)) {
@@ -54,7 +54,7 @@ func (s *DesktopService) ImportFormula(ctx context.Context, clipboard bool) erro
 		data, err = pasteFormula()
 	} else {
 		path, e := s.app.Dialog.OpenFile().AttachToWindow(win).SetTitle("打开公式").SetMessage("恢复到当前窗口，可撤销，不自动编译").
-			CanChooseFiles(true).CanChooseDirectories(false).AddFilter("PDF、PNG", "*.pdf;*.png").PromptForSingleSelection()
+			CanChooseFiles(true).CanChooseDirectories(false).AddFilter("公式图片", "*.pdf;*.png;*.jpg;*.jpeg;*.tif;*.tiff").PromptForSingleSelection()
 		if e != nil || path == "" {
 			return e
 		}

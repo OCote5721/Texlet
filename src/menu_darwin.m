@@ -49,6 +49,7 @@ int showTeXletActionMenu(void *ptr, int session, double right, double top, doubl
         menu.appearance = window.effectiveAppearance;
         menu.autoenablesItems = NO;
         menu.minimumWidth = 172;
+        NSInteger leaf = 0;
         for (NSUInteger i = 0; i < rows.count; i++) {
             NSDictionary *row = rows[i];
             if ([row[@"divider"] boolValue]) [menu addItem:NSMenuItem.separatorItem];
@@ -60,8 +61,27 @@ int showTeXletActionMenu(void *ptr, int session, double right, double top, doubl
                 label = [title stringByReplacingCharactersInRange:cut withString:@"…"];
             }
             NSMenuItem *item = [menu addItemWithTitle:label action:@selector(choose:) keyEquivalent:@""];
-            item.tag = i;
-            item.target = selection;
+            NSArray *choices = row[@"choices"];
+            if (choices.count) {
+                NSMenu *submenu = [[[NSMenu alloc] initWithTitle:label] autorelease];
+                submenu.autoenablesItems = NO;
+                for (NSDictionary *choice in choices) {
+                    if ([choice[@"divider"] boolValue]) [submenu addItem:NSMenuItem.separatorItem];
+                    NSString *shortcut = choice[@"shortcut"];
+                    NSString *key = shortcut.length ? [shortcut componentsSeparatedByString:@"+"].lastObject : @"";
+                    NSMenuItem *child = [submenu addItemWithTitle:choice[@"title"] action:@selector(choose:) keyEquivalent:key];
+                    child.keyEquivalentModifierMask = NSEventModifierFlagCommand |
+                        ([shortcut hasPrefix:@"shift+"] ? NSEventModifierFlagShift : 0) |
+                        ([shortcut hasPrefix:@"alt+"] ? NSEventModifierFlagOption : 0);
+                    child.tag = leaf++;
+                    child.target = selection;
+                }
+                item.action = nil;
+                item.submenu = submenu;
+            } else {
+                item.tag = leaf++;
+                item.target = selection;
+            }
             item.enabled = ![row[@"disabled"] boolValue];
             item.image = [NSImage imageWithSystemSymbolName:row[@"icon"] accessibilityDescription:nil];
             if (label != title) item.toolTip = title;

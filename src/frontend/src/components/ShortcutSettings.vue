@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { binding, formatShortcut, primaryShortcut, rebind, recordedShortcut, shortcuts, type Shortcut, type Overrides } from '../shortcuts'
+import { binding, formatShortcut, primaryShortcut, shortcutLetter, rebind, recordedShortcut, shortcuts, type Shortcut, type Overrides } from '../shortcuts'
 import { Events } from '@wailsio/runtime'
 import { DesktopService } from '../bridge'
 import WarningDialog from './WarningDialog.vue'
@@ -48,10 +48,10 @@ function save(item: Shortcut, key: string) {
   cancel()
   if (key !== binding(item, props.changes)) emit('save', rebind(item, key, props.changes))
 }
-function record(key: string, shift: boolean) {
+function record(key: string, shift: boolean, option: boolean) {
   const item = editing.value
   if (!item || !ready.value) return
-  const result = recordedShortcut(item.id, key, shift, !props.windows, props.changes)
+  const result = recordedShortcut(item.id, key, shift, !props.windows, props.changes, option)
   if (!result.error) return save(item, result.key)
   choice.value = result.key
   error.value = result.error
@@ -63,7 +63,7 @@ function caption(item: Shortcut) {
 }
 function keydown(e: KeyboardEvent) {
   if (!editing.value) return
-  const primary = primaryShortcut(e, !props.windows)
+  const primary = primaryShortcut(e, !props.windows, true)
   e.preventDefault()
   e.stopImmediatePropagation()
   if (e.repeat || e.isComposing || ['Meta','Control','Alt','Shift'].includes(e.key)) return
@@ -71,13 +71,13 @@ function keydown(e: KeyboardEvent) {
   if ((e.key === 'Backspace' || e.key === 'Delete') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
     return save(editing.value, '')
   }
-  record(primary ? e.key : '', e.shiftKey)
+  record(primary ? shortcutLetter(e) : '', e.shiftKey, e.altKey)
 }
 function outside(e: PointerEvent) {
   if (editing.value && !(e.target as Element).closest('.picker')) cancel()
 }
 const off = Events.On('settings:shortcut', e => {
-  if (e.data.session === session) record(e.data.key, e.data.shift)
+  if (e.data.session === session) record(e.data.key, e.data.shift, e.data.option)
 })
 // Re-selecting the current AppKit toolbar item also stops its local monitor.
 const offSelect = Events.On('settings:select', cancel)

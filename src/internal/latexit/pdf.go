@@ -20,6 +20,15 @@ func Read(ctx context.Context, data []byte) (out Formula, err error) {
 	if len(data) > MaxFile {
 		return Formula{}, ErrLimit
 	}
+	if err := ctx.Err(); err != nil {
+		return Formula{}, err
+	}
+	if bytes.HasPrefix(data, []byte("\xff\xd8")) {
+		return readJPEG(ctx, data)
+	}
+	if bytes.HasPrefix(data, []byte("II*\x00")) || bytes.HasPrefix(data, []byte("MM\x00*")) {
+		return readEXIF(data)
+	}
 	if bytes.HasPrefix(data, []byte(pngSignature)) {
 		return readPNG(ctx, data)
 	}

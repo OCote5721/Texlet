@@ -25,13 +25,20 @@ func (s *DesktopService) SyncAppearance() {
 
 // ActionMenuItem contains presentation data only. Vue retains the actual actions.
 type ActionMenuItem struct {
-	Title    string `json:"title"`
-	Icon     string `json:"icon"`
-	Disabled bool   `json:"disabled"`
-	Divider  bool   `json:"divider"`
+	Title    string       `json:"title"`
+	Icon     string       `json:"icon"`
+	Disabled bool         `json:"disabled"`
+	Divider  bool         `json:"divider"`
+	Choices  []MenuChoice `json:"choices,omitempty"`
 }
 
-// OpenActionMenu returns a zero-based index, -1 for dismissal, or -2 for web fallback.
+type MenuChoice struct {
+	Title    string `json:"title"`
+	Divider  bool   `json:"divider"`
+	Shortcut string `json:"shortcut"`
+}
+
+// OpenActionMenu returns a zero-based leaf index in display order, -1 for dismissal, or -2 for web fallback.
 func (s *DesktopService) OpenActionMenu(ctx context.Context, session int, right, top, bottom float64, items []ActionMenuItem) int {
 	return s.openActionMenu(caller(ctx), session, right, top, bottom, items)
 }

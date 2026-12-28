@@ -6,7 +6,7 @@ extern void texletDropped(uintptr_t, void *, int, char *);
 int texletPaste(void **bytes, int limit) {
     @autoreleasepool {
         NSPasteboard *pb = NSPasteboard.generalPasteboard;
-        NSData *data = [pb dataForType:NSPasteboardTypePDF] ?: [pb dataForType:NSPasteboardTypePNG];
+        NSData *data = [pb dataForType:NSPasteboardTypePDF] ?: [pb dataForType:NSPasteboardTypePNG] ?: [pb dataForType:@"public.jpeg"] ?: [pb dataForType:NSPasteboardTypeTIFF];
         if (data.length > limit) return -1;
         if (!data.length) return 0;
         *bytes = malloc(data.length);
@@ -16,7 +16,7 @@ int texletPaste(void **bytes, int limit) {
     }
 }
 
-// Wails' macOS file-drop view handles filenames only. Accept PDF and PNG pasteboard
+// Wails' macOS file-drop view handles filenames only. Accept image pasteboard
 // data from LaTeXiT too, without intercepting editor clicks or plain text.
 @interface TeXletFormulaDrop : NSView <NSDraggingDestination>
 @property(nonatomic) uintptr_t handle;
@@ -34,7 +34,7 @@ int texletPaste(void **bytes, int limit) {
     NSPasteboard *pb = sender.draggingPasteboard;
     if (sender.draggingSource) return NO;
     if (pb.pasteboardItems.count == 1) {
-        NSData *data = [pb dataForType:NSPasteboardTypePDF] ?: [pb dataForType:NSPasteboardTypePNG];
+        NSData *data = [pb dataForType:NSPasteboardTypePDF] ?: [pb dataForType:NSPasteboardTypePNG] ?: [pb dataForType:@"public.jpeg"] ?: [pb dataForType:NSPasteboardTypeTIFF];
         if (data.length) {
             texletDropped(self.handle, (void *)data.bytes, data.length > self.limit ? -1 : (int)data.length, NULL);
             return YES;
@@ -61,7 +61,7 @@ void texletRegisterDrop(void *ptr, uintptr_t handle, int limit) {
     view.handle = handle;
     view.limit = limit;
     view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    [view registerForDraggedTypes:@[NSPasteboardTypePDF, NSPasteboardTypePNG, NSPasteboardTypeFileURL]];
+    [view registerForDraggedTypes:@[NSPasteboardTypePDF, NSPasteboardTypePNG, @"public.jpeg", NSPasteboardTypeTIFF, NSPasteboardTypeFileURL]];
     [content addSubview:view positioned:NSWindowAbove relativeTo:nil];
     [view release];
 }

@@ -23,33 +23,39 @@ export function conflict(id: string, key: string, changes: Overrides) {
 export function formatShortcut(key: string, mac: boolean) {
   if (!key) return '未设置'
   const shift = key.startsWith('shift+')
+  const option = key.startsWith('alt+')
   const main = key.split('+').pop()!
   const label = main === 'plus' ? '+' : main === 'enter' ? 'Enter' : main.toUpperCase()
-  return (mac ? shift ? '⌘⇧' : '⌘' : shift ? 'Ctrl+Shift+' : 'Ctrl+') + label
+  return (mac ? option ? '⌘⌥' : shift ? '⌘⇧' : '⌘' : option ? 'Ctrl+Alt+' : shift ? 'Ctrl+Shift+' : 'Ctrl+') + label
 }
 
 const workspaceKeys = catalog.filter(item => item.group === 'formula' || item.group === 'preview')
-export function primaryShortcut(e: KeyboardEvent, mac: boolean) {
-  return !e.defaultPrevented && !e.isComposing && !e.altKey && e.metaKey === mac && e.ctrlKey !== mac
+export function primaryShortcut(e: KeyboardEvent, mac: boolean, allowOption = false) {
+  return !e.defaultPrevented && !e.isComposing && (!e.altKey || (allowOption && mac && !e.shiftKey)) && e.metaKey === mac && e.ctrlKey !== mac
 }
-function normalizeKey(key: string, shift: boolean) {
+// Option can turn the typed letter into a symbol (e.g. Option+C produces ç).
+export function shortcutLetter(e: KeyboardEvent) {
+  return e.altKey && /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : e.key
+}
+function normalizeKey(key: string, shift: boolean, option = false) {
+  if (option) return !shift && /^[a-z]$/i.test(key) ? 'alt+' + key.toLowerCase() : ''
   return key === '+' || key === '=' ? 'plus' : (shift ? 'shift+' : '') + key.toLowerCase()
 }
 export function workspaceAction(e: KeyboardEvent, mac: boolean, changes: Overrides) {
-  if (!primaryShortcut(e, mac)) return
-  const key = normalizeKey(e.key, e.shiftKey)
+  if (!primaryShortcut(e, mac, true)) return
+  const key = normalizeKey(shortcutLetter(e), e.shiftKey, e.altKey)
   if (!key) return
   const action = workspaceKeys.find(item => (mac || !item.mac) && binding(item, changes) === key)?.id
   return action === 'compile-enter' ? 'compile' : action
 }
 
 // Both the AppKit menu interceptor and WebView key events use the same validation.
-export function recordedShortcut(id: string, key: string, shift: boolean, mac: boolean, changes: Overrides) {
-  const normalized = normalizeKey(key, shift)
+export function recordedShortcut(id: string, key: string, shift: boolean, mac: boolean, changes: Overrides, option = false) {
+  const normalized = option && !mac ? '' : normalizeKey(key, shift, option)
   const taken = conflict(id, normalized, changes)
   if (taken) return { key: normalized, error: '已用于「' + taken + '」' }
-  if (!/^(shift\+)?[a-z]$/.test(normalized)) {
-    return { key: '', error: mac ? '请按 ⌘ 或 ⌘⇧ 加英文字母' : '请按 Ctrl 或 Ctrl+Shift 加英文字母' }
+  if (!/^((shift|alt)\+)?[a-z]$/.test(normalized)) {
+    return { key: '', error: mac ? '请按 ⌘、⌘⇧ 或 ⌘⌥ 加英文字母' : '请按 Ctrl 或 Ctrl+Shift 加英文字母' }
   }
   return { key: normalized, error: '' }
 }

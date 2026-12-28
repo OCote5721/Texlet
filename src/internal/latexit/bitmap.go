@@ -218,26 +218,18 @@ func readPNG(ctx context.Context, data []byte) (Formula, error) {
 			if exif == nil {
 				return Formula{}, ErrMissing
 			}
-			text, err := exifComment(exif)
-			if err != nil {
-				return Formula{}, err
-			}
-			return bitmapFormula(text)
+			return readEXIF(exif)
 		}
 		b = b[12+n:]
 	}
 	return Formula{}, ErrCorrupt
 }
 
-// EmbedPNG inserts one ancillary chunk immediately after IHDR. Pixel and
+// addPNGComment inserts one ancillary chunk immediately after IHDR. Pixel and
 // resolution chunks from the local renderer remain byte-for-byte unchanged.
-func EmbedPNG(ctx context.Context, data []byte, f Formula) ([]byte, error) {
-	if len(data) < 33 || !bytes.HasPrefix(data, []byte(pngSignature)) {
+func addPNGComment(data []byte, text string) ([]byte, error) {
+	if len(data) < 33 {
 		return nil, ErrCorrupt
-	}
-	text, err := bitmapArchive(f)
-	if err != nil {
-		return nil, err
 	}
 	exif := exifData(text)
 	if len(data)+12+len(exif) > MaxFile {
@@ -250,13 +242,5 @@ func EmbedPNG(ctx context.Context, data []byte, f Formula) ([]byte, error) {
 	b = append(b, exif...)
 	b = binary.BigEndian.AppendUint32(b, crc32.ChecksumIEEE(b[37:]))
 	b = append(b, data[33:]...)
-	got, err := Read(ctx, b)
-	if err != nil {
-		return nil, err
-	}
-	f.Color = strings.ToLower(f.Color)
-	if got != f {
-		return nil, ErrCorrupt
-	}
 	return b, nil
 }

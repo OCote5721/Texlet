@@ -99,3 +99,18 @@ func TestClearedShortcutOverrides(t *testing.T) {
 		t.Fatal("defaults did not restore cleared keys", err)
 	}
 }
+
+func TestOptionShortcut(t *testing.T) {
+	v := defaults()
+	if v.accelerator("copy") != "CmdOrCtrl+Alt+c" {
+		t.Fatal(v.accelerator("copy"))
+	}
+	v.Shortcuts = map[string]string{"compile": "alt+c"}
+	if v.checkShortcuts() == nil {
+		t.Fatal("option conflict missed")
+	}
+	v.Shortcuts["copy"] = "shift+c"
+	if err := v.checkShortcuts(); err != nil || v.accelerator("copy") != "CmdOrCtrl+Shift+c" {
+		t.Fatal(err)
+	}
+}

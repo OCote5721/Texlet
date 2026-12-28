@@ -47,6 +47,8 @@ extern void texletDragEnded(uintptr_t token, int success);
     return NSDragOperationCopy;
 }
 - (NSString *)filePromiseProvider:(NSFilePromiseProvider *)provider fileNameForType:(NSString *)type {
+    if ([type isEqualToString:@"public.jpeg"]) return @"TeXlet.jpg";
+    if ([type isEqualToString:NSPasteboardTypeTIFF]) return @"TeXlet.tiff";
     return [type isEqualToString:NSPasteboardTypePNG] ? @"TeXlet.png" : @"TeXlet.pdf";
 }
 - (void)filePromiseProvider:(NSFilePromiseProvider *)provider writePromiseToURL:(NSURL *)url completionHandler:(void (^)(NSError *))complete {

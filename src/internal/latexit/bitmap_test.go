@@ -8,8 +8,11 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	"image/jpeg"
 	"image/png"
 	"testing"
+
+	"golang.org/x/image/tiff"
 )
 
 func tinyPNG(t testing.TB) []byte {
@@ -31,7 +34,7 @@ func TestBitmapMetadata(t *testing.T) {
 	for _, mode := range []string{"Auto", "Inline", "Display", "Align", "Text"} {
 		for _, bg := range []string{"", "#ffffff"} {
 			f := Formula{FormulaID: "0123456789abcdef0123456789abcdef", Body: "x=𝛑\n% 中文", Preamble: "\\documentclass{article}", Mode: mode, Size: 21.5, Color: "#367faa", Background: bg, Baseline: 1.25, Title: "测试"}
-			data, err := EmbedPNG(t.Context(), plain, f)
+			data, err := EmbedBitmap(t.Context(), plain, f)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -44,7 +47,7 @@ func TestBitmapMetadata(t *testing.T) {
 			if _, err = png.Decode(bytes.NewReader(data)); err != nil {
 				t.Fatal(err)
 			}
-			if _, err = EmbedPNG(t.Context(), data, f); !errors.Is(err, ErrCorrupt) {
+			if _, err = EmbedBitmap(t.Context(), data, f); !errors.Is(err, ErrCorrupt) {
 				t.Fatal("duplicate EXIF", err)
 			}
 		}
@@ -52,7 +55,7 @@ func TestBitmapMetadata(t *testing.T) {
 }
 
 func TestBitmapLimits(t *testing.T) {
-	data, err := EmbedPNG(t.Context(), tinyPNG(t), Formula{Body: "x", Mode: "Display", Size: 10, Color: "#000000"})
+	data, err := EmbedBitmap(t.Context(), tinyPNG(t), Formula{Body: "x", Mode: "Display", Size: 10, Color: "#000000"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,10 +89,53 @@ func TestBitmapLimits(t *testing.T) {
 func FuzzBitmapReader(f *testing.F) {
 	f.Add(tinyPNG(f))
 	f.Add(exifData("AAA="))
+	f.Add([]byte("\xff\xd8\xff\xe1\x00\x08Exif\x00\x00\xff\xda\x00\x02"))
+	f.Add([]byte("II*\x00"))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		_, _ = exifComment(b)
-		if bytes.HasPrefix(b, []byte(pngSignature)) {
+		if bytes.HasPrefix(b, []byte(pngSignature)) || bytes.HasPrefix(b, []byte("\xff\xd8")) {
 			_, _ = Read(t.Context(), b)
 		}
 	})
+}
+
+func TestBitmapContainerErrors(t *testing.T) {
+	if _, err := addJPEGComment([]byte{255, 216}, string(make([]byte, 65536))); err == nil {
+		t.Fatal("overflowing JPEG marker accepted")
+	}
+	for _, data := range [][]byte{{255, 216}, {255, 216, 255, 225, 255, 255}, []byte("II*\x00\xff\xff\xff\xff"), []byte("MM\x00*\x00\x00\x00\x08")} {
+		if _, err := Read(t.Context(), data); !errors.Is(err, ErrCorrupt) {
+			t.Fatal(data, err)
+		}
+	}
+}
+
+func TestJPEGAndTIFFRoundTrip(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(0, 0, 16, 16))
+	f := Formula{Body: "x=𝛑\n% 中文", Preamble: "\\usepackage{amsmath}", Mode: "Inline", Size: 18.5, Color: "#123456", Baseline: 1.5}
+	for _, kind := range []string{"jpeg", "tiff"} {
+		var b bytes.Buffer
+		var err error
+		if kind == "jpeg" {
+			err = jpeg.Encode(&b, img, nil)
+		} else {
+			err = tiff.Encode(&b, img, nil)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = Read(t.Context(), b.Bytes()); !errors.Is(err, ErrMissing) {
+			t.Fatal(kind, err)
+		}
+		annotated, err := EmbedBitmap(t.Context(), b.Bytes(), f)
+		if err != nil {
+			t.Fatal(kind, err)
+		}
+		if got, err := Read(t.Context(), annotated); err != nil || got != f {
+			t.Fatal(kind, got, err)
+		}
+		if _, format, err := image.Decode(bytes.NewReader(annotated)); err != nil || format != kind {
+			t.Fatal(kind, err)
+		}
+	}
 }

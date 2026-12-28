@@ -35,7 +35,7 @@ test('compile binding can move, keeping Enter, and restoring defaults releases t
     }
     for (const spec of shortcuts.filter(s => s.editable)) {
       const key = binding(spec, {})
-      assert.equal(press(key.at(-1),{},mac,{shiftKey:key.startsWith('shift+')}), spec.mac && !mac ? undefined : spec.id)
+      assert.equal(press(key.at(-1),{},mac,{shiftKey:key.startsWith('shift+'),altKey:key.startsWith('alt+')}), spec.mac && !mac ? undefined : spec.id)
     }
   }
 })
@@ -90,4 +90,33 @@ test('unassigning shortcuts frees their keys and preserves the alternate compile
     assert.equal(press('t',rebind(compile,'t',cleared),mac), 'compile')
   }
   assert.deepEqual(rebind(compile,'t',cleared), {history:''})
+})
+
+test('Option+C uses the letter even if WebKit reports a symbol', () => {
+  assert.equal(press('ç', {}, true, {altKey:true, code:'KeyC'}), 'copy')
+  assert.equal(press('c', {}, true, {shiftKey:true}), undefined)
+  assert.equal(press('c', {copy:'shift+c'}, true, {shiftKey:true}), 'copy')
+  assert.equal(formatShortcut('alt+c',true), '⌘⌥C')
+  assert.equal(recordedShortcut('copy','c',false,true,{},true).key,'alt+c')
+  assert.equal(recordedShortcut('compile','c',false,true,{},true).error,'已用于「复制预览」')
+  assert.ok(recordedShortcut('compile','c',false,false,{},true).error)
+})
+
+import { previewMenu } from '../src/previewMenu.ts'
+test('both format submenus dispatch one-shot actions without shifting the other commands', () => {
+  const log = []
+  const make = (mac, ready, changes = {}) => previewMenu(mac, ready, 'pdf-outlined', changes,
+    (...args) => log.push(args), clipboard => log.push(clipboard), () => log.push('duplicate'), () => log.push('history'))
+  const {items,run} = make(true,true)
+  assert.deepEqual(items.slice(0,2).map(x=>x.title), ['复制为','导出为'])
+  assert.equal(items[0].choices[0].shortcut,'alt+c')
+  assert.equal(items[1].choices[0].shortcut,'s')
+  assert.equal(make(true,true,{copy:''}).items[0].choices[0].shortcut,'')
+  assert.equal(make(true,true,{copy:'b'}).items[0].choices[0].shortcut,'b')
+  for (const f of run) f()
+  const options = ['', 'pdf-outlined', 'pdf', 'png', 'jpeg', 'tiff']
+  assert.deepEqual(log, [...options.map(id=>['copy',id]), ...options.map(id=>['save',id]), true,false,'duplicate','history'])
+  assert.equal(make(false,true).items[0].title,'导出为')
+  assert.equal(make(true,false).items[0].title,'粘贴公式')
+  assert.equal(make(false,false).items[0].title,'打开公式…')
 })

@@ -4,11 +4,16 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"image"
+	_ "image/jpeg"
 	"image/png"
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
+
+	_ "golang.org/x/image/tiff"
 
 	"texlet.local/app/internal/latexit"
 	"texlet.local/app/internal/tex"
@@ -85,10 +90,10 @@ func TestFormatRouting(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "公式")
 	v := defaults()
-	if len(formats) != 3 {
+	if len(formats) != 5 {
 		t.Fatal(formats)
 	}
-	for _, id := range []string{"pdf", "pdf-outlined", "png"} {
+	for _, id := range []string{"pdf", "pdf-outlined", "png", "jpeg", "tiff"} {
 		v.ExportFormat = id
 		key, err := v.exportKey()
 		if err != nil {
@@ -100,7 +105,7 @@ func TestFormatRouting(t *testing.T) {
 		}
 		v.PNGDPI++
 		other, _ := v.exportKey()
-		if (key != other) != png {
+		if (key != other) != key.format.Bitmap {
 			t.Fatal("wrong dpi cache key", key)
 		}
 	}
@@ -191,5 +196,98 @@ func TestPNGExportLocal(t *testing.T) {
 	s.prefs.ExportFormat = "pdf"
 	if data, err := s.previewData(ctx, r.ResultID); err != nil || !bytes.HasPrefix(data, []byte("%PDF-")) {
 		t.Fatal("PNG cache leaked into PDF", err)
+	}
+}
+
+func TestOneShotFormat(t *testing.T) {
+	s := defaults()
+	original, _ := s.exportKey()
+	for _, action := range []string{"copy", "save"} {
+		for id, format := range formats {
+			key, err := s.transferKey(action, id)
+			if err != nil || key.format != format || key.opts.WhiteBackground != (id == "jpeg") {
+				t.Fatal(action, id, key, err)
+			}
+			if got, _ := s.transferKey(action, ""); got != original {
+				t.Fatal("default changed")
+			}
+			for _, ext := range []string{format.Extension, format.Alias} {
+				if ext != "" && !supportedExtension(ext) {
+					t.Fatal("missing import extension", ext)
+				}
+			}
+		}
+	}
+	for _, tc := range [][2]string{{"drag", "png"}, {"save", "exe"}, {"copy", "../png"}} {
+		if _, err := s.transferKey(tc[0], tc[1]); err == nil {
+			t.Fatal(tc)
+		}
+	}
+}
+
+func TestOneShotBitmapsLocal(t *testing.T) {
+	if os.Getenv("TEXLET_TEST_COMPILE") != "1" {
+		t.Skip("requires XeLaTeX and Ghostscript")
+	}
+	s := &DesktopService{prefs: defaults()}
+	defer s.jobs.shutdown()
+	ctx, w := editorForTest(t, s)
+	req := CompileRequest{Revision: 1, Body: "E=mc^2\n% α 中文 𝛑", Preamble: defaultPreamble, Mode: "Display", Size: 22.5, Color: "#336699"}
+	r := s.Compile(ctx, req)
+	if r.Message != "" || r.Image == "" {
+		t.Fatal(r.Message, r.Log)
+	}
+	cache := s.jobs.sessions[w].output
+	if !bytes.HasPrefix(cache.data, []byte("%PDF-")) {
+		t.Fatal("missing default PDF")
+	}
+	for _, format := range []string{"jpeg", "tiff", "png"} {
+		for _, white := range []bool{false, true} {
+			v := s.Settings()
+			v.IncludeBackground = white
+			v.PNGDPI = 144
+			v.Margins = tex.Margins{Left: 6, Top: 6}
+			var clean image.Image
+			for _, embed := range []bool{false, true} {
+				v.EmbedSource = embed
+				key, err := v.transferKey("copy", format)
+				if err != nil {
+					t.Fatal(err)
+				}
+				b, err := s.previewForKey(ctx, r.ResultID, key)
+				if err != nil {
+					t.Fatal(format, err)
+				}
+				img, kind, err := image.Decode(bytes.NewReader(b))
+				if err != nil || kind != format {
+					t.Fatal(kind, format, err)
+				}
+				if img.Bounds().Dx() != int(math.Round((r.Width+6)*2)) || img.Bounds().Dy() != int(math.Round((r.Height+6)*2)) {
+					t.Fatal(img.Bounds())
+				}
+				opaque := white || format == "jpeg"
+				red, green, blue, a := img.At(0, 0).RGBA()
+				if opaque && (red < 60000 || green < 60000 || blue < 60000 || a != 65535) || !opaque && a != 0 {
+					t.Fatal(format, "background", red, green, blue, a)
+				}
+				got, err := latexit.Read(ctx, b)
+				if !embed {
+					if !errors.Is(err, latexit.ErrMissing) {
+						t.Fatal(format, err)
+					}
+					clean = img
+				} else {
+					if err != nil || got.Body != req.Body || got.Size != req.Size || got.Mode != req.Mode || got.Preamble != req.Preamble || got.Color != req.Color || got.FormulaID != s.jobs.sessions[w].latest.formulaID || (got.Background == "#ffffff") != opaque {
+						t.Fatal(format, got, err)
+					}
+					if !reflect.DeepEqual(clean, img) {
+						t.Fatal("metadata changed pixels", format)
+					}
+				}
+			}
+		}
+	}
+	if cached := s.jobs.sessions[w].output; cached.key != cache.key || !bytes.Equal(cached.data, cache.data) {
+		t.Fatal("one-shot replaced drag cache")
 	}
 }

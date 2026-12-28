@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"texlet.local/app/internal/latexit"
 	"texlet.local/app/internal/tex"
@@ -31,13 +30,13 @@ func (v Settings) exportKey() (exportKey, error) {
 		return exportKey{}, errors.New("请在「设置 → 导出」选择支持的格式")
 	}
 	dpi := 0
-	if format.Value == "png" {
+	if format.Bitmap {
 		dpi = v.PNGDPI
 	}
 	return exportKey{format: format, dpi: dpi,
 		opts: tex.PDFOptions{
 			Outlined: v.ExportFormat == "pdf-outlined", Scale: v.ExportScale,
-			WhiteBackground: v.IncludeBackground, Margins: v.Margins,
+			WhiteBackground: v.IncludeBackground || format.Value == "jpeg", Margins: v.Margins,
 		},
 		gs: v.GhostscriptPath, embed: v.EmbedSource,
 	}, nil
@@ -48,8 +47,8 @@ func (k exportKey) prepare(ctx context.Context, a compiledPage) (preparedExport,
 	var data []byte
 	var err error
 	switch k.format.Value {
-	case "png":
-		data, err = c.ExportPNG(ctx, a.Artifact, k.opts, k.dpi)
+	case "png", "jpeg", "tiff":
+		data, err = c.ExportBitmap(ctx, a.Artifact, k.opts, k.dpi, k.format.Value)
 	case "pdf", "pdf-outlined":
 		data, err = c.ExportPDF(ctx, a.Artifact, k.opts)
 	default:
@@ -72,8 +71,8 @@ func (k exportKey) prepare(ctx context.Context, a compiledPage) (preparedExport,
 		if a.BaselineBP != nil {
 			f.Baseline = *a.BaselineBP*float64(k.opts.Scale)/100 + k.opts.Margins.Bottom
 		}
-		if k.format.Value == "png" {
-			data, err = latexit.EmbedPNG(ctx, data, f)
+		if k.format.Bitmap {
+			data, err = latexit.EmbedBitmap(ctx, data, f)
 		} else {
 			data, err = latexit.Embed(ctx, data, f, k.opts.Outlined, product.Version)
 		}
@@ -130,6 +129,7 @@ func (s *DesktopService) previewForKey(ctx context.Context, id int, key exportKe
 	defer j.running.Done()
 	defer cancel()
 	out, err := key.prepare(ctx, page)
+	defaultKey, _ := s.Settings().exportKey()
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	session.cancelOutput = nil
@@ -142,15 +142,26 @@ func (s *DesktopService) previewForKey(ctx context.Context, id int, key exportKe
 	if err != nil {
 		return nil, err
 	}
-	if session.resultID == id {
+	if session.resultID == id && key == defaultKey {
 		session.output = out
 	}
 	return out.data, nil
 }
 
+// Overrides apply only to this action. Never change settings or the prepared drag.
+func (v Settings) transferKey(action, override string) (exportKey, error) {
+	if override != "" {
+		if action != "copy" && action != "save" {
+			return exportKey{}, errors.New("此操作不支持临时格式")
+		}
+		v.ExportFormat = override
+	}
+	return v.exportKey()
+}
+
 // Only the native dialog chooses a destination. Never accept a path from JS.
-func (s *DesktopService) ExportPreview(ctx context.Context, id int, action string) (string, error) {
-	key, err := s.Settings().exportKey()
+func (s *DesktopService) ExportPreview(ctx context.Context, id int, action, override string) (string, error) {
+	key, err := s.Settings().transferKey(action, override)
 	if err != nil {
 		return "", err
 	}
@@ -158,7 +169,7 @@ func (s *DesktopService) ExportPreview(ctx context.Context, id int, action strin
 	if err != nil {
 		return "", err
 	}
-	if current, e := s.Settings().exportKey(); e != nil || key != current {
+	if current, e := s.Settings().transferKey(action, override); e != nil || key != current {
 		return "", errPreviewChanged
 	}
 	win := caller(ctx)
@@ -175,11 +186,11 @@ func (s *DesktopService) ExportPreview(ctx context.Context, id int, action strin
 			message = "导出当前预览（含正文与完整导言区）"
 		}
 		path, err := s.app.Dialog.SaveFile().AttachToWindow(win).SetMessage(message).
-			SetFilename("TeXlet"+format.Extension).AddFilter(format.Name, "*"+format.Extension).CanCreateDirectories(true).SetButtonText("导出").PromptForSingleSelection()
+			SetFilename("TeXlet"+format.Extension).AddFilter(format.Name, format.filter()).CanCreateDirectories(true).SetButtonText("导出").PromptForSingleSelection()
 		if err != nil || path == "" {
 			return "", err
 		}
-		if current, e := s.Settings().exportKey(); e != nil || key != current {
+		if current, e := s.Settings().transferKey(action, override); e != nil || key != current {
 			return "", errPreviewChanged
 		}
 		if err = format.writeFile(path, data); err != nil {
@@ -202,7 +213,7 @@ func (s *DesktopService) ExportPreview(ctx context.Context, id int, action strin
 
 func (format exportFormat) writeFile(path string, data []byte) error {
 	ext := filepath.Ext(path)
-	if ext != "" && !strings.EqualFold(ext, format.Extension) {
+	if ext != "" && !format.accepts(ext) {
 		return fmt.Errorf("请使用 %s 扩展名", format.Extension)
 	}
 	f, err := os.CreateTemp(filepath.Dir(path), ".texlet-*")

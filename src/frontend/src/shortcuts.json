@@ -4,7 +4,7 @@
   {"id":"preamble", "label":"展开或收起导言区", "group":"formula", "key":"shift+p", "editable":true},
   {"id":"history", "label":"历史记录", "group":"formula", "key":"shift+h", "editable":true},
   {"id":"duplicate", "label":"新建独立副本", "group":"formula", "key":"shift+d", "editable":true},
-  {"id":"copy", "label":"复制预览", "group":"preview", "key":"shift+c", "editable":true, "mac":true},
+  {"id":"copy", "label":"复制预览", "group":"preview", "key":"alt+c", "editable":true, "mac":true},
   {"id":"paste-pdf", "label":"粘贴公式", "group":"preview", "key":"shift+v", "editable":true, "mac":true},
   {"id":"open", "label":"打开公式", "group":"preview", "key":"o"},
   {"id":"save", "label":"导出预览", "group":"preview", "key":"s"},

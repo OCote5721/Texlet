@@ -33,7 +33,7 @@ var shortcuts = func() map[string]shortcutSpec {
 	return result
 }()
 
-var customKey = regexp.MustCompile(`^(shift\+)?[a-z]$`)
+var customKey = regexp.MustCompile(`^((shift|alt)\+)?[a-z]$`)
 
 func (v Settings) shortcut(id string) string {
 	if key, ok := v.Shortcuts[id]; ok {
@@ -67,7 +67,7 @@ func (v Settings) accelerator(id string) string {
 	if key == "" {
 		return ""
 	}
-	return "CmdOrCtrl+" + strings.Replace(key, "shift+", "Shift+", 1)
+	return "CmdOrCtrl+" + strings.NewReplacer("shift+", "Shift+", "alt+", "Alt+").Replace(key)
 }
 
 func (s *DesktopService) syncShortcuts() {

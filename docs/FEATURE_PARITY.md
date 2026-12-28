@@ -1,6 +1,6 @@
 # LaTeXiT 功能对照与开发优先级
 
-对照 LaTeXiT 2.16.6，TeXlet 桌面验收包为 0.1.0 DEV · Build 21。本文按用户操作归并相关选项，开发顺序见[路线图](ROADMAP.md)。
+对照 LaTeXiT 2.16.6，TeXlet 桌面验收包为 0.1.0 DEV · Build 22。本文按用户操作归并相关选项，开发顺序见[路线图](ROADMAP.md)。
 
 **首要验收场景**　在 Mac 上把一张已有的 LaTeXiT 公式从保存并重开的 PowerPoint 中取回，改一个指数，手动编译并放回原页。即使本机没有这条历史记录，也应能从图片恢复源码。
 
@@ -59,15 +59,16 @@
 | 能力 | 当前状态 | 阶段 | 验收要点 |
 |---|---|---|---|
 | 轮廓与普通 PDF 导出 | 桌面 | 4.1 | 对当前预览应用导出比例和可选白底。透明默认值独立于预览纸张色 |
-| 原生复制和拖出 | macOS | 4.2 | 复制和拖出提供 PDF 或 PNG 数据，拖出时可按需写入文件。其他平台提供保存入口 |
+| 原生复制和拖出 | macOS | 4.2 | 复制和拖出提供 PDF、PNG、JPEG 或 TIFF 数据，拖出时可按需写入文件。其他平台提供保存入口 |
 | 原版轮廓 PDF 读取 | 桌面 | 4.3 | 在原版组件生成的样本上验证不可见曲线解码 |
 | 普通 PDF 读取 | 桌面 | 4.3 | 支持不可见文本、历史批注和 LEE 字段。缺失、损坏或超限时保留当前草稿 |
 | 文件打开、粘贴和拖入 | 部分 | 4.3 | macOS 已验证打开和粘贴 PDF，真实跨应用拖放待验。当前窗口恢复正文、导言区、模式、字号和颜色，整次导入可撤销。导入不改默认设置，不自动编译，不采用图片指定的程序路径或参数 |
 | 源码嵌入开关 | 桌面 | 4.4 | 默认开启。图形变换后嵌入同次编译快照。验证了普通与轮廓 PDF 的 TeXlet 自读、原版组件互读与关闭后的输出 |
 | 剪贴板与拖放往返 | 待做 | 4.5 | 分别从两款应用复制或拖出到 PowerPoint，保存、关闭、重开后取回，改写并放回原页 |
-| PNG | 桌面 | 4.5.2 | 支持透明或白底、分辨率、缩放和留白。已验证源码自读和原版组件互读。Office 往返待验 |
+| 格式二级菜单 | 桌面 | 4.5.1 | 右键导出或在 macOS 复制时可单次指定格式，保持默认格式不变 |
+| PNG、JPEG 和 TIFF | 桌面 | 4.5.2 | JPEG 固定白底，其余支持透明或白底。支持分辨率、缩放和留白。已验证源码自读和原版组件互读。Office 往返待验 |
 
-多格式顺序见[路线图](ROADMAP.md)。LaTeXiT 2.16.6 的 `PreferencesWindowController.m` 第 266–286 行列出十项，`DocumentExtraPanelsController.m` 第 71–88 行的保存面板不含 RTFD。`LaTeXProcessor.m` 第 2528–2756、2800 行起及 `LatexitEquation.m` 第 1810–1881 行显示 PNG、JPEG、TIFF 共用 EXIF UserComment 路径，SVG 与 MathML 的 HTML 载体使用注释。TeXlet 已验证 PNG 与原版组件互读。JPEG、TIFF、SVG 和 MathML 尚待实现。
+多格式顺序见[路线图](ROADMAP.md)。LaTeXiT 2.16.6 的 `PreferencesWindowController.m` 第 266–286 行列出十项，`DocumentExtraPanelsController.m` 第 71–88 行的保存面板不含 RTFD。`LaTeXProcessor.m` 第 2528–2756、2800 行起及 `LatexitEquation.m` 第 1810–1881 行显示 PNG、JPEG、TIFF 共用 EXIF UserComment 路径，SVG 与 MathML 的 HTML 载体使用注释。TeXlet 已验证三种位图与原版组件互读。SVG 和 MathML 尚待实现。
 
 每条路径分开记录 **TeXlet 自读、原版双向互读、PowerPoint 保存重开后的往返**。按[兼容性验收矩阵](COMPATIBILITY.md)注明系统、应用版本、导出选项、插入和取回方式。合成样本或解包 PPTX 只能辅助诊断。原版组件读写已验证，用户反馈 PDF 在 Mac PowerPoint 往返成功，具体版本及各个操作路径待分别验收。
 

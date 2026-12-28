@@ -50,9 +50,9 @@ func (s *DesktopService) recordShortcut(session int) bool {
 }
 
 //export texletShortcutPressed
-func texletShortcutPressed(handle C.uintptr_t, session C.int, key *C.char, shift C.int) {
+func texletShortcutPressed(handle C.uintptr_t, session C.int, key *C.char, shift, option C.int) {
 	w := cgo.Handle(handle).Value().(*application.WebviewWindow)
 	w.DispatchWailsEvent(&application.CustomEvent{Name: "settings:shortcut", Data: map[string]any{
-		"session": int(session), "key": C.GoString(key), "shift": shift != 0,
+		"session": int(session), "key": C.GoString(key), "shift": shift != 0, "option": option != 0,
 	}})
 }

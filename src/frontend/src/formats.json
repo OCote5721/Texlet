@@ -1,5 +1,7 @@
 [
   {"value":"pdf-outlined","label":"PDF（轮廓字体）","extension":".pdf","name":"PDF","uti":"com.adobe.pdf"},
   {"value":"pdf","label":"PDF","extension":".pdf","name":"PDF","uti":"com.adobe.pdf"},
-  {"value":"png","label":"PNG","extension":".png","name":"PNG","uti":"public.png"}
+  {"value":"png","label":"PNG","extension":".png","name":"PNG","uti":"public.png","bitmap":true},
+  {"value":"jpeg","label":"JPEG","extension":".jpg","alias":".jpeg","name":"JPEG","uti":"public.jpeg","bitmap":true},
+  {"value":"tiff","label":"TIFF","extension":".tiff","alias":".tif","name":"TIFF","uti":"public.tiff","bitmap":true}
 ]

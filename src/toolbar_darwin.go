@@ -66,7 +66,13 @@ func setHistoryKey(w *application.WebviewWindow, key string) {
 	if key != "" {
 		letter = C.char(strings.ToUpper(key)[len(key)-1])
 	}
-	C.teXletHistoryKey(w.NativeWindow(), C.int(boolInt(len(key) > 1)), letter)
+	modifier := 0
+	if strings.HasPrefix(key, "shift+") {
+		modifier = 1
+	} else if strings.HasPrefix(key, "alt+") {
+		modifier = 2
+	}
+	C.teXletHistoryKey(w.NativeWindow(), C.int(modifier), letter)
 }
 
 type titleActions struct {
