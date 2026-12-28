@@ -170,7 +170,7 @@ func TestWorkspacePreferences(t *testing.T) {
 	}
 	v, err := readSettings(dir)
 	if err != nil || v.PreviewFit || v.CustomPaper || v.PreviewContrast || v.PreviewPaper != "" || v.CompactEditor ||
-		v.EditorFont != "JetBrains Mono NL" || v.EditorSize != 12 || !v.SyntaxHighlight || !v.TabSpaces || v.TabWidth != 2 ||
+		v.EditorFont != "JetBrains Mono NL" || v.EditorSize != 12 || !v.SyntaxHighlight || !v.AutoComplete || !v.TabSpaces || v.TabWidth != 2 ||
 		v.Margins.Top != 0 || v.Margins.Bottom != 0 || v.Margins.Left != 0 || v.Margins.Right != 0 ||
 		v.Preambles[0].Source != "" || v.Theme != "dark" || v.DefaultMode != "Inline" || v.ExportScale != 125 || v.EmbedSource {
 		t.Fatal(v, err)
@@ -187,6 +187,7 @@ func TestWorkspacePreferences(t *testing.T) {
 		t.Fatal("forgot custom paper while following theme", got, err)
 	}
 	v.CustomPaper = true
+	v.AutoComplete = false
 	v.EditorFont, v.EditorSize, v.SyntaxHighlight, v.TabSpaces, v.TabWidth = "monospace", 18, false, false, 4
 	if after, _ := v.exportKey(); after != before {
 		t.Fatal("display settings modified PDF")

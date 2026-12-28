@@ -127,7 +127,7 @@ func (s *DesktopService) applyTheme(window *application.WebviewWindow, theme str
 	}
 }
 
-func (*DesktopService) openActionMenu(int, float64, float64, float64, []ActionMenuItem) int {
+func (*DesktopService) openActionMenu(*application.WebviewWindow, int, float64, float64, float64, []ActionMenuItem) int {
 	return -2
 }
 

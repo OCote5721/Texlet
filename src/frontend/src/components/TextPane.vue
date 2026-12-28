@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { EditorState } from '@codemirror/state'
+import { Compartment, type EditorState } from '@codemirror/state'
 import { undo, undoDepth } from '@codemirror/commands'
 import { EditorView } from '@codemirror/view'
+import { commandCompletion } from '../completions'
 import type { Settings } from '../bridge'
 import { changeEditing, changeLanguage, texState, replacePreamble } from '../texEditor'
 
-const props = defineProps<{ label: string; settings: Settings; autofocus?: boolean; math?: boolean }>()
+const props = defineProps<{ label: string; settings: Settings; autofocus?: boolean; math?: boolean; preamble?: string }>()
 const value = defineModel<string>({ required: true })
 const host = ref<HTMLElement>()
 let view: EditorView | undefined
 
+const hints = new Compartment()
+const completion = () => commandCompletion(props.settings.autoComplete, () => props.preamble ?? value.value)
 function state() {
   return texState(value.value, !!props.math, [
+    hints.of(completion()),
     EditorView.contentAttributes.of({
       'aria-label': props.label, 'aria-multiline': 'true', spellcheck: 'false',
       autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off',
@@ -26,6 +30,9 @@ onMounted(() => {
   view = new EditorView({ state: state(), parent: host.value })
   if (props.autofocus) view.focus()
   void document.fonts.ready.then(() => view?.requestMeasure())
+})
+watch(() => props.settings.autoComplete, () => {
+  view?.dispatch({ effects: hints.reconfigure(completion()) })
 })
 watch(() => props.math, () => {
   view?.dispatch({ effects: changeLanguage(!!props.math) })
@@ -48,7 +55,7 @@ function restore(saved?: EditorState, focus = false) {
   if (!view) return
   // The view preferences may have changed while this snapshot was in the undo stack.
   view.setState(saved ? saved.update({
-    effects: [changeEditing(props.settings), changeLanguage(!!props.math)],
+    effects: [hints.reconfigure(completion()), changeEditing(props.settings), changeLanguage(!!props.math)],
   }).state : state())
   if (focus) view.focus()
 }
@@ -104,4 +111,16 @@ onBeforeUnmount(() => { view?.destroy(); view = undefined })
 .text-pane :deep(.cm-lineNumbers .cm-gutterElement) { min-width: 28px; padding-inline: 6px; }
 .text-pane:focus-within :deep(.cm-gutters) { color: var(--text); }
 .text-pane :deep(.cm-matchingBracket) { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.text-pane :deep(.cm-tooltip.cm-tooltip-autocomplete) {
+  z-index: 10; background: var(--panel); color: var(--text); border-radius: 9px;
+  border: 1px solid var(--border); padding: 4px; box-shadow: 0 4px 16px #0002;
+}
+.text-pane :deep(.cm-tooltip-autocomplete > ul) {
+  max-height: 146px; min-width: 145px; font: 12px/20px var(--font-family), monospace;
+}
+.text-pane :deep(.cm-tooltip-autocomplete > ul > li) { padding: 0 7px; border-radius: 5px; }
+.text-pane :deep(.cm-tooltip-autocomplete > ul > li[aria-selected]) {
+  background: var(--accent); color: var(--accent-fg, white);
+}
+.text-pane :deep(.cm-completionDetail) { float: right; font: 13px/20px system-ui; margin-left: 1em; }
 </style>

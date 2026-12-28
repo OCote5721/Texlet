@@ -95,12 +95,12 @@ async function openPDF(clipboard: boolean) {
 const point = ref({ x: 0, y: 0 })
 const fallback = ref(false)
 const actions = computed(() => [
-  { run: () => openPDF(false), title: '打开公式 PDF…', icon: 'folder', disabled: false, divider: false },
-  ...(props.mac ? [{ run: () => openPDF(true), title: '粘贴公式 PDF', icon: 'doc.on.clipboard', disabled: false, divider: false }] : []),
-  ...(props.result ? [{ run: () => transfer('save'), title: '导出预览为 PDF…', icon: 'square.and.arrow.up', disabled: false, divider: true }] : []),
   ...(props.result && props.mac ? [{ run: () => transfer('copy'), title: '复制预览为 PDF', icon: 'doc.on.doc', disabled: false, divider: false }] : []),
-  { run: () => DesktopService.OpenHistory(), title: '历史记录…', icon: 'clock', disabled: false, divider: true },
-  { run: () => emit('duplicate'), title: '新建独立副本', icon: 'plus.square.on.square', disabled: false, divider: false },
+  ...(props.result ? [{ run: () => transfer('save'), title: '导出预览为 PDF…', icon: 'square.and.arrow.up', disabled: false, divider: false }] : []),
+  ...(props.mac ? [{ run: () => openPDF(true), title: '粘贴公式 PDF', icon: 'doc.on.clipboard', disabled: false, divider: !!props.result }] : []),
+  { run: () => openPDF(false), title: '打开公式 PDF…', icon: 'folder', disabled: false, divider: !props.mac && !!props.result },
+  { run: () => emit('duplicate'), title: '新建独立副本', icon: 'plus.square.on.square', disabled: false, divider: true },
+  { run: () => DesktopService.OpenHistory(), title: '历史记录…', icon: 'clock', disabled: false, divider: false },
 ])
 function choose(index: number) {
   fallback.value = false
@@ -113,9 +113,10 @@ async function menu(e: MouseEvent) {
   point.value = { x, y }
   if (props.mac) {
     try {
-      const items = actions.value.map(({ run, ...item }) => item)
+      const commands = actions.value
+      const items = commands.map(({ run, ...item }) => item)
       const index = await DesktopService.OpenActionMenu(0, x, y, y, items)
-      if (index !== -2) return choose(index)
+      if (index !== -2) { void commands[index]?.run(); return }
     } catch { /* Use the in-window menu if native presentation is unavailable. */ }
   }
   fallback.value = true

@@ -46,6 +46,7 @@ type Settings struct {
 	CompactEditor        bool        `json:"compactEditor"`
 	EditorFont           string      `json:"editorFont"`
 	EditorSize           int         `json:"editorSize"`
+	AutoComplete         bool        `json:"autoComplete"`
 	SyntaxHighlight      bool        `json:"syntaxHighlight"`
 	TabSpaces            bool        `json:"tabSpaces"`
 	TabWidth             int         `json:"tabWidth"`
@@ -60,7 +61,7 @@ func defaults() Settings {
 		Preambles:   []Preamble{{Name: "默认", Source: defaultPreamble}},
 		DefaultMode: "Display", DefaultSize: 20, DefaultColor: "#000000",
 		ExportFormat: "pdf-outlined", ExportScale: 100, EmbedSource: true,
-		EditorFont: "JetBrains Mono NL", EditorSize: 12, SyntaxHighlight: true,
+		EditorFont: "JetBrains Mono NL", EditorSize: 12, SyntaxHighlight: true, AutoComplete: true,
 		TabSpaces: true, TabWidth: 2,
 		Theme: "system", HideOnClose: product.Tray,
 	}

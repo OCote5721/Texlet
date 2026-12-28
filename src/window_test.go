@@ -12,8 +12,8 @@ func TestEditorWindowLifecycle(t *testing.T) {
 	r := editorWindows{size: size}
 	first, second, settings := new(application.WebviewWindow), new(application.WebviewWindow), new(application.WebviewWindow)
 	for i, w := range []*application.WebviewWindow{first, second} {
-		n, got := r.allocate()
-		if n != i+1 || got != size {
+		id, n, got := r.allocate()
+		if id != i+1 || n != i+1 || got != size {
 			t.Fatal(n, got)
 		}
 		r.add(w)
@@ -28,14 +28,20 @@ func TestEditorWindowLifecycle(t *testing.T) {
 	if snapshot[0] != first || snapshot[1] != second {
 		t.Fatal("snapshot changed after close")
 	}
+	third := new(application.WebviewWindow)
+	if id, n, _ := r.allocate(); id != 3 || n != 3 {
+		t.Fatal("closing a non-final editor reset the counter")
+	}
+	r.add(third)
+	r.closeLast(third, false)
 	if !r.closeLast(second, true) || !r.contains(second) {
 		t.Fatal("last editor must remain for hide/quit policy")
 	}
 	if r.closeLast(second, false) || len(r.snapshot()) != 0 {
 		t.Fatal("macOS must release the last editor without quitting")
 	}
-	if n, _ := r.allocate(); n != 3 {
-		t.Fatal("reused editor number")
+	if id, n, got := r.allocate(); id != 4 || n != 1 || got != size {
+		t.Fatal("reopening must reset only the display number", id, n, got)
 	}
 }
 

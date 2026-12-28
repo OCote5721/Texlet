@@ -147,7 +147,7 @@ defineExpose({ toggle, locate, snapshot, restore, undoEdit })
       @pointercancel="finish" @lostpointercapture="finish" @dblclick="toggle"
       @keydown.enter.prevent="toggle" @keydown.space.prevent="toggle"
       @keydown.down.prevent="resize(displayed+24)" @keydown.up.prevent="resize(displayed-24)" />
-    <TextPane :settings="settings" ref="body" v-model="source" class="body" label="公式正文" :math="math" autofocus />
+    <TextPane :settings="settings" ref="body" :preamble="preamble" v-model="source" class="body" label="公式正文" :math="math" autofocus />
   </section>
 </template>
 

@@ -44,7 +44,8 @@ type editorWindows struct {
 	mu      sync.Mutex
 	options application.WebviewWindowOptions
 	size    windowSize
-	next    int
+	nextID  int // Never reused, even after the last editor closes.
+	number  int
 	open    []*application.WebviewWindow
 }
 
@@ -59,11 +60,12 @@ func (r *editorWindows) contains(window application.Window) bool {
 	return ok && slices.Contains(r.snapshot(), w)
 }
 
-func (r *editorWindows) allocate() (int, windowSize) {
+func (r *editorWindows) allocate() (id, number int, size windowSize) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.next++
-	return r.next, r.size
+	r.nextID++
+	r.number++
+	return r.nextID, r.number, r.size
 }
 
 func (r *editorWindows) add(w *application.WebviewWindow) {
@@ -84,6 +86,9 @@ func (r *editorWindows) closeLast(w *application.WebviewWindow, keepLast bool) b
 		return true
 	}
 	r.open = slices.Delete(r.open, i, i+1)
+	if len(r.open) == 0 {
+		r.number = 0
+	}
 	return false
 }
 
@@ -110,14 +115,14 @@ func (s *DesktopService) NewEditor() {
 func (s *DesktopService) createEditor() { s.createDraft(nil) }
 
 func (s *DesktopService) createDraft(initial *CompileRequest) {
-	number, size := s.editors.allocate()
+	id, number, size := s.editors.allocate()
 	opts := s.editors.options
 	// Only the Windows editor draws its caption. Settings keeps the system frame.
 	opts.Frameless = runtime.GOOS == "windows"
 	opts.EnableFileDrop = runtime.GOOS == "windows"
-	opts.Name = fmt.Sprintf("editor-%d", number)
+	opts.Name = fmt.Sprintf("editor-%d", id)
 	opts.Title = fmt.Sprintf("%s-%d", product.Name, number)
-	opts.URL = fmt.Sprintf("/?editor=%d", number)
+	opts.URL = fmt.Sprintf("/?editor=%d&id=%d", number, id)
 	opts.Width, opts.Height = size.Width, size.Height
 	theme := s.Settings().Theme
 	opts.BackgroundColour = initialBackgroundColour(theme)

@@ -198,6 +198,8 @@ onUnmounted(() => {
                 :active="section===key" :disabled="saving" @update:model-value="$emit('save',{...settings,editorSize:$event})"/>
               <ToggleRow label="语法高亮" :fluent="fluent" :model-value="settings.syntaxHighlight"
                 :disabled="saving" @update:model-value="$emit('save',{...settings,syntaxHighlight:$event})"/>
+              <ToggleRow label="自动提示 LaTeX 命令" :fluent="fluent" :model-value="settings.autoComplete"
+                :disabled="saving" @update:model-value="$emit('save',{...settings,autoComplete:$event})"/>
               <ToggleRow label="Tab 键插入空格" :fluent="fluent" :model-value="settings.tabSpaces"
                 :disabled="saving" @update:model-value="$emit('save',{...settings,tabSpaces:$event})"/>
               <SettingNumber label="缩进宽度" :model-value="settings.tabWidth" :min="1" :max="8"

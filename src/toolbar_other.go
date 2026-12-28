@@ -8,7 +8,7 @@ func (*DesktopService) applyTheme(*application.WebviewWindow, string) {}
 
 func (*DesktopService) trackPreferencesLevel() {}
 
-func (*DesktopService) openActionMenu(int, float64, float64, float64, []ActionMenuItem) int {
+func (*DesktopService) openActionMenu(*application.WebviewWindow, int, float64, float64, float64, []ActionMenuItem) int {
 	return -2
 }
 

@@ -129,7 +129,7 @@ onUnmounted(() => {
           visible :windows="windows" :fluent="useFluent" @save="save" @reset="reset=true"/>
       </main>
       <HistoryView v-else-if="isHistory" :mode="prefs.historyMode" :platform="platform" />
-      <WorkspaceView v-else ref="workspace" :seed="seed" :settings="prefs" :sample="editorNumber === '1'" />
+      <WorkspaceView v-else ref="workspace" :seed="seed" :settings="prefs" :sample="query.get('id') === '1'" />
     </template>
     <WarningDialog v-if="reset" :platform="platform" title="恢复默认设置？"
       message="所有偏好将重置。保留导言区模板、历史记录和已打开的公式。"

@@ -32,8 +32,8 @@ type ActionMenuItem struct {
 }
 
 // OpenActionMenu returns a zero-based index, -1 for dismissal, or -2 for web fallback.
-func (s *DesktopService) OpenActionMenu(session int, right, top, bottom float64, items []ActionMenuItem) int {
-	return s.openActionMenu(session, right, top, bottom, items)
+func (s *DesktopService) OpenActionMenu(ctx context.Context, session int, right, top, bottom float64, items []ActionMenuItem) int {
+	return s.openActionMenu(caller(ctx), session, right, top, bottom, items)
 }
 
 // ConfirmAction returns 1 for primary approval, 2 for the optional alternative

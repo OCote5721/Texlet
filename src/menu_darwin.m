@@ -67,9 +67,19 @@ int showTeXletActionMenu(void *ptr, int session, double right, double top, doubl
             if (label != title) item.toolTip = title;
         }
         NSSize size = menu.size;
-        CGFloat x = MAX(6, right - size.width);
+        // A zero-height anchor is a pointer. A button retains trailing alignment.
+        BOOL pointer = top == bottom;
+        CGFloat x = pointer ? right : MAX(6, right - size.width);
         CGFloat y = bottom + 5;
-        if (y + size.height > NSHeight(view.bounds) && top >= size.height + 5) {
+        if (pointer) {
+            // Native menus may extend beyond the editor. Avoid the screen edges.
+            NSPoint anchor = [window convertPointToScreen:[view convertPoint:NSMakePoint(x, view.isFlipped ? top : NSHeight(view.bounds) - top) toView:nil]];
+            NSRect work = window.screen.visibleFrame;
+            if (anchor.x + size.width > NSMaxX(work) && anchor.x - size.width >= NSMinX(work))
+                x -= size.width;
+            if (anchor.y - size.height - 5 < NSMinY(work) && anchor.y + size.height + 5 <= NSMaxY(work))
+                y = top - size.height - 5;
+        } else if (y + size.height > NSHeight(view.bounds) && top >= size.height + 5) {
             y = top - size.height - 5;
         }
         NSPoint origin = NSMakePoint(x, view.isFlipped ? y : NSHeight(view.bounds) - y);

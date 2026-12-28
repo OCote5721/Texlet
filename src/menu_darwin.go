@@ -17,7 +17,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-func (s *DesktopService) openActionMenu(session int, right, top, bottom float64, items []ActionMenuItem) int {
+func (s *DesktopService) openActionMenu(parent *application.WebviewWindow, session int, right, top, bottom float64, items []ActionMenuItem) int {
 	data, err := json.Marshal(items)
 	if err != nil || len(items) == 0 {
 		return -2
@@ -25,9 +25,9 @@ func (s *DesktopService) openActionMenu(session int, right, top, bottom float64,
 	payload := C.CString(string(data))
 	defer C.free(unsafe.Pointer(payload))
 	return application.InvokeSyncWithResult(func() int {
-		parent := s.app.Window.Current()
-		if parent == nil {
-			return -2
+		// Right-clicking a background editor need not change the key window.
+		if parent == nil || !s.editors.contains(parent) {
+			return -1
 		}
 		return int(C.showTeXletActionMenu(parent.NativeWindow(), C.int(session), C.double(right), C.double(top), C.double(bottom), payload))
 	})
