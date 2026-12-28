@@ -4,6 +4,7 @@ import type { Product, Settings } from '../bridge'
 import { DesktopService } from '../bridge'
 import WarningDialog from '../components/WarningDialog.vue'
 import { modes } from '../useFormula'
+import { palettes } from '../editorColors'
 import AboutPane from '../components/AboutPane.vue'
 import CompilerSettings from '../components/CompilerSettings.vue'
 import PreambleSettings from '../components/PreambleSettings.vue'
@@ -19,6 +20,7 @@ const props = defineProps<{ app:Product, settings:Settings, saving:boolean, wind
 const emit = defineEmits<{ save:[value:Settings], reset:[] }>()
 const section=defineModel<string>('section',{required:true})
 const themes=[{value:'system',label:'跟随系统'},{value:'light',label:'浅色'},{value:'dark',label:'深色'}]
+const editorModes = [{value:'auto',label:'跟随应用'}, {value:'light',label:'浅色'}, {value:'dark',label:'深色'}]
 const formats = [
   {value:'pdf-outlined', label:'PDF（轮廓字体）'},
   {value:'pdf', label:'PDF'},
@@ -196,8 +198,31 @@ onUnmounted(() => {
               </div>
               <SettingNumber label="字号（px）" :model-value="settings.editorSize" :min="9" :max="32"
                 :active="section===key" :disabled="saving" @update:model-value="$emit('save',{...settings,editorSize:$event})"/>
+              <div class="setting-row">
+                <span>编辑器外观</span>
+                <SelectMenu :model-value="settings.editorAppearance" :options="editorModes" aria-label="编辑器外观"
+                  :disabled="saving" @update:model-value="$emit('save',{...settings,editorAppearance:$event})"/>
+              </div>
+              <ToggleRow label="突出显示当前行" :fluent="fluent" :model-value="settings.activeLine"
+                :disabled="saving" @update:model-value="$emit('save',{...settings,activeLine:$event})"/>
+            </div>
+            <div class="settings-group">
               <ToggleRow label="语法高亮" :fluent="fluent" :model-value="settings.syntaxHighlight"
                 :disabled="saving" @update:model-value="$emit('save',{...settings,syntaxHighlight:$event})"/>
+              <div class="setting-row">
+                <span>浅色高亮主题</span>
+                <SelectMenu :model-value="settings.highlightLight" :options="palettes" aria-label="浅色高亮主题"
+                  :disabled="saving || !settings.syntaxHighlight" @update:model-value="$emit('save',{...settings,highlightLight:$event})"/>
+              </div>
+              <div class="setting-row">
+                <span>深色高亮主题</span>
+                <SelectMenu :model-value="settings.highlightDark" :options="palettes" aria-label="深色高亮主题"
+                  :disabled="saving || !settings.syntaxHighlight" @update:model-value="$emit('save',{...settings,highlightDark:$event})"/>
+              </div>
+            </div>
+            <div class="settings-group">
+              <ToggleRow label="自动配对括号" :fluent="fluent" :model-value="settings.pairBrackets"
+                :disabled="saving" @update:model-value="$emit('save',{...settings,pairBrackets:$event})"/>
               <ToggleRow label="自动提示 LaTeX 命令" :title="windows ? '手动补全 Ctrl+J' : '手动补全 ⌘J'"
                 :fluent="fluent" :model-value="settings.autoComplete"
                 :disabled="saving" @update:model-value="$emit('save',{...settings,autoComplete:$event})"/>
@@ -271,6 +296,7 @@ onUnmounted(() => {
 .color-fields input::-webkit-color-swatch-wrapper { padding: 0; }
 .color-fields input::-webkit-color-swatch { border-radius: 3px; border: 1px solid #0002; }
 .pane-content { display:flow-root; }
+.settings-group + .settings-group { margin-top: 12px; }
 .settings-scroll h2 { margin:18px 8px 8px; }
 .settings-scroll h2:first-child { margin-top:4px; }
 .settings-scroll p.subtle { margin:8px 8px 14px; font-size:12px; }

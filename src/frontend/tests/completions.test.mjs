@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CompletionContext, nextSnippetField, prevSnippetField } from '@codemirror/autocomplete'
+import { CompletionContext } from '@codemirror/autocomplete'
 import { undo } from '@codemirror/commands'
-import { completionSource } from '../src/completions.ts'
+import { completionSource, commandCompletion, nextSnippetField, prevSnippetField } from '../src/completions.ts'
 import { texState } from '../src/texEditor.ts'
 
 const source = completionSource(() => '')
 function complete(doc, { explicit = false, cursor = doc.length, get = source } = {}) {
-  const editor = { state: texState(doc, true) }
+  const editor = { state: texState(doc, true, commandCompletion(true, () => '')) }
   editor.dispatch = tr => { editor.state = tr.state }
   editor.dispatch(editor.state.update({ selection: { anchor: cursor } }))
   const result = get(new CompletionContext(editor.state, cursor, explicit))
@@ -75,4 +75,35 @@ test('local names track the current preamble, skip comments and honor optional a
   assert.equal(complete('\\my', { get }).accept().state.doc.toString(), '\\myNew{}')
   preamble = ''
   assert.equal(complete('\\my', { get }), null)
+})
+
+test('Tab exits a nested root, then resumes the fraction and leaves the expression', () => {
+  const v = complete('\\fra').accept()
+  const type = text => v.dispatch(v.state.update(v.state.replaceSelection(text), { userEvent:'input.type' }))
+  type('\\sq')
+  const result = source(new CompletionContext(v.state, v.state.selection.main.head, false))
+  const item = result.options[0]
+  assert.equal(item.label, '\\sqrt')
+  item.apply(v, item, result.from, result.to)
+  type('1')
+  assert.ok(nextSnippetField(v))
+  assert.equal(v.state.selection.main.head, '\\frac{\\sqrt{1}'.length)
+  assert.ok(nextSnippetField(v))
+  assert.equal(v.state.selection.main.head, '\\frac{\\sqrt{1}}{'.length)
+  type('2')
+  assert.ok(nextSnippetField(v))
+  assert.equal(v.state.doc.toString(), '\\frac{\\sqrt{1}}{2}')
+  assert.equal(v.state.selection.main.head, v.state.doc.length)
+  assert.equal(nextSnippetField(v), false)
+})
+
+test('exit argument navigation when undoing or leaving a command, and prefer complete matches', () => {
+  const v = complete('\\fra').accept()
+  v.dispatch(v.state.update({selection:{anchor:0}}))
+  assert.equal(nextSnippetField(v), false)
+  assert.ok(undo(v))
+  assert.equal(nextSnippetField(v), false)
+  assert.equal(complete('\\sin', {explicit:true}).first.label,'\\sin')
+  const labels = complete('\\', {explicit:true}).labels
+  assert.equal(new Set(labels).size, labels.length)
 })

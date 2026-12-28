@@ -2,7 +2,8 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { Window } from '@wailsio/runtime'
 
-defineProps<{ title: string }>()
+defineProps<{ title: string; completion: boolean }>()
+defineEmits<{ toggleCompletion: [] }>()
 const pinned = ref(false)
 const changing = ref(false)
 const maximised = ref(false)
@@ -38,6 +39,13 @@ onUnmounted(() => window.removeEventListener('resize', syncSize))
       <img src="/mark.svg" width="16" height="16" alt="" draggable="false">
       <span>{{ title }}</span>
     </div>
+    <button class="completion" :title="completion ? '关闭此窗口的自动补全' : '开启此窗口的自动补全'"
+      aria-label="自动补全" :aria-pressed="completion" @click="$emit('toggleCompletion')">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M1 3h14M1 7h8M1 11h5"/>
+        <path :d="completion ? 'M8 11l2 2 5-5' : 'M9 11h6'"/>
+      </svg>
+    </button>
     <button class="pin" :title="pinned ? '取消置顶' : '置顶此窗口'" aria-label="置顶此窗口"
       :aria-pressed="pinned" @click="togglePin">
       <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
@@ -89,9 +97,10 @@ onUnmounted(() => window.removeEventListener('resize', syncSize))
 .caption .close:hover { background: #c42b1c; color: white; }
 .caption button:active { opacity: .7; }
 svg { stroke: currentColor; fill: none; width: 12px; height: 12px; }
-.pin { color: var(--muted); }
+.caption .completion, .caption .pin { width: 32px; color: var(--muted); }
+.caption .completion[aria-pressed=true], .caption .pin[aria-pressed=true] { color: var(--accent); }
+.completion svg { width: 16px; height: 16px; stroke-width: 1.4; stroke-linecap: round; }
 .pin svg { width: 15px; height: 15px; stroke-linejoin: round; stroke-linecap: round; stroke-width: 1.25; }
-.pin[aria-pressed=true] { color: var(--accent); }
 .pin[aria-pressed=true] path:first-child { fill: currentColor; }
 @media (forced-colors: active) {
   .caption button:hover { background: Highlight; color: HighlightText; }

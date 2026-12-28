@@ -82,7 +82,17 @@ const offHistoryError = Events.On('history:error', event => {
   if (isEditor) workspace.value?.historyError(String(event.data))
   else error.value = String(event.data)
 })
+// Temporary overrides belong to one editor. Changing the global default resets them.
+const temporaryCompletion = ref<boolean>()
+const currentSettings = computed(() => {
+  const current = prefs.value!
+  return temporaryCompletion.value === undefined ? current : { ...current, autoComplete: temporaryCompletion.value }
+})
+const offCompletion = Events.On('workspace:completion', e => {
+  if (isEditor) temporaryCompletion.value = e.data
+})
 const offSettings = Events.On('settings:changed', e => {
+  if (prefs.value?.autoComplete !== e.data.autoComplete) temporaryCompletion.value = undefined
   prefs.value = e.data as Settings
 })
 const offOpen = Events.On('settings:open', e => {
@@ -112,6 +122,7 @@ onMounted(async () => {
 onUnmounted(() => {
   offCommand()
   offHistoryError()
+  offCompletion()
   offSettings()
   offOpen()
   window.removeEventListener('keydown', keyboard)
@@ -121,7 +132,8 @@ onUnmounted(() => {
 
 <template>
   <div ref="shell" class="app-shell" :data-theme="prefs?.theme ?? 'system'" :data-platform="platform" :data-mica="mica || undefined">
-    <WindowsCaption v-if="windows && isEditor && app" :title="app.name + '-' + editorNumber" />
+    <WindowsCaption v-if="windows && isEditor && app" :title="app.name + '-' + editorNumber"
+      :completion="currentSettings.autoComplete" @toggle-completion="temporaryCompletion = !currentSettings.autoComplete" />
     <div v-if="error" role="alert" class="alert">{{ error }}</div>
     <template v-if="app && prefs">
       <main v-if="isSettings" class="workspace">
@@ -129,7 +141,7 @@ onUnmounted(() => {
           visible :windows="windows" :fluent="useFluent" @save="save" @reset="reset=true"/>
       </main>
       <HistoryView v-else-if="isHistory" :mode="prefs.historyMode" :platform="platform" />
-      <WorkspaceView v-else ref="workspace" :seed="seed" :settings="prefs" :sample="query.get('id') === '1'" />
+      <WorkspaceView v-else ref="workspace" :seed="seed" :settings="currentSettings" :sample="query.get('id') === '1'" />
     </template>
     <WarningDialog v-if="reset" :platform="platform" title="恢复默认设置？"
       message="所有偏好将重置。保留导言区模板、历史记录和已打开的公式。"

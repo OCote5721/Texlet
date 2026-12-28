@@ -5,7 +5,8 @@
 ## 公式编辑
 
 - TextPane.vue 接收 v-model 字符串、settings、label、autofocus 和 math 属性。texEditor.ts 定义 CodeMirror 6 的语法、历史和快捷键。切换数学模式只替换语言配置，不重建编辑状态。
-- completions.ts 通过 CodeMirror 的补全源和片段字段提供候选，TextPane.vue 通过 Compartment 切换自动提示。只从当前导言区读取常见单行 `\newcommand`、`\renewcommand`、`\providecommand` 和 `\DeclareMathOperator` 声明，按必选参数数目补齐花括号。不展开宏，不运行 TeX。
+- editorColors.ts 按应用、系统和编辑器外观选择有效配色。TextPane.vue 通过局部 CSS 变量分别控制编辑区和语法配色，主题更改不会替换文档。
+- completions.ts 使用 CodeMirror 的补全源，并用 StateField 保存嵌套命令的参数范围。用户完成内层参数后回到外层，TextPane.vue 通过 Compartment 切换自动提示。只从当前导言区读取常见单行 `\newcommand`、`\renewcommand`、`\providecommand` 和 `\DeclareMathOperator` 声明，按必选参数数目补齐花括号。不展开宏，不运行 TeX。
 - SourceEditor.vue 使用 v-show 折叠导言区。正文和导言区独立维护光标、滚动和撤销历史。
 - WorkspaceView.vue 通过 useFormula.ts 从 settings 一次性复制新窗口的公式默认值，显示和编辑偏好持续同步。ModeSelector.vue 用 v-model 保存选择，applied 显示实际模式。sample 控制首窗源码预填。useCompilation.ts 提交快照、取消任务和标识过期预览。FormulaPreview.vue 显示结果和可展开的错误日志，SourceEditor.locate 按区域定位行号。PreviewZoom.vue 提供垂直滑块与步进按钮。缩放与导言区菜单命令只发送到当前编辑窗口。useImports 保存窗口内的导入与撤销记录，恢复时一并切换两块编辑器的 CodeMirror 状态。
 - HistoryView.vue 独立显示分组和版本，搜索和分页由 Go 处理。打开后刷新，关闭时释放当前页。通过 InitialDraft 一次性把恢复版本或独立副本传给新窗口，useFormula 优先使用这份草稿。useImports 保存和恢复公式 ID。

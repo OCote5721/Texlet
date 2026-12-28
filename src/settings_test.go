@@ -170,6 +170,7 @@ func TestWorkspacePreferences(t *testing.T) {
 	}
 	v, err := readSettings(dir)
 	if err != nil || v.PreviewFit || v.CustomPaper || v.PreviewContrast || v.PreviewPaper != "" || v.CompactEditor ||
+		v.EditorAppearance != "auto" || v.HighlightLight != "texlet" || v.HighlightDark != "texlet" || !v.PairBrackets || v.ActiveLine ||
 		v.EditorFont != "JetBrains Mono NL" || v.EditorSize != 12 || !v.SyntaxHighlight || !v.AutoComplete || !v.TabSpaces || v.TabWidth != 2 ||
 		v.Margins.Top != 0 || v.Margins.Bottom != 0 || v.Margins.Left != 0 || v.Margins.Right != 0 ||
 		v.Preambles[0].Source != "" || v.Theme != "dark" || v.DefaultMode != "Inline" || v.ExportScale != 125 || v.EmbedSource {
@@ -187,6 +188,8 @@ func TestWorkspacePreferences(t *testing.T) {
 		t.Fatal("forgot custom paper while following theme", got, err)
 	}
 	v.CustomPaper = true
+	v.EditorAppearance, v.HighlightLight, v.HighlightDark = "dark", "github", "one"
+	v.PairBrackets, v.ActiveLine = false, true
 	v.AutoComplete = false
 	v.EditorFont, v.EditorSize, v.SyntaxHighlight, v.TabSpaces, v.TabWidth = "monospace", 18, false, false, 4
 	if after, _ := v.exportKey(); after != before {
@@ -203,6 +206,9 @@ func TestWorkspacePreferences(t *testing.T) {
 		func(p *Settings) { p.PreviewPaper = "#abc" },
 		func(p *Settings) { p.PreviewPaper = "" },
 		func(p *Settings) { p.EditorFont = "unknown" },
+		func(p *Settings) { p.EditorAppearance = "invalid" },
+		func(p *Settings) { p.HighlightDark = "invalid" },
+		func(p *Settings) { p.HighlightLight = "" },
 		func(p *Settings) { p.EditorSize = 8 }, func(p *Settings) { p.EditorSize = 33 },
 		func(p *Settings) { p.TabWidth = 0 }, func(p *Settings) { p.TabWidth = 9 },
 		func(p *Settings) { p.Margins.Top = -1 }, func(p *Settings) { p.Margins.Right = 145 },

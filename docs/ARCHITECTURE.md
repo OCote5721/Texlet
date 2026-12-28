@@ -16,7 +16,7 @@ Go 模块 `texlet.local/app` 使用 Wails 3.0.0，前端为 Vue 3、TypeScript �
 | 入口 | 职责 |
 | --- | --- |
 | desktopservice.go | 显示设置、同步外观、系统菜单、确认弹窗的 Go 绑定 |
-| toolbar_darwin.go / .m | 使用 AppKit 恢复主窗口外框尺寸、切换主题并管理原生标题栏的历史按钮和图钉 |
+| toolbar_darwin.go / .m | 使用 AppKit 恢复主窗口外框尺寸、切换主题并管理原生标题栏的补全开关、历史按钮和图钉 |
 | menu_darwin.go / .m | NSMenu 和 NSAlert。确认结果通过 cgo.Handle 返回 |
 | frame_windows.go / WindowsCaption.vue | 仅公式窗口使用自绘标题栏，通过 Wails 切换置顶、最小化、最大化与关闭。设置窗口保留系统标题栏 |
 | toolbar_windows.go | 按系统能力和透明度配置启用 Mica，回退实色背景 |
@@ -27,7 +27,9 @@ window.go 管理编辑窗口列表。进程内单调递增的 id 用于窗口名
 
 macOS 的 OpenActionMenu 通过 Wails 调用上下文定位来源窗口。预览右键传入点坐标，按显示器可用区域避让。导言区模板按钮传入实际高度，仍采用按钮对齐。
 
-置顶状态属于单个窗口，不写入用户设置。macOS 通过 NSTitlebarAccessoryViewController 统一安装历史按钮和图钉。历史按钮与菜单共用 DesktopService.OpenHistory，控制器释放时回收 Go 回调句柄。图钉切换普通与浮动层级。Windows 通过 Wails SetAlwaysOnTop 切换。新窗按可用屏幕范围和已置顶窗口的位置减少遮挡。存在可见的置顶公式窗口时，设置和历史窗口只在获得焦点期间临时提高层级。
+App.vue 保留当前窗口的临时补全选择。macOS 通过 workspace:completion 定向通知对应 WebView，WindowsCaption 直接通知父组件。只有全局自动提示偏好发生变化时才重置临时选择，调整其他偏好不影响它。标题栏开关不写入磁盘。编辑区外观、明暗配色、括号配对和行高亮保存在 Settings 中，旧配置按默认值补齐。
+
+置顶状态属于单个窗口，不写入用户设置。macOS 通过 NSTitlebarAccessoryViewController 统一安装补全开关、历史按钮和图钉。历史按钮与菜单共用 DesktopService.OpenHistory，控制器释放时回收 Go 回调句柄。图钉切换普通与浮动层级。Windows 通过 Wails SetAlwaysOnTop 切换。新窗按可用屏幕范围和已置顶窗口的位置减少遮挡。存在可见的置顶公式窗口时，设置和历史窗口只在获得焦点期间临时提高层级。
 
 ### 生成物与开发模式
 

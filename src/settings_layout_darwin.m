@@ -59,6 +59,7 @@ int texletSettingsLayout(void *ptr, const char *json, int index, int height, uin
         bar.delegate = delegate;
         bar.displayMode = NSToolbarDisplayModeIconAndLabel;
         window.toolbarStyle = NSWindowToolbarStyleExpanded;
+        if (@available(macOS 13.0, *)) bar.centeredItemIdentifiers = [NSSet setWithArray:labels];
         window.toolbar = bar;
         window.showsToolbarButton = NO;
     }

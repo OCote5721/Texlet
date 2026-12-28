@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { closeCompletion } from '@codemirror/autocomplete'
 import { Compartment, type EditorState } from '@codemirror/state'
 import { undo, undoDepth } from '@codemirror/commands'
 import { EditorView } from '@codemirror/view'
+import { editorColors } from '../editorColors'
 import { commandCompletion } from '../completions'
 import type { Settings } from '../bridge'
 import { changeEditing, changeLanguage, texState, replacePreamble } from '../texEditor'
@@ -11,6 +13,13 @@ const props = defineProps<{ label: string; settings: Settings; autofocus?: boole
 const value = defineModel<string>({ required: true })
 const host = ref<HTMLElement>()
 let view: EditorView | undefined
+
+const systemTheme = matchMedia('(prefers-color-scheme: dark)')
+const systemDark = ref(systemTheme.matches)
+const colors = computed(() => editorColors(props.settings, systemDark.value))
+function systemChanged() { systemDark.value = systemTheme.matches }
+systemTheme.addEventListener('change', systemChanged)
+onBeforeUnmount(() => systemTheme.removeEventListener('change', systemChanged))
 
 const hints = new Compartment()
 const completion = () => commandCompletion(props.settings.autoComplete, () => props.preamble ?? value.value)
@@ -31,13 +40,16 @@ onMounted(() => {
   if (props.autofocus) view.focus()
   void document.fonts.ready.then(() => view?.requestMeasure())
 })
-watch(() => props.settings.autoComplete, () => {
-  view?.dispatch({ effects: hints.reconfigure(completion()) })
+watch(() => props.settings.autoComplete, enabled => {
+  if (!view) return
+  if (!enabled) closeCompletion(view)
+  view.dispatch({ effects: hints.reconfigure(completion()) })
 })
 watch(() => props.math, () => {
   view?.dispatch({ effects: changeLanguage(!!props.math) })
 })
-watch([() => props.settings.syntaxHighlight, () => props.settings.tabSpaces, () => props.settings.tabWidth],
+watch([() => props.settings.syntaxHighlight, () => props.settings.pairBrackets, () => props.settings.activeLine,
+  () => props.settings.tabSpaces, () => props.settings.tabWidth],
   () => view?.dispatch({ effects: changeEditing(props.settings) }))
 watch([() => props.settings.editorFont, () => props.settings.editorSize],
   () => view?.requestMeasure(), { flush: 'post' })
@@ -76,6 +88,7 @@ onBeforeUnmount(() => { view?.destroy(); view = undefined })
 
 <template>
   <div ref="host" class="text-pane" :style="{
+    ...colors,
     '--font-family': settings.editorFont === 'monospace' ? 'ui-monospace, monospace' : settings.editorFont,
     '--font-size': settings.editorSize + 'px',
     '--line-height': Math.ceil(settings.editorSize * 4 / 3) + 'px',
@@ -91,7 +104,7 @@ onBeforeUnmount(() => { view?.destroy(); view = undefined })
 }
 .text-pane {
   min-height: 0; min-width: 0; overflow: hidden;
-  border: 1px solid var(--border); border-radius: 5px; background: var(--input);
+  color: var(--text); border: 1px solid var(--border); border-radius: 5px; background: var(--input);
 }
 .text-pane:focus-within { border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
 [data-platform='darwin'] .text-pane { --editor-font: Monaco, Menlo; }
@@ -110,6 +123,11 @@ onBeforeUnmount(() => { view?.destroy(); view = undefined })
 }
 .text-pane :deep(.cm-lineNumbers .cm-gutterElement) { min-width: 28px; padding-inline: 6px; }
 .text-pane:focus-within :deep(.cm-gutters) { color: var(--text); }
+.text-pane:not(:focus-within) :deep(.cm-activeLine) { background: transparent; }
+.text-pane:focus-within :deep(.cm-activeLine) { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.text-pane :deep(.cm-editor .cm-cursor) { border-left: 1.5px solid var(--accent); }
+.text-pane :deep(.cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground),
+.text-pane :deep(.cm-editor .cm-selectionBackground) { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 .text-pane :deep(.cm-matchingBracket) { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .text-pane :deep(.cm-tooltip.cm-tooltip-autocomplete) {
   z-index: 10; background: var(--panel); color: var(--text); border-radius: 9px;

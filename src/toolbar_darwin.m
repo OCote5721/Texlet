@@ -1,16 +1,19 @@
 #import <Cocoa/Cocoa.h>
 
+extern void texletCompletionChanged(uintptr_t handle, int enabled);
 extern void texletOpenHistory(uintptr_t handle);
-extern void texletReleaseHistory(uintptr_t handle);
+extern void texletReleaseTitleActions(uintptr_t handle);
 
 // AppKit owns the accessory and its Go callback for the lifetime of the editor.
 @interface TeXletTitlebar : NSTitlebarAccessoryViewController
-@property(nonatomic) uintptr_t historyHandle;
+@property(nonatomic) uintptr_t actionsHandle;
+@property(nonatomic, assign) NSButton *completion;
+- (void)showCompletion:(BOOL)enabled;
 @end
 
 @implementation TeXletTitlebar
 - (void)dealloc {
-    if (_historyHandle) texletReleaseHistory(_historyHandle);
+    if (_actionsHandle) texletReleaseTitleActions(_actionsHandle);
     [super dealloc];
 }
 
@@ -29,12 +32,17 @@ extern void texletReleaseHistory(uintptr_t handle);
 }
 
 - (void)loadView {
-    NSView *slot = [[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 66, 24)] autorelease];
-    NSButton *history = [self buttonWithSymbol:@"clock.arrow.circlepath" label:@"历史记录" x:0 action:@selector(openHistory:)];
+    NSView *slot = [[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 96, 24)] autorelease];
+    self.completion = [self buttonWithSymbol:@"text.alignleft" label:@"自动补全" x:0 action:@selector(toggleCompletion:)];
+    self.completion.buttonType = NSButtonTypeToggle;
+    [(NSButtonCell *)self.completion.cell setShowsStateBy:NSContentsCellMask];
+    [slot addSubview:self.completion];
+
+    NSButton *history = [self buttonWithSymbol:@"clock.arrow.circlepath" label:@"历史记录" x:30 action:@selector(openHistory:)];
     history.toolTip = @"历史记录  ⌘⇧H";
     [slot addSubview:history];
 
-    NSButton *pin = [self buttonWithSymbol:@"pin" label:@"置顶此窗口" x:30 action:@selector(togglePin:)];
+    NSButton *pin = [self buttonWithSymbol:@"pin" label:@"置顶此窗口" x:60 action:@selector(togglePin:)];
     pin.buttonType = NSButtonTypeToggle;
     pin.alternateImage = [NSImage imageWithSystemSymbolName:@"pin.fill" accessibilityDescription:nil];
     [(NSButtonCell *)pin.cell setShowsStateBy:NSContentsCellMask];
@@ -42,8 +50,27 @@ extern void texletReleaseHistory(uintptr_t handle);
     self.view = slot;
 }
 
+- (void)showCompletion:(BOOL)enabled {
+    NSButton *button = self.completion;
+    button.state = enabled ? NSControlStateValueOn : NSControlStateValueOff;
+    NSColor *tint = enabled ? NSColor.controlAccentColor : NSColor.secondaryLabelColor;
+    NSImageSymbolConfiguration *size = [NSImageSymbolConfiguration configurationWithPointSize:14 weight:NSFontWeightMedium];
+    NSImageSymbolConfiguration *palette = [NSImageSymbolConfiguration configurationWithPaletteColors:@[tint]];
+    button.symbolConfiguration = [size configurationByApplyingConfiguration:palette];
+    button.image = [NSImage imageWithSystemSymbolName:enabled ? @"text.badge.checkmark" : @"text.badge.minus"
+                              accessibilityDescription:nil] ?: [NSImage imageWithSystemSymbolName:@"text.alignleft" accessibilityDescription:nil];
+    button.contentTintColor = tint;
+    button.toolTip = enabled ? @"关闭此窗口的自动补全" : @"开启此窗口的自动补全（手动补全 ⌘J）";
+}
+
+- (void)toggleCompletion:(NSButton *)button {
+    BOOL enabled = button.state == NSControlStateValueOn;
+    [self showCompletion:enabled];
+    texletCompletionChanged(self.actionsHandle, enabled);
+}
+
 - (void)openHistory:(id)sender {
-    texletOpenHistory(self.historyHandle);
+    texletOpenHistory(self.actionsHandle);
 }
 
 - (void)togglePin:(NSButton *)button {
@@ -83,11 +110,19 @@ void applyTeXletTheme(void *ptr, int theme) {
 }
 
 // Wails creates an AppKit content rect but reports the outer frame on resize.
-void restoreTeXletFrame(void *ptr, int x, int y, int width, int height, uintptr_t historyHandle) {
+void restoreTeXletFrame(void *ptr, int x, int y, int width, int height, uintptr_t actionsHandle, int completion) {
     NSWindow *window = (NSWindow *)ptr;
     [window setFrame:NSMakeRect(x, y, width, height) display:YES];
     TeXletTitlebar *tools = [[[TeXletTitlebar alloc] init] autorelease];
-    tools.historyHandle = historyHandle;
+    tools.actionsHandle = actionsHandle;
     tools.layoutAttribute = NSLayoutAttributeRight;
     [window addTitlebarAccessoryViewController:tools];
+    [tools showCompletion:completion];
+}
+
+void teXletSetCompletion(void *ptr, int enabled) {
+    NSWindow *window = (NSWindow *)ptr;
+    for (NSTitlebarAccessoryViewController *item in window.titlebarAccessoryViewControllers) {
+        if ([item isKindOfClass:TeXletTitlebar.class]) [(TeXletTitlebar *)item showCompletion:enabled];
+    }
 }

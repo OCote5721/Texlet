@@ -131,7 +131,7 @@ defineExpose({ toggle, locate, snapshot, restore, undoEdit })
   <section ref="panel" class="editor" aria-label="公式编辑">
     <div v-show="displayed" class="preamble" :style="{ '--preamble-height': displayed + 'px' }">
       <TextPane :settings="settings" ref="header" v-model="preamble" label="导言区" />
-      <button v-if="displayed>=20" class="templates" type="button" title="导言区模板" aria-label="导言区模板"
+      <button v-if="displayed>=20" class="templates" :data-appearance="settings.editorAppearance" type="button" title="导言区模板" aria-label="导言区模板"
         aria-haspopup="menu" ref="anchor" @click="showPreambles">
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
           <path d="M2 4h12M2 8h12M2 12h7"/>
@@ -155,7 +155,9 @@ defineExpose({ toggle, locate, snapshot, restore, undoEdit })
 .editor { min-height: 0; display: flex; flex-direction: column; }
 .templates { position:absolute; top:1px; left:1px; width:20px; height:18px; min-width:0; min-height:0; padding:0;
   display:grid; place-items:center; color:var(--muted); background:transparent; border:none; box-shadow:none; }
-.templates:hover { background:var(--control); color:var(--text); }
+.templates[data-appearance='light'] { color:#575553; }
+.templates[data-appearance='dark'] { color:#aaa7a4; }
+.templates:hover { background:color-mix(in srgb, currentColor 12%, transparent); }
 .preamble:has(.templates) :deep(.cm-lineNumbers .cm-gutterElement) { padding-left:21px; }
 .preamble {
   position:relative; flex: none; overflow: hidden; height: var(--preamble-height);

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { undo, redo, toggleLineComment } from '@codemirror/commands'
 import { syntaxTree } from '@codemirror/language'
-import { texState, changeLanguage, changeEditing, insertIndent } from '../src/texEditor.ts'
+import { EditorSelection } from '@codemirror/state'
+import { editorColors, palettes } from '../src/editorColors.ts'
+import { bracketInput, removePair, texState, changeLanguage, changeEditing, insertIndent } from '../src/texEditor.ts'
 
 function pane(doc, math = false) {
   const target = { state: texState(doc, math) }
@@ -76,4 +78,63 @@ test('preamble switch is a single independent undoable change, including a blank
   assert.ok(redo(p))
   assert.ok(redo(p))
   assert.equal(p.state.doc.toString(), '')
+})
+
+test('pair, skip and delete literal delimiters while respecting TeX control sequences', () => {
+  for (const [opening, closing] of ['{}','[]','()']) {
+    const entry = pane('')
+    entry.dispatch(bracketInput(entry.state, opening))
+    assert.equal(entry.state.doc.toString(), opening + closing)
+    assert.equal(entry.state.selection.main.head, 1)
+    assert.equal(removePair(entry), true)
+    assert.equal(entry.state.doc.length, 0)
+    const existing = pane(opening + closing)
+    existing.dispatch(existing.state.update({ selection: { anchor: 1 } }))
+    existing.dispatch(bracketInput(existing.state, closing))
+    assert.equal(existing.state.doc.toString(), opening + closing)
+    assert.equal(existing.state.selection.main.head, 2)
+    const escaped = pane('\\' + closing)
+    escaped.dispatch(escaped.state.update({ selection: { anchor: 1 } }))
+    assert.equal(bracketInput(escaped.state, opening), null)
+    assert.equal(bracketInput(escaped.state, closing), null)
+    const control = pane('\\' + opening + closing)
+    control.dispatch(control.state.update({ selection: { anchor: 2 } }))
+    assert.equal(removePair(control), false)
+  }
+  for (const text of ["'", '"', '$', '\\', '()']) assert.equal(bracketInput(pane('').state, text), null)
+})
+
+test('wrap multiple selections, keep orientation and disable pairing without clearing undo', () => {
+  const entry = pane('a+b+c')
+  entry.dispatch(entry.state.update({ selection: EditorSelection.create([
+    EditorSelection.range(1,0), EditorSelection.range(4,5),
+  ],1) }))
+  entry.dispatch(bracketInput(entry.state, '{'))
+  assert.equal(entry.state.doc.toString(), '{a}+b+{c}')
+  assert.deepEqual(entry.state.selection.ranges.map(r => [r.anchor,r.head]), [[2,1],[7,8]])
+  assert.equal(entry.state.selection.mainIndex, 1)
+  entry.dispatch(entry.state.update({ effects:changeEditing({
+    syntaxHighlight:true, pairBrackets:false, activeLine:true, tabWidth:2, tabSpaces:true,
+  }) }))
+  assert.equal(bracketInput(entry.state,'('), null)
+  assert.ok(undo(entry))
+  assert.equal(entry.state.doc.toString(), 'a+b+c')
+})
+
+test('syntax palettes are independent of editor UI and application appearance', () => {
+  const settings = { theme: 'system', editorAppearance: 'auto', highlightLight:'github', highlightDark:'one' }
+  const colors = (mode, isDark) => editorColors({ ...settings, editorAppearance:mode }, isDark)
+  assert.equal(colors('auto', true)['--tex-command'], colors('dark', false)['--tex-command'])
+  assert.equal(colors('auto', false)['--tex-command'], colors('light', true)['--tex-command'])
+  assert.equal(colors('auto', true)['--input'], undefined)
+  for (const {value} of palettes) {
+    const prefs = { ...settings, editorAppearance: 'dark', theme:'light', highlightDark: value }
+    const dark = editorColors(prefs, false)
+    const light = editorColors({...prefs, editorAppearance:'light', highlightLight:value}, true)
+    assert.equal(dark['--input'], colors('dark', false)['--input'])
+    assert.equal(light['--input'], colors('light', false)['--input'])
+    assert.notEqual(light['--tex-command'], dark['--tex-command'])
+    assert.equal(dark.colorScheme, 'dark')
+    assert.equal(light.colorScheme, 'light')
+  }
 })

@@ -46,6 +46,11 @@ type Settings struct {
 	CompactEditor        bool        `json:"compactEditor"`
 	EditorFont           string      `json:"editorFont"`
 	EditorSize           int         `json:"editorSize"`
+	EditorAppearance     string      `json:"editorAppearance"`
+	HighlightLight       string      `json:"highlightLight"`
+	HighlightDark        string      `json:"highlightDark"`
+	PairBrackets         bool        `json:"pairBrackets"`
+	ActiveLine           bool        `json:"activeLine"`
 	AutoComplete         bool        `json:"autoComplete"`
 	SyntaxHighlight      bool        `json:"syntaxHighlight"`
 	TabSpaces            bool        `json:"tabSpaces"`
@@ -62,7 +67,8 @@ func defaults() Settings {
 		DefaultMode: "Display", DefaultSize: 20, DefaultColor: "#000000",
 		ExportFormat: "pdf-outlined", ExportScale: 100, EmbedSource: true,
 		EditorFont: "JetBrains Mono NL", EditorSize: 12, SyntaxHighlight: true, AutoComplete: true,
-		TabSpaces: true, TabWidth: 2,
+		EditorAppearance: "auto", HighlightLight: "texlet", HighlightDark: "texlet",
+		PairBrackets: true, TabSpaces: true, TabWidth: 2,
 		Theme: "system", HideOnClose: product.Tray,
 	}
 }
@@ -71,7 +77,19 @@ func (s *DesktopService) DefaultSettings() Settings { return defaults() }
 
 var formulaColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
+func validHighlight(name string) bool {
+	switch name {
+	case "texlet", "one", "github", "dracula", "tokyo", "catppuccin":
+		return true
+	}
+	return false
+}
+
 func (v Settings) valid() bool {
+	if (v.EditorAppearance != "auto" && v.EditorAppearance != "light" && v.EditorAppearance != "dark") ||
+		!validHighlight(v.HighlightLight) || !validHighlight(v.HighlightDark) {
+		return false
+	}
 	if v.DefaultPreambleIndex < 0 || v.DefaultPreambleIndex >= len(v.Preambles) {
 		return false
 	}
@@ -183,6 +201,7 @@ func (s *DesktopService) SaveSettings(v Settings) error {
 	}
 	s.mu.Lock()
 	previousDays := s.prefs.HistoryDays
+	previousCompletion := s.prefs.AutoComplete
 	err := writeSettings(s.profile, v)
 	if err == nil {
 		v.Preambles = slices.Clone(v.Preambles)
@@ -191,6 +210,9 @@ func (s *DesktopService) SaveSettings(v Settings) error {
 	s.mu.Unlock()
 	if err == nil {
 		s.SyncAppearance()
+		if previousCompletion != v.AutoComplete {
+			s.syncCompletionDefault(v.AutoComplete)
+		}
 		s.app.Event.Emit("settings:changed", v)
 		if previousDays != v.HistoryDays {
 			s.expireHistory()
