@@ -1,0 +1,79 @@
+#import <Cocoa/Cocoa.h>
+#import <objc/runtime.h>
+
+extern void texletSettingsSelected(uintptr_t handle, int index);
+extern void texletReleaseSettings(uintptr_t handle);
+
+@interface TeXletSettingsBar : NSObject<NSToolbarDelegate>
+@property(nonatomic, copy) NSArray<NSString *> *labels;
+@property(nonatomic) uintptr_t handle;
+@end
+
+@implementation TeXletSettingsBar
+- (void)dealloc {
+    if (_handle) texletReleaseSettings(_handle);
+    [_labels release];
+    [super dealloc];
+}
+
+- (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar { return self.labels; }
+- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar { return self.labels; }
+- (NSArray *)toolbarSelectableItemIdentifiers:(NSToolbar *)toolbar { return self.labels; }
+
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSString *)name
+ willBeInsertedIntoToolbar:(BOOL)insert {
+    NSDictionary *icons = @{@"常规": @"gearshape", @"外观": @"circle.lefthalf.filled",
+        @"编辑": @"textformat", @"模板": @"doc.on.doc", @"编译": @"hammer",
+        @"导出": @"square.and.arrow.up", @"历史": @"clock.arrow.circlepath", @"关于": @"info.circle"};
+    NSToolbarItem *item = [[[NSToolbarItem alloc] initWithItemIdentifier:name] autorelease];
+    item.label = item.paletteLabel = name;
+    item.image = [NSImage imageWithSystemSymbolName:icons[name] ?: @"slider.horizontal.3"
+                           accessibilityDescription:name];
+    item.target = self;
+    item.action = @selector(selectPane:);
+    return item;
+}
+
+- (void)selectPane:(NSToolbarItem *)item {
+    NSUInteger i = [self.labels indexOfObject:item.itemIdentifier];
+    if (i != NSNotFound) texletSettingsSelected(self.handle, (int)i);
+}
+@end
+
+// 0 = use web navigation, 1 = reused, 2 = installed and owns the callback.
+int texletSettingsLayout(void *ptr, const char *json, int index, int height, uintptr_t handle) {
+    NSWindow *window = (NSWindow *)ptr;
+    if (!window) return 0;
+    static char key;
+    TeXletSettingsBar *delegate = objc_getAssociatedObject(window, &key);
+    BOOL install = !delegate;
+    if (install) {
+        NSData *data = [NSData dataWithBytes:json length:strlen(json)];
+        NSArray *labels = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        if (!labels.count) return 0;
+        delegate = [[[TeXletSettingsBar alloc] init] autorelease];
+        delegate.labels = labels;
+        delegate.handle = handle;
+        objc_setAssociatedObject(window, &key, delegate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        NSToolbar *bar = [[[NSToolbar alloc] initWithIdentifier:@"TeXletSettings"] autorelease];
+        bar.delegate = delegate;
+        bar.displayMode = NSToolbarDisplayModeIconAndLabel;
+        window.toolbarStyle = NSWindowToolbarStyleExpanded;
+        window.toolbar = bar;
+        window.showsToolbarButton = NO;
+    }
+    if (index < delegate.labels.count) window.toolbar.selectedItemIdentifier = delegate.labels[index];
+    // Anchor the upper edge, preserving the width and allowing scrolling on short displays.
+    if (!(window.styleMask & NSWindowStyleMaskFullScreen) && !window.inLiveResize) {
+        NSRect frame = window.frame;
+        NSRect screen = (window.screen ?: NSScreen.mainScreen).visibleFrame;
+        CGFloat chrome = NSHeight(frame) - NSHeight(window.contentView.frame);
+        CGFloat target = MIN(NSHeight(screen), MAX(window.minSize.height, height + chrome));
+        CGFloat top = MIN(NSMaxY(screen), NSMaxY(frame));
+        frame.origin.y = MAX(NSMinY(screen), top - target);
+        frame.size.height = target;
+        BOOL animate = window.visible && !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
+        if (!NSEqualRects(window.frame, frame)) [window setFrame:frame display:YES animate:animate];
+    }
+    return install ? 2 : 1;
+}

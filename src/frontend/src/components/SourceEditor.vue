@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
-import type { Settings } from '../bridge'
+import { computed, inject, type Ref, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { DesktopService, type Settings } from '../bridge'
+import { matchingPreamble } from '../preambles'
+import ActionMenu from './ActionMenu.vue'
 import TextPane from './TextPane.vue'
 
 const props = defineProps<{ math: boolean; settings: Settings }>()
@@ -60,6 +62,39 @@ function finish(e: PointerEvent) {
 }
 const header = ref<InstanceType<typeof TextPane>>()
 const body = ref<InstanceType<typeof TextPane>>()
+const platform = inject<Ref<string>>('platform')!
+const anchor = ref<HTMLButtonElement>()
+const menuVisible = ref(false)
+const actions = computed(() => {
+  const list = props.settings.preambles!
+  const match = matchingPreamble(list, props.settings.defaultPreambleIndex, preamble.value)
+  return [
+    ...list.map((item, i) => ({
+      title: item.name, icon: i === match ? 'checkmark' : 'doc', disabled: false, divider: false,
+      run: () => header.value?.replaceSource(item.source),
+    })),
+    { title: '将当前导言区另存为模板…', icon: 'doc.on.doc', disabled: false, divider: true,
+      run: () => DesktopService.OpenPreambles(true, preamble.value) },
+    { title: '管理模板…', icon: 'gearshape', disabled: false, divider: false,
+      run: () => DesktopService.OpenPreambles(false, '') },
+  ]
+})
+async function showPreambles() {
+  if (!anchor.value) return
+  if (platform.value === 'darwin') {
+    const items = actions.value
+    const {right,top,bottom} = anchor.value.getBoundingClientRect()
+    try {
+      const index = await DesktopService.OpenActionMenu(0, right, top, bottom, items.map(({run,...item}) => item))
+      if (index !== -2) { items[index]?.run(); return }
+    } catch { /* Fall back to the same commands in the WebView. */ }
+  }
+  menuVisible.value = true
+}
+function choose(index: number) {
+  menuVisible.value = false
+  actions.value[index]?.run()
+}
 async function locate(section: string, line: number) {
   if (section === '导言区') {
     if (displayed.value < 40) resize(Math.max(60, previous))
@@ -96,7 +131,15 @@ defineExpose({ toggle, locate, snapshot, restore, undoEdit })
   <section ref="panel" class="editor" aria-label="公式编辑">
     <div v-show="displayed" class="preamble" :style="{ '--preamble-height': displayed + 'px' }">
       <TextPane :settings="settings" ref="header" v-model="preamble" label="导言区" />
+      <button v-if="displayed>=20" class="templates" type="button" title="导言区模板" aria-label="导言区模板"
+        aria-haspopup="menu" ref="anchor" @click="showPreambles">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+          <path d="M2 4h12M2 8h12M2 12h7"/>
+        </svg>
+      </button>
     </div>
+    <ActionMenu v-if="menuVisible && anchor" :anchor="anchor" :items="actions"
+      @choose="choose" @close="menuVisible=false"/>
     <div class="handle" role="separator" tabindex="0" aria-label="导言区高度"
       :aria-valuenow="displayed" :aria-valuemax="limit" aria-valuemin="0"
       title="拖动调整导言区，双击展开或收起"
@@ -110,8 +153,12 @@ defineExpose({ toggle, locate, snapshot, restore, undoEdit })
 
 <style scoped>
 .editor { min-height: 0; display: flex; flex-direction: column; }
+.templates { position:absolute; top:1px; left:1px; width:20px; height:18px; min-width:0; min-height:0; padding:0;
+  display:grid; place-items:center; color:var(--muted); background:transparent; border:none; box-shadow:none; }
+.templates:hover { background:var(--control); color:var(--text); }
+.preamble:has(.templates) :deep(.cm-lineNumbers .cm-gutterElement) { padding-left:21px; }
 .preamble {
-  flex: none; overflow: hidden; height: var(--preamble-height);
+  position:relative; flex: none; overflow: hidden; height: var(--preamble-height);
 }
 .preamble > .text-pane {
   height: 100%;

@@ -1,78 +1,94 @@
 <script setup lang="ts">
 import { reactive, watch } from 'vue'
-import { DesktopService as desktop, type Settings, type ToolStatus } from '../bridge'
-import PathLabel from './PathLabel.vue'
+import { DesktopService, type Settings } from '../bridge'
 
 const props = defineProps<{ active: boolean; settings: Settings; saving: boolean }>()
 const emit = defineEmits<{ save: [value: Settings] }>()
-const tools = [
-  { key: 'xelatexPath', label: 'XeLaTeX' },
-  { key: 'ghostscriptPath', label: 'Ghostscript' },
-] as const
-type Key = typeof tools[number]['key']
-const status = reactive<Partial<Record<Key,ToolStatus>>>({})
-const paths = reactive({ xelatexPath: props.settings.xelatexPath, ghostscriptPath: props.settings.ghostscriptPath })
+const tools = reactive([
+  { key: 'xelatexPath' as const, label: 'XeLaTeX', text: '', error: '', ticket: 0 },
+  { key: 'ghostscriptPath' as const, label: 'Ghostscript', text: '', error: '', ticket: 0 },
+])
+type Tool = typeof tools[number]
 
-async function check(key: Key) {
-  const path = paths[key]
-  delete status[key]
+async function check(tool: Tool, path: string) {
+  const ticket = ++tool.ticket
+  tool.error = ''
   try {
-    const result = await desktop.CheckTool(key, path)
-    if (path === paths[key]) status[key] = result
+    const result = await DesktopService.CheckTool(tool.key, path)
+    if (ticket !== tool.ticket) return false
+    if (!result.path || result.error) {
+      tool.error = path ? '路径无效，请选择可执行文件' : '未找到 ' + tool.label + '，请手动选择'
+      tool.text = path
+      return false
+    }
+    tool.text = result.path
+    return true
   } catch (e) {
-    if (path === paths[key]) status[key] = { path: '', error: String(e) }
+    if (ticket === tool.ticket) tool.error = String(e)
+    return false
   }
 }
 
-for (const { key } of tools) {
-  watch(() => props.settings[key], (value, previous) => {
-    if (paths[key] === previous) paths[key] = value
-  })
-  watch([() => paths[key], () => props.active], () => {
-    if (props.active) void check(key)
+for (const tool of tools) {
+  watch([() => props.active, () => props.settings[tool.key]], () => {
+    if (props.active) {
+      tool.text = props.settings[tool.key]
+      void check(tool, tool.text)
+    }
   }, { immediate: true })
 }
 
-async function choose(key: Key) {
+async function commit(tool: Tool, path: string) {
+  tool.text = path
+  if (await check(tool, path) && path !== props.settings[tool.key]) {
+    emit('save', { ...props.settings, [tool.key]: path })
+  }
+}
+async function choose(tool: Tool) {
   try {
-    const path = await desktop.ChooseTool()
-    if (path) paths[key] = path
-  } catch (e) { status[key] = { path: '', error: '请手动填写完整路径 · ' + String(e) } }
+    const path = await DesktopService.ChooseTool()
+    if (path) await commit(tool, path)
+  } catch (e) { tool.error = '请选择文件或输入完整路径' }
+}
+async function detect() {
+  const found = await Promise.all(tools.map(async tool => {
+    const previous = props.settings[tool.key]
+    if (await check(tool, '')) return tool.key
+    if (previous && tool.error) {
+      tool.text = previous
+      tool.error = '自动探测失败，保留已保存的路径'
+    }
+  }))
+  const next = { ...props.settings }
+  for (const key of found) if (key) next[key] = ''
+  if (tools.some(t => next[t.key] !== props.settings[t.key])) emit('save', next)
 }
 </script>
 
 <template>
-  <h2>本机工具</h2>
+  <h2>编译工具</h2>
   <div class="settings-group">
-    <div v-for="{ key, label } in tools" :key="key" class="setting-row tool">
-      <div class="path">
-        <label :for="key">{{ label }}</label>
-        <input :id="key" v-model.trim="paths[key]" :disabled="saving" spellcheck="false" placeholder="自动探测">
-        <button :disabled="saving" @click="choose(key)">选择…</button>
-        <button :disabled="saving || !paths[key]" @click="paths[key]=''">自动</button>
-      </div>
-      <div class="details subtle" role="status">
-        <span v-if="status[key]?.error" class="error">{{ status[key]?.error }}</span>
-        <PathLabel v-else-if="status[key]?.path" :path="status[key]!.path" />
-        <span v-else>正在探测…</span>
-      </div>
+    <div v-for="tool in tools" :key="tool.key" class="setting-row tool">
+      <label :for="tool.key">{{ tool.label }}</label>
+      <input :id="tool.key" v-model="tool.text" :title="tool.text" spellcheck="false" :disabled="saving"
+        :aria-invalid="!!tool.error" @input="tool.ticket++; tool.error=''"
+        @change="commit(tool, tool.text.trim())"
+        @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
+        @keydown.esc.prevent="check(tool, settings[tool.key])">
+      <button :disabled="saving" :aria-label="'选择 ' + tool.label" @click="choose(tool)">选择…</button>
+      <span v-if="tool.error" role="alert">{{ tool.error }}</span>
     </div>
   </div>
-  <div class="setting-row actions">
-    <button @click="tools.forEach(t => check(t.key))">重新探测</button>
-    <button :disabled="saving || tools.every(t => paths[t.key]===settings[t.key]) ||
-      tools.some(t => paths[t.key] && !status[t.key]?.path)"
-      @click="emit('save', { ...settings, ...paths })">保存路径</button>
+  <div class="reset-section">
+    <button :disabled="saving" @click="detect" title="用探测结果替换手动路径">重新自动探测</button>
   </div>
-  <p class="subtle">留空自动探测，保存后下次编译生效。仅编译可信源码，当前未启用系统沙盒。</p>
 </template>
 
 <style scoped>
-.tool { display: block; padding-block: 9px; }
-.path { display: flex; align-items: center; gap: 6px; }
-.path label { flex: none; min-width: 78px; }
-.path button { flex: none; padding-inline: 8px; }
-.path input { flex: 1; font-size: 12px; }
-.details { margin-top: 4px; font-size: 11px; overflow-wrap: anywhere; }
-.actions { padding-inline: 0; }
+.tool { display:grid; grid-template-columns:84px minmax(0,1fr) auto; gap:5px 9px; padding:9px 12px; }
+.tool label { text-align:right; }
+.settings-scroll .tool input:not([type='checkbox']) { width:100%; min-width:0; font-size:12px;
+  text-align:left; background:var(--input); border-color:var(--border); text-overflow:ellipsis; }
+.tool span { grid-column:2/-1; font-size:12px; }
+.tool span, .tool input[aria-invalid=true] { color:var(--danger); }
 </style>

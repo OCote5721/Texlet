@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -53,7 +54,7 @@ func TestToolSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, err := readSettings(dir)
-	if err != nil || v.DefaultPreamble != "" || v.XeLaTeXPath != "" || v.GhostscriptPath != "" || v.Theme != "dark" {
+	if err != nil || v.Preambles[0].Source != "" || v.XeLaTeXPath != "" || v.GhostscriptPath != "" || v.Theme != "dark" {
 		t.Fatal(v, err)
 	}
 	exe, err := os.Executable()
@@ -70,7 +71,7 @@ func TestToolSettings(t *testing.T) {
 	if err := writeSettings(dir, v); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := readSettings(dir); err != nil || got != v {
+	if got, err := readSettings(dir); err != nil || !reflect.DeepEqual(got, v) {
 		t.Fatal(got, err)
 	}
 }

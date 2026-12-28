@@ -174,7 +174,7 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
    and Fluent internals ([slot]). :where() keeps this at (0,2,1) so local rules override it by order. */
 [data-platform='windows'] .workspace button:where(:not(
   .task-toggle, .select-trigger, .select-option, .font-arrow, .text-link, .back-button, [slot],
-  :is(.stepper-buttons, .settings-tabs, .segmented, .action-menu, .select-popup, dialog) button
+  :is(.stepper-buttons, .settings-tabs, .preamble-list, .segmented, .action-menu, .select-popup, dialog) button
 )) {
   min-height: 32px;
   padding: 4px 12px;
@@ -368,8 +368,8 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   position: relative;
   flex: none;
   min-height: 28px;
-  min-width: 52px;
-  padding: 3px 10px;
+  min-width: clamp(40px, 10vw, 52px);
+  padding: 3px 6px;
   border: 0;
   border-radius: 4px;
   background: transparent;

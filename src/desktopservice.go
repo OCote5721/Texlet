@@ -1,5 +1,11 @@
 package main
 
+import (
+	"context"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
 func (s *DesktopService) OpenSettings(about bool) {
 	w := s.preferences
 	w.UnMinimise()
@@ -34,4 +40,24 @@ func (s *DesktopService) OpenActionMenu(session int, right, top, bottom float64,
 // button, 0 for dismissal, and -2 when the frontend should present its own dialog.
 func (s *DesktopService) ConfirmAction(title, message, confirm, cancel, alternative string, informational bool) int {
 	return s.confirmAction(title, message, confirm, cancel, alternative, informational)
+}
+
+// Only the settings WebView can change its native toolbar and content size.
+func (s *DesktopService) SettingsLayout(ctx context.Context, labels []string, index, height int) bool {
+	if caller(ctx) != s.preferences || index < 0 || index >= len(labels) {
+		return false
+	}
+	return s.settingsLayout(labels, index, min(max(height, 160), 900))
+}
+
+// Send a copy to the preferences window only. The user still has to save it.
+func (s *DesktopService) OpenPreambles(ctx context.Context, saveAs bool, source string) {
+	if !s.editors.contains(caller(ctx)) {
+		return
+	}
+	w := s.preferences
+	w.UnMinimise()
+	w.Show()
+	w.Focus()
+	w.DispatchWailsEvent(&application.CustomEvent{Name: "settings:preambles", Data: map[string]any{"saveAs": saveAs, "source": source}})
 }

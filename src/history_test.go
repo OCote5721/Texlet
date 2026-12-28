@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"texlet.local/app/internal/formulaid"
@@ -25,7 +26,7 @@ func TestHistoryPreferences(t *testing.T) {
 		if err := writeSettings(dir, v); err != nil {
 			t.Fatal(err)
 		}
-		if got, err := readSettings(dir); err != nil || got != v {
+		if got, err := readSettings(dir); err != nil || !reflect.DeepEqual(got, v) {
 			t.Fatal(got, err)
 		}
 	}

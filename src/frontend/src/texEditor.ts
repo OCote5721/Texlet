@@ -1,6 +1,6 @@
 import { Compartment, EditorState, type Extension, type StateCommand } from '@codemirror/state'
 import { EditorView, keymap, lineNumbers } from '@codemirror/view'
-import { defaultKeymap, history, historyKeymap, indentMore, indentLess, insertTab } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, isolateHistory, indentMore, indentLess, insertTab } from '@codemirror/commands'
 import { bracketMatching, HighlightStyle, StreamLanguage, syntaxHighlighting, indentUnit } from '@codemirror/language'
 import { stex, stexMath } from '@codemirror/legacy-modes/mode/stex'
 import type { Settings } from './bridge'
@@ -58,4 +58,10 @@ export function texState(doc: string, math: boolean, extra: Extension = [],
       extra,
     ],
   })
+}
+
+// One independent edit keeps typing before and after an explicit template switch undoable.
+export function replacePreamble(state: EditorState, source: string) {
+  return state.update({ changes: { from: 0, to: state.doc.length, insert: source },
+    selection: { anchor: 0 }, scrollIntoView: true, annotations: isolateHistory.of('full') })
 }

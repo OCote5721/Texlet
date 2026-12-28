@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"texlet.local/app/internal/latexit"
@@ -21,7 +22,7 @@ func TestImportIsolation(t *testing.T) {
 	session.retain([]int{1, 99})
 	session.latest.Artifact = tex.Artifact{PDF: []byte("second"), WidthBP: 40, HeightBP: 20}
 	session.resultID = 2
-	if session.cancel != nil || before != s.Settings() {
+	if session.cancel != nil || !reflect.DeepEqual(before, s.Settings()) {
 		t.Fatal("compile or settings changed")
 	}
 	s.prefs.ExportFormat = "pdf"

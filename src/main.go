@@ -127,6 +127,10 @@ func main() {
 	options.Title, options.URL, options.Hidden = "设置", "/?settings", true
 	options.Width, options.Height = 500, 410
 	options.MinWidth, options.MinHeight = 420, 360
+	if runtime.GOOS == "darwin" {
+		options.Width, options.Height = 600, 300
+		options.MinWidth, options.MinHeight = 560, 180
+	}
 	s.preferences = app.Window.NewWithOptions(options)
 	options.Name, options.Title, options.URL = "history", "历史记录", "/?history"
 	options.Width, options.Height = 490, 590

@@ -7,7 +7,7 @@ import { useCompilation } from '../src/useCompilation.ts'
 import { detectMode, useFormula, useImports } from '../src/useFormula.ts'
 
 const defaults = {
-  defaultPreamble: 'header', defaultMode: 'Display', defaultSize: 20, defaultColor: '#000000',
+  preambles: [{name: '默认', source: 'header'}], defaultPreambleIndex: 0, defaultMode: 'Display', defaultSize: 20, defaultColor: '#000000',
 }
 
 test('Auto uses LaTeXiT 2.16.6 raw-body precedence, including comments and escapes', () => {
@@ -25,7 +25,7 @@ test('Auto uses LaTeXiT 2.16.6 raw-body precedence, including comments and escap
 test('defaults seed new windows without changing existing drafts', () => {
   const prefs = { ...defaults }
   const first = useFormula(prefs, true)
-  Object.assign(prefs, { defaultMode: 'Auto', defaultSize: 22.5, defaultColor: '#123456', defaultPreamble: '' })
+  Object.assign(prefs, { defaultMode: 'Auto', defaultSize: 22.5, defaultColor: '#123456', preambles: [{name: '默认', source: 'header'}, {name: '空', source: ''}], defaultPreambleIndex: 1 })
   const second = useFormula(prefs, false)
   assert.equal(second.body.value, '')
   assert.equal(second.requested.value, 'Auto')
@@ -184,4 +184,24 @@ test('identity travels through editing, imports, undo and redo without triggerin
   assert.equal(calls.length, 1)
   await hist.compile()
   assert.equal(calls[1].formulaID, next.formulaID)
+})
+
+test('template matching favours the default and keeps custom drafts independent', async () => {
+  const { matchingPreamble, freeName, nameProblem } = await import('../src/preambles.ts')
+  const list = [{ name: '默认', source: 'header' }, { name: '空', source: '' }, { name: '副本', source: 'header\n' }]
+  const prefs = { ...defaults, preambles: list, defaultPreambleIndex: 2 }
+  assert.equal(matchingPreamble(list, 2, '\nheader '), 2)
+  assert.equal(matchingPreamble(list, 1, 'header'), 0)
+  assert.equal(matchingPreamble(list, 2, 'custom'), -1)
+  assert.equal(matchingPreamble(list, 2, ''), 1)
+  assert.equal(freeName(list, '副本'), '副本 2')
+  assert.ok(nameProblem([...list, {name:'  副本 ' }]))
+  assert.ok(nameProblem([{name:' '}]))
+  assert.equal(nameProblem(list), '')
+  const fresh = useFormula(prefs, false)
+  const restored = useFormula(prefs, false, { preamble: '', body:'x', mode:'Text', size:12, color:'#000000', revision:0 })
+  list[2].source = 'modified'
+  assert.equal(fresh.preamble.value, 'header\n')
+  assert.equal(restored.preamble.value, '')
+  assert.equal(useFormula(prefs, false).preamble.value, 'modified')
 })

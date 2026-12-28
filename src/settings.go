@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
+	"strings"
 
 	"texlet.local/app/internal/tex"
 )
@@ -18,39 +20,45 @@ const defaultPreamble = `\documentclass[10pt]{article}
 \usepackage{amssymb}
 \usepackage{xcolor}`
 
+type Preamble struct {
+	Name   string `json:"name"`
+	Source string `json:"source"`
+}
+
 type Settings struct {
-	HistoryMode       string      `json:"historyMode"`
-	HistoryDays       int         `json:"historyDays"`
-	XeLaTeXPath       string      `json:"xelatexPath"`
-	GhostscriptPath   string      `json:"ghostscriptPath"`
-	DefaultPreamble   string      `json:"defaultPreamble"`
-	DefaultMode       string      `json:"defaultMode"`
-	DefaultSize       float64     `json:"defaultSize"`
-	DefaultColor      string      `json:"defaultColor"`
-	ExportFormat      string      `json:"exportFormat"`
-	ExportScale       int         `json:"exportScale"`
-	IncludeBackground bool        `json:"includeBackground"`
-	EmbedSource       bool        `json:"embedSource"`
-	PreviewFit        bool        `json:"previewFit"`
-	CustomPaper       bool        `json:"customPaper"`
-	PreviewPaper      string      `json:"previewPaper"`
-	PreviewContrast   bool        `json:"previewContrast"`
-	CompactEditor     bool        `json:"compactEditor"`
-	EditorFont        string      `json:"editorFont"`
-	EditorSize        int         `json:"editorSize"`
-	SyntaxHighlight   bool        `json:"syntaxHighlight"`
-	TabSpaces         bool        `json:"tabSpaces"`
-	TabWidth          int         `json:"tabWidth"`
-	Margins           tex.Margins `json:"margins"`
-	Theme             string      `json:"theme"`
-	HideOnClose       bool        `json:"hideOnClose"`
+	HistoryMode          string      `json:"historyMode"`
+	HistoryDays          int         `json:"historyDays"`
+	XeLaTeXPath          string      `json:"xelatexPath"`
+	GhostscriptPath      string      `json:"ghostscriptPath"`
+	Preambles            []Preamble  `json:"preambles"`
+	DefaultPreambleIndex int         `json:"defaultPreambleIndex"`
+	DefaultMode          string      `json:"defaultMode"`
+	DefaultSize          float64     `json:"defaultSize"`
+	DefaultColor         string      `json:"defaultColor"`
+	ExportFormat         string      `json:"exportFormat"`
+	ExportScale          int         `json:"exportScale"`
+	IncludeBackground    bool        `json:"includeBackground"`
+	EmbedSource          bool        `json:"embedSource"`
+	PreviewFit           bool        `json:"previewFit"`
+	CustomPaper          bool        `json:"customPaper"`
+	PreviewPaper         string      `json:"previewPaper"`
+	PreviewContrast      bool        `json:"previewContrast"`
+	CompactEditor        bool        `json:"compactEditor"`
+	EditorFont           string      `json:"editorFont"`
+	EditorSize           int         `json:"editorSize"`
+	SyntaxHighlight      bool        `json:"syntaxHighlight"`
+	TabSpaces            bool        `json:"tabSpaces"`
+	TabWidth             int         `json:"tabWidth"`
+	Margins              tex.Margins `json:"margins"`
+	Theme                string      `json:"theme"`
+	HideOnClose          bool        `json:"hideOnClose"`
 }
 
 func defaults() Settings {
 	return Settings{
-		HistoryMode:     "smart",
-		DefaultPreamble: defaultPreamble,
-		DefaultMode:     "Display", DefaultSize: 20, DefaultColor: "#000000",
+		HistoryMode: "smart",
+		Preambles:   []Preamble{{Name: "默认", Source: defaultPreamble}},
+		DefaultMode: "Display", DefaultSize: 20, DefaultColor: "#000000",
 		ExportFormat: "pdf-outlined", ExportScale: 100, EmbedSource: true,
 		EditorFont: "JetBrains Mono NL", EditorSize: 12, SyntaxHighlight: true,
 		TabSpaces: true, TabWidth: 2,
@@ -63,6 +71,17 @@ func (s *DesktopService) DefaultSettings() Settings { return defaults() }
 var formulaColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 func (v Settings) valid() bool {
+	if v.DefaultPreambleIndex < 0 || v.DefaultPreambleIndex >= len(v.Preambles) {
+		return false
+	}
+	names := make(map[string]bool)
+	for _, p := range v.Preambles {
+		name := strings.TrimSpace(p.Name)
+		if name == "" || name != p.Name || strings.ContainsAny(name, "\r\n\x00") || names[name] {
+			return false
+		}
+		names[name] = true
+	}
 	if (v.HistoryMode != "smart" && v.HistoryMode != "all" && v.HistoryMode != "off") || v.HistoryDays < 0 || v.HistoryDays > 3650 {
 		return false
 	}
@@ -97,11 +116,24 @@ func readSettings(dir string) (Settings, error) {
 		return defaults(), err
 	}
 	v := defaults()
-	if err := json.Unmarshal(data, &v); err != nil {
+	// A missing preamble in older profiles means factory defaults. An explicit
+	// empty string is a user preference. Migrate in memory until the next save.
+	v.Preambles = nil
+	profile := struct {
+		*Settings
+		Legacy *string `json:"defaultPreamble"`
+	}{Settings: &v}
+	if err := json.Unmarshal(data, &profile); err != nil {
 		return defaults(), err
 	}
+	if v.Preambles == nil {
+		v.Preambles = defaults().Preambles
+		if profile.Legacy != nil {
+			v.Preambles[0].Source = *profile.Legacy
+		}
+	}
 	if !v.valid() {
-		return defaults(), fmt.Errorf("公式默认值、外观、编辑、历史或导出选项无效")
+		return defaults(), fmt.Errorf("设置或导言区模板无效")
 	}
 	if !product.Tray {
 		v.HideOnClose = false
@@ -111,7 +143,7 @@ func readSettings(dir string) (Settings, error) {
 
 func writeSettings(dir string, v Settings) error {
 	if !v.valid() {
-		return fmt.Errorf("公式默认值、外观、编辑、历史或导出选项无效")
+		return fmt.Errorf("设置或导言区模板无效")
 	}
 	return writeJSON(dir, "settings.json", v)
 }
@@ -136,7 +168,14 @@ func writeJSON(dir, name string, v any) error {
 	return os.Rename(f.Name(), filepath.Join(dir, name))
 }
 
-func (s *DesktopService) Settings() Settings { s.mu.RLock(); defer s.mu.RUnlock(); return s.prefs }
+func (s *DesktopService) Settings() Settings {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	v := s.prefs
+	v.Preambles = slices.Clone(v.Preambles)
+	return v
+}
+
 func (s *DesktopService) SaveSettings(v Settings) error {
 	if !product.Tray {
 		v.HideOnClose = false
@@ -145,6 +184,7 @@ func (s *DesktopService) SaveSettings(v Settings) error {
 	previousDays := s.prefs.HistoryDays
 	err := writeSettings(s.profile, v)
 	if err == nil {
+		v.Preambles = slices.Clone(v.Preambles)
 		s.prefs = v
 	}
 	s.mu.Unlock()

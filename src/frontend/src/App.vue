@@ -26,7 +26,6 @@ const section = ref('常规')
 const error = ref('')
 const saving = ref(false)
 const reset = ref(false)
-const settingsGeneration = ref(0)
 const mica = ref(false)
 const shell = ref<HTMLElement>()
 const workspace = ref<InstanceType<typeof WorkspaceView>>()
@@ -46,10 +45,12 @@ async function save(next?: Settings) {
   reset.value = false
   saving.value = true
   try {
-    const value = next ?? await desktop.DefaultSettings()
+    const value = next ?? {
+      ...await desktop.DefaultSettings(), preambles: prefs.value!.preambles,
+      defaultPreambleIndex: prefs.value!.defaultPreambleIndex,
+    }
     await desktop.SaveSettings(value)
     prefs.value = value
-    if (!next) settingsGeneration.value++
     error.value = ''
   } catch (e) { error.value = '保存失败 · ' + String(e) }
   finally { saving.value = false }
@@ -124,14 +125,14 @@ onUnmounted(() => {
     <div v-if="error" role="alert" class="alert">{{ error }}</div>
     <template v-if="app && prefs">
       <main v-if="isSettings" class="workspace">
-        <SettingsView :key="settingsGeneration" v-model:section="section" :app="app" :settings="prefs" :saving="saving"
+        <SettingsView v-model:section="section" :app="app" :settings="prefs" :saving="saving"
           visible :windows="windows" :fluent="useFluent" @save="save" @reset="reset=true"/>
       </main>
       <HistoryView v-else-if="isHistory" :mode="prefs.historyMode" :platform="platform" />
       <WorkspaceView v-else ref="workspace" :seed="seed" :settings="prefs" :sample="editorNumber === '1'" />
     </template>
     <WarningDialog v-if="reset" :platform="platform" title="恢复默认设置？"
-      message="公式默认值、外观、编辑偏好、默认导言区、编译路径和导出偏好将恢复为初始值。历史恢复为智能记录、永久保留，已有记录和公式不变。"
+      message="所有偏好将重置。保留导言区模板、历史记录和已打开的公式。"
       confirm-label="恢复" @cancel="reset=false" @confirm="save()"/>
   </div>
 </template>

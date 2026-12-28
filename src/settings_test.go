@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -14,7 +15,7 @@ func TestSettings(t *testing.T) {
 	read := func(want Settings) {
 		t.Helper()
 		got, err := readSettings(dir)
-		if err != nil || got != want {
+		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Fatalf("got %+v %v, want %+v", got, err, want)
 		}
 	}
@@ -46,7 +47,7 @@ func TestSettings(t *testing.T) {
 	if err := os.WriteFile(file, []byte("{"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := readSettings(dir); err == nil || got != defaults() {
+	if got, err := readSettings(dir); err == nil || !reflect.DeepEqual(got, defaults()) {
 		t.Fatal("corruption not reported")
 	}
 }
@@ -74,7 +75,7 @@ func TestExportPreferences(t *testing.T) {
 			t.Errorf("accepted %+v", bad)
 		}
 	}
-	if got, err := readSettings(dir); err != nil || got != want {
+	if got, err := readSettings(dir); err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v %v", got, err)
 	}
 }
@@ -106,15 +107,15 @@ func TestDefaultPreamble(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := readSettings(dir)
-	if err != nil || got.DefaultPreamble != defaultPreamble || got.Theme != "light" || got.ExportScale != 150 {
+	if err != nil || got.Preambles[0].Source != defaultPreamble || got.Theme != "light" || got.ExportScale != 150 {
 		t.Fatalf("migration failed: %+v %v", got, err)
 	}
 	for _, text := range []string{"", defaultPreamble + "\n% 注释\n\\newcommand{\\R}{\\mathbb{R}}"} {
-		got.DefaultPreamble = text
+		got.Preambles[0].Source = text
 		if err := writeSettings(dir, got); err != nil {
 			t.Fatal(err)
 		}
-		if saved, err := readSettings(dir); err != nil || saved != got {
+		if saved, err := readSettings(dir); err != nil || !reflect.DeepEqual(saved, got) {
 			t.Errorf("preamble round trip: %+v %v", saved, err)
 		}
 	}
@@ -129,7 +130,7 @@ func TestFormulaDefaults(t *testing.T) {
 	}
 	v, err := readSettings(dir)
 	if err != nil || v.DefaultMode != "Display" || v.DefaultSize != 20 || v.DefaultColor != "#000000" ||
-		v.DefaultPreamble != "" || v.Theme != "dark" || v.ExportScale != 125 || v.XeLaTeXPath != "/tools/xelatex" {
+		v.Preambles[0].Source != "" || v.Theme != "dark" || v.ExportScale != 125 || v.XeLaTeXPath != "/tools/xelatex" {
 		t.Fatal(v, err)
 	}
 	for _, mode := range []string{"Align", "Display", "Inline", "Text", "Auto"} {
@@ -137,7 +138,7 @@ func TestFormulaDefaults(t *testing.T) {
 		if err := writeSettings(dir, v); err != nil {
 			t.Fatal(err)
 		}
-		if got, err := readSettings(dir); err != nil || got != v {
+		if got, err := readSettings(dir); err != nil || !reflect.DeepEqual(got, v) {
 			t.Fatal(got, err)
 		}
 	}
@@ -155,7 +156,7 @@ func TestFormulaDefaults(t *testing.T) {
 			t.Errorf("saved invalid settings %+v", bad)
 		}
 	}
-	if got, err := readSettings(dir); err != nil || got != v {
+	if got, err := readSettings(dir); err != nil || !reflect.DeepEqual(got, v) {
 		t.Fatal("invalid update replaced saved settings")
 	}
 }
@@ -171,7 +172,7 @@ func TestWorkspacePreferences(t *testing.T) {
 	if err != nil || v.PreviewFit || v.CustomPaper || v.PreviewContrast || v.PreviewPaper != "" || v.CompactEditor ||
 		v.EditorFont != "JetBrains Mono NL" || v.EditorSize != 12 || !v.SyntaxHighlight || !v.TabSpaces || v.TabWidth != 2 ||
 		v.Margins.Top != 0 || v.Margins.Bottom != 0 || v.Margins.Left != 0 || v.Margins.Right != 0 ||
-		v.DefaultPreamble != "" || v.Theme != "dark" || v.DefaultMode != "Inline" || v.ExportScale != 125 || v.EmbedSource {
+		v.Preambles[0].Source != "" || v.Theme != "dark" || v.DefaultMode != "Inline" || v.ExportScale != 125 || v.EmbedSource {
 		t.Fatal(v, err)
 	}
 	if data, err := os.ReadFile(path); err != nil || string(data) != string(old) {
@@ -212,7 +213,56 @@ func TestWorkspacePreferences(t *testing.T) {
 			t.Errorf("saved invalid setting %+v", bad)
 		}
 	}
-	if got, err := readSettings(dir); err != nil || got != v {
+	if got, err := readSettings(dir); err != nil || !reflect.DeepEqual(got, v) {
 		t.Fatal(got, err)
+	}
+}
+
+func TestPreambleMigrationAndIsolation(t *testing.T) {
+	dir := t.TempDir()
+	legacy := `{"defaultPreamble":"% 自定义\n\\usepackage{amsmath}\n","theme":"dark","historyMode":"off"}`
+	path := filepath.Join(dir, "settings.json")
+	if err := os.WriteFile(path, []byte(legacy), 0600); err != nil {
+		t.Fatal(err)
+	}
+	v, err := readSettings(dir)
+	if err != nil || len(v.Preambles) != 1 || v.Preambles[0].Source != "% 自定义\n\\usepackage{amsmath}\n" ||
+		v.DefaultPreambleIndex != 0 || v.Theme != "dark" || v.HistoryMode != "off" {
+		t.Fatal(v, err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != legacy {
+		t.Fatal("migration modified original preferences")
+	}
+	v.Preambles = append(v.Preambles, Preamble{Name: "空白"}, Preamble{Name: "自定义", Source: v.Preambles[0].Source})
+	v.DefaultPreambleIndex = 1
+	if err := writeSettings(dir, v); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := readSettings(dir)
+	if err != nil || !reflect.DeepEqual(v, loaded) {
+		t.Fatal(loaded, err)
+	}
+	s := &DesktopService{prefs: loaded}
+	copy := s.Settings()
+	copy.Preambles[0].Source = "unsaved"
+	if !reflect.DeepEqual(s.Settings(), v) {
+		t.Fatal("modified stored template via a settings snapshot")
+	}
+	for _, change := range []func(*Settings){
+		func(v *Settings) { v.Preambles = nil },
+		func(v *Settings) { v.DefaultPreambleIndex = -1 },
+		func(v *Settings) { v.DefaultPreambleIndex = len(v.Preambles) },
+		func(v *Settings) { v.Preambles[0].Name = " " },
+		func(v *Settings) { v.Preambles[0].Name = "one\ntwo" },
+		func(v *Settings) { v.Preambles[0].Name = v.Preambles[1].Name },
+	} {
+		bad := s.Settings()
+		change(&bad)
+		if writeSettings(dir, bad) == nil {
+			t.Error("invalid preamble configuration saved")
+		}
+	}
+	if got, err := readSettings(dir); err != nil || !reflect.DeepEqual(got, v) {
+		t.Fatal("invalid save destroyed templates")
 	}
 }

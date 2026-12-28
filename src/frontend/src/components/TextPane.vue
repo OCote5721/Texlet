@@ -4,7 +4,7 @@ import type { EditorState } from '@codemirror/state'
 import { undo, undoDepth } from '@codemirror/commands'
 import { EditorView } from '@codemirror/view'
 import type { Settings } from '../bridge'
-import { changeEditing, changeLanguage, texState } from '../texEditor'
+import { changeEditing, changeLanguage, texState, replacePreamble } from '../texEditor'
 
 const props = defineProps<{ label: string; settings: Settings; autofocus?: boolean; math?: boolean }>()
 const value = defineModel<string>({ required: true })
@@ -52,7 +52,15 @@ function restore(saved?: EditorState, focus = false) {
   }).state : state())
   if (focus) view.focus()
 }
+function replaceSource(source: string) {
+  if (!view) return
+  if (view.state.doc.toString() !== source) {
+    view.dispatch(replacePreamble(view.state, source))
+  }
+  view.focus()
+}
 defineExpose({
+  replaceSource,
   locate, restore, snapshot: () => view?.state, focused: () => view?.hasFocus,
   undo: () => view && undoDepth(view.state) > 0 && undo(view),
 })

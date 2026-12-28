@@ -21,14 +21,14 @@ export function detectMode(body: string) {
   return body.includes('&') || body.includes('\\\\') ? 'Align' : 'Display'
 }
 
-type Initial = Pick<Settings, 'defaultPreamble' | 'defaultMode' | 'defaultSize' | 'defaultColor'>
+type Initial = Pick<Settings, 'preambles' | 'defaultPreambleIndex' | 'defaultMode' | 'defaultSize' | 'defaultColor'>
 
 export function useFormula(initial: Initial, sample: boolean, seed?: CompileRequest | null) {
   // Copy defaults once. Settings broadcasts must never change an open document.
   // An empty ID refers to the unique ID allocated by Go for this editor.
   const formulaID = ref(seed?.formulaID)
   const body = ref(seed?.body ?? (sample ? 'E=mc^2' : ''))
-  const preamble = ref(seed?.preamble ?? initial.defaultPreamble)
+  const preamble = ref(seed?.preamble ?? initial.preambles![initial.defaultPreambleIndex].source)
   const requested = ref(seed?.mode ?? initial.defaultMode)
   const size = ref(seed?.size ?? initial.defaultSize)
   const color = ref(seed?.color ?? initial.defaultColor)

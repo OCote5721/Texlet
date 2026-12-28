@@ -8,7 +8,8 @@
 - SourceEditor.vue 使用 v-show 折叠导言区。正文和导言区独立维护光标、滚动和撤销历史。
 - WorkspaceView.vue 通过 useFormula.ts 从 settings 一次性复制新窗口的公式默认值，显示和编辑偏好持续同步。ModeSelector.vue 用 v-model 保存选择，applied 显示实际模式。sample 控制首窗源码预填。useCompilation.ts 提交快照、取消任务和标识过期预览。FormulaPreview.vue 显示结果和可展开的错误日志，SourceEditor.locate 按区域定位行号。PreviewZoom.vue 提供垂直滑块与步进按钮。缩放与导言区菜单命令只发送到当前编辑窗口。useImports 保存窗口内的导入与撤销记录，恢复时一并切换两块编辑器的 CodeMirror 状态。
 - HistoryView.vue 独立显示分组和版本，搜索和分页由 Go 处理。打开后刷新，关闭时释放当前页。通过 InitialDraft 一次性把恢复版本或独立副本传给新窗口，useFormula 优先使用这份草稿。useImports 保存和恢复公式 ID。
-- CompilerSettings.vue 在编译标签页探测和选择本机工具。路径保存后下次编译生效。
+- SettingsView.vue 管理分类，macOS 下通过 SettingsLayout 同步原生工具栏选择和页面高度。PreambleSettings.vue 负责模板草稿、默认选择和保存。SourceEditor.vue 的导言区菜单使用 preambles.ts 匹配模板，通过 TextPane.replaceSource 切换。
+- CompilerSettings.vue 用同一个输入框显示自动探测结果和手动路径，通过校验后自动保存，下次编译生效。
 
 ## 输入与选择
 

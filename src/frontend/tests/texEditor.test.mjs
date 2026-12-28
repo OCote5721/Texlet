@@ -62,3 +62,18 @@ test('changing preferences keeps undo, tab indentation and LaTeX commands indepe
   assert.ok(undo(multiline))
   assert.equal(multiline.state.doc.toString(), 'a\nb')
 })
+
+test('preamble switch is a single independent undoable change, including a blank template', async () => {
+  const { replacePreamble } = await import('../src/texEditor.ts')
+  const p = pane('custom')
+  p.dispatch(p.state.update({changes:{from:6,insert:'!'},userEvent:'input.type'}))
+  p.dispatch(replacePreamble(p.state, ''))
+  assert.equal(p.state.doc.toString(), '')
+  assert.ok(undo(p))
+  assert.equal(p.state.doc.toString(), 'custom!')
+  assert.ok(undo(p))
+  assert.equal(p.state.doc.toString(), 'custom')
+  assert.ok(redo(p))
+  assert.ok(redo(p))
+  assert.equal(p.state.doc.toString(), '')
+})
