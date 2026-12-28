@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -26,6 +27,8 @@ type Preamble struct {
 }
 
 type Settings struct {
+	Shortcuts map[string]string `json:"shortcuts"`
+
 	HistoryMode          string      `json:"historyMode"`
 	HistoryDays          int         `json:"historyDays"`
 	XeLaTeXPath          string      `json:"xelatexPath"`
@@ -63,6 +66,7 @@ type Settings struct {
 
 func defaults() Settings {
 	return Settings{
+		Shortcuts:   map[string]string{},
 		HistoryMode: "smart",
 		Preambles:   []Preamble{{Name: "默认", Source: defaultPreamble}},
 		DefaultMode: "Display", DefaultSize: 20, DefaultColor: "#000000",
@@ -158,10 +162,17 @@ func readSettings(dir string) (Settings, error) {
 	if !product.Tray {
 		v.HideOnClose = false
 	}
+	if err := v.checkShortcuts(); err != nil {
+		v.Shortcuts = defaults().Shortcuts
+		return v, fmt.Errorf("%w，已恢复默认快捷键", err)
+	}
 	return v, nil
 }
 
 func writeSettings(dir string, v Settings) error {
+	if err := v.checkShortcuts(); err != nil {
+		return err
+	}
 	if !v.valid() {
 		return fmt.Errorf("设置或导言区模板无效")
 	}
@@ -192,6 +203,7 @@ func (s *DesktopService) Settings() Settings {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	v := s.prefs
+	v.Shortcuts = maps.Clone(v.Shortcuts)
 	v.Preambles = slices.Clone(v.Preambles)
 	return v
 }
@@ -201,16 +213,21 @@ func (s *DesktopService) SaveSettings(v Settings) error {
 		v.HideOnClose = false
 	}
 	s.mu.Lock()
+	keysChanged := !maps.Equal(s.prefs.Shortcuts, v.Shortcuts)
 	previousDays := s.prefs.HistoryDays
 	previousCompletion := s.prefs.AutoComplete
 	err := writeSettings(s.profile, v)
 	if err == nil {
+		v.Shortcuts = maps.Clone(v.Shortcuts)
 		v.Preambles = slices.Clone(v.Preambles)
 		s.prefs = v
 	}
 	s.mu.Unlock()
 	if err == nil {
 		s.SyncAppearance()
+		if keysChanged {
+			s.syncShortcuts()
+		}
 		if previousCompletion != v.AutoComplete {
 			s.syncCompletionDefault(v.AutoComplete)
 		}

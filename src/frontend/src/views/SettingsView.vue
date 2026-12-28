@@ -5,6 +5,7 @@ import { DesktopService } from '../bridge'
 import WarningDialog from '../components/WarningDialog.vue'
 import { modes } from '../useFormula'
 import { palettes } from '../editorColors'
+import ShortcutSettings from '../components/ShortcutSettings.vue'
 import AboutPane from '../components/AboutPane.vue'
 import CompilerSettings from '../components/CompilerSettings.vue'
 import PreambleSettings from '../components/PreambleSettings.vue'
@@ -27,7 +28,7 @@ const formats = [
   {value:'png', label:'PNG（暂不可用）', disabled:true},
 ]
 const modeOptions = ['Auto', ...modes].map(value => ({ value, label: value }))
-const tabs = ['常规','外观','编辑','模板','编译','导出','历史','关于']
+const tabs = ['常规','外观','编辑','模板','编译','导出','历史','快捷键','关于']
 const fonts = computed(() => [
   { value: 'JetBrains Mono NL', label: 'JetBrains Mono NL' },
   { value: 'monospace', label: '系统等宽字体' },
@@ -278,6 +279,8 @@ onUnmounted(() => {
             <p class="subtle" v-else><template v-if="settings.historyMode==='smart'">复制、拖出或导出时记录。</template>完整源码保存在本机。</p>
             <button @click="DesktopService.OpenHistory()">打开历史记录…</button>
           </template>
+          <ShortcutSettings v-else-if="key==='快捷键'" :active="section===key" :windows="windows"
+            :changes="settings.shortcuts" :saving="saving" @save="$emit('save',{...settings,shortcuts:$event})"/>
           <AboutPane v-else :app="app" />
           <div v-if="key==='常规'" class="reset-section">
             <button :disabled="saving" @click="$emit('reset')">恢复默认偏好…</button>

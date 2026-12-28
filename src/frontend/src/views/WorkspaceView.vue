@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { inject, onMounted, onUnmounted, ref, type Ref } from 'vue'
 import { Events } from '@wailsio/runtime'
+import { binding, formatShortcut, primaryShortcut, shortcuts, workspaceAction } from '../shortcuts'
 import { useFormula, useImports } from '../useFormula'
 import { DesktopService, type CompileRequest, type Settings } from '../bridge'
 import { useCompilation } from '../useCompilation'
@@ -11,6 +12,7 @@ import FormulaControls from '../components/FormulaControls.vue'
 
 const platform = inject<Ref<string>>('platform')!
 const props = defineProps<{ settings: Settings; sample: boolean; seed: CompileRequest | null }>()
+const compileKey = shortcuts.find(item => item.id === 'compile')!
 const formula = useFormula(props.settings, props.sample, props.seed)
 const { body, preamble, requested, mode, syntax, size, color, draft } = formula
 const preview = ref<InstanceType<typeof FormulaPreview>>()
@@ -56,7 +58,12 @@ function command(action: string) {
     case 'history': void DesktopService.OpenHistory(); break
     case 'open': case 'paste-pdf': void preview.value?.openPDF(action === 'paste-pdf'); break
     case 'save': case 'copy': void preview.value?.transfer(action); break
-    case 'compile': void compile(); break
+    case 'compile': {
+      const field = document.activeElement
+      if (field instanceof HTMLInputElement && field.type === 'number') field.blur()
+      void compile()
+      break
+    }
     case 'preamble': editor.value?.toggle(); break
     case 'zoom-in': preview.value?.adjust(1); break
     case 'zoom-out': preview.value?.adjust(-1); break
@@ -67,30 +74,17 @@ defineExpose({ command, historyError })
 
 // Native menu equivalents take precedence on macOS. Also accept the unshifted = key.
 function shortcut(e: KeyboardEvent) {
-  if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey === e.metaKey) return
-  if (e.metaKey !== (platform.value === 'darwin')) return
-  if (e.key.toLowerCase() === 'z') return history(e, e.shiftKey)
-  if (!e.shiftKey && e.ctrlKey && e.key.toLowerCase() === 'y') return history(e, true)
-  let action: string
-  if (!e.shiftKey && e.key === 'Enter') action = 'compile'
-  else if (!e.shiftKey && e.key.toLowerCase() === 'o') action = 'open'
-  else if (platform.value === 'darwin' && e.shiftKey && e.key.toLowerCase() === 'v') action = 'paste-pdf'
-  else if (!e.shiftKey && e.key.toLowerCase() === 's') action = 'save'
-  else if (platform.value === 'darwin' && e.shiftKey && e.key.toLowerCase() === 'c') action = 'copy'
-  else if (e.key === '+' || e.key === '=') action = 'zoom-in'
-  else if (!e.shiftKey && e.key === '-') action = 'zoom-out'
-  else if (!e.shiftKey && e.key === '0') action = 'zoom-reset'
-  else if (e.shiftKey && e.key.toLowerCase() === 'h') action = 'history'
-  else if (e.shiftKey && e.key.toLowerCase() === 'd') action = 'duplicate'
-  else if (e.shiftKey && e.key.toLowerCase() === 'p') action = 'preamble'
-  else return
-  e.preventDefault()
-  if (action === 'compile') {
-    // Commit a pending font size before taking the snapshot. CodeMirror also
-    // binds Mod-Enter, so stop the command before it inserts a new line.
-    if (e.target instanceof HTMLInputElement && e.target.type === 'number') e.target.blur()
-    e.stopPropagation()
+  const mac = platform.value === 'darwin'
+  const action = workspaceAction(e, mac, props.settings.shortcuts)
+  if (!action) {
+    if (!primaryShortcut(e, mac)) return
+    if (e.key.toLowerCase() === 'z') return history(e, e.shiftKey)
+    if (!e.shiftKey && e.ctrlKey && e.key.toLowerCase() === 'y') return history(e, true)
+    return
   }
+  e.preventDefault()
+  // CodeMirror also handles Mod-Enter. Do not insert a blank line when compiling.
+  if (action === 'compile') e.stopPropagation()
   if (!e.repeat || action.startsWith('zoom-')) command(action)
 }
 onMounted(() => {
@@ -113,6 +107,7 @@ onUnmounted(() => {
     </div>
     <ModeSelector v-model="requested" :applied="mode" />
     <FormulaControls v-model:size="size" v-model:color="color" :busy="busy" :cancelling="cancelling"
+      :shortcut="formatShortcut(binding(compileKey, settings.shortcuts), platform==='darwin')"
       @compile="compile" @cancel="cancel" />
   </main>
 </template>

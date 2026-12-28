@@ -368,8 +368,8 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   position: relative;
   flex: none;
   min-height: 28px;
-  min-width: clamp(40px, 10vw, 52px);
-  padding: 3px 6px;
+  min-width: clamp(34px, 8.6vw, 52px);
+  padding: 3px clamp(3px, 1vw, 6px);
   border: 0;
   border-radius: 4px;
   background: transparent;

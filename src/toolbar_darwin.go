@@ -7,6 +7,7 @@ CGRect teXletWorkArea(void*);
 CGRect teXletPinnedFrame(void*);
 void restoreTeXletFrame(void*, int, int, int, int, uintptr_t, int);
 void teXletSetCompletion(void*, int);
+void teXletHistoryKey(void*, int, char);
 void applyTeXletTheme(void*, int);
 void syncTeXletPreferencesLevel(void*, int);
 */
@@ -15,6 +16,7 @@ import "C"
 import (
 	"image"
 	"runtime/cgo"
+	"strings"
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -51,10 +53,17 @@ func (s *DesktopService) restoreFrame(w *application.WebviewWindow, size windowS
 				frame := image.Rect(x, y, x+width, y+height)
 				x = editorLeft(frame, work, s.pinnedEditors(), 12)
 				callbacks := cgo.NewHandle(titleActions{history: s.OpenHistory, editor: w})
-				C.restoreTeXletFrame(ptr, C.int(x), C.int(y), C.int(width), C.int(height), C.uintptr_t(callbacks), C.int(boolInt(s.Settings().AutoComplete)))
+				prefs := s.Settings()
+				C.restoreTeXletFrame(ptr, C.int(x), C.int(y), C.int(width), C.int(height), C.uintptr_t(callbacks), C.int(boolInt(prefs.AutoComplete)))
+				setHistoryKey(w, prefs.shortcut("history"))
 			})
 		})
 	})
+}
+
+func setHistoryKey(w *application.WebviewWindow, key string) {
+	key = strings.ToUpper(key)
+	C.teXletHistoryKey(w.NativeWindow(), C.int(boolInt(len(key) > 1)), C.char(key[len(key)-1]))
 }
 
 type titleActions struct {

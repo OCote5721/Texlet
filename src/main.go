@@ -75,6 +75,7 @@ type DesktopService struct {
 	mica                   bool
 	mu                     sync.RWMutex
 	prefs                  Settings
+	shortcutItems          map[string]*application.MenuItem
 	startupWarning         string
 }
 
@@ -94,7 +95,7 @@ func main() {
 	s.history = history.New(s.profile)
 	s.prefs, err = readSettings(s.profile)
 	if err != nil {
-		s.startupWarning = "未能读取设置，正在使用默认值。" + err.Error()
+		s.startupWarning = "读取设置时出现问题 · " + err.Error()
 	}
 	show := s.showEditor
 	var icon []byte
@@ -170,26 +171,38 @@ func main() {
 		edit.AddRole(application.Undo).AddRole(application.Redo)
 		edit.AddRole(application.Cut).AddRole(application.Copy).AddRole(application.Paste).AddRole(application.SelectAll)
 		view := menu.AddSubmenu("显示")
-		addCommand := func(menu *application.Menu, label, shortcut, command string) {
-			menu.Add(label).SetAccelerator(shortcut).OnClick(func(*application.Context) {
-				if win := app.Window.Current(); win != nil && s.editors.contains(win) {
+		s.shortcutItems = make(map[string]*application.MenuItem)
+		addCommand := func(menu *application.Menu, command string) {
+			spec := shortcuts[command]
+			label := spec.Label
+			if command == "open" || command == "save" || command == "history" {
+				label += "…"
+			}
+			item := menu.Add(label).SetAccelerator(s.prefs.accelerator(command)).OnClick(func(*application.Context) {
+				if command == "history" {
+					s.OpenHistory()
+				} else if win := app.Window.Current(); win != nil && s.editors.contains(win) {
 					win.DispatchWailsEvent(&application.CustomEvent{Name: "workspace:command", Data: command})
 				}
 			})
+			if spec.Editable {
+				s.shortcutItems[command] = item
+			}
 		}
 		file.AddSeparator()
-		addCommand(file, "新建独立副本", "CmdOrCtrl+Shift+d", "duplicate")
-		addCommand(file, "打开公式 PDF…", "CmdOrCtrl+o", "open")
-		addCommand(file, "导出预览为 PDF…", "CmdOrCtrl+s", "save")
+		addCommand(file, "duplicate")
+		addCommand(file, "open")
+		addCommand(file, "save")
 		edit.AddSeparator()
-		addCommand(edit, "复制预览为 PDF", "CmdOrCtrl+Shift+c", "copy")
-		addCommand(edit, "粘贴公式 PDF", "CmdOrCtrl+Shift+v", "paste-pdf")
-		view.Add("历史记录…").SetAccelerator("CmdOrCtrl+Shift+h").OnClick(func(*application.Context) { s.OpenHistory() })
-		addCommand(view, "展开或收起导言区", "CmdOrCtrl+Shift+p", "preamble")
+		addCommand(edit, "compile")
+		addCommand(edit, "copy")
+		addCommand(edit, "paste-pdf")
+		addCommand(view, "history")
+		addCommand(view, "preamble")
 		view.AddSeparator()
-		addCommand(view, "放大预览", "CmdOrCtrl+plus", "zoom-in")
-		addCommand(view, "缩小预览", "CmdOrCtrl+-", "zoom-out")
-		addCommand(view, "复位预览缩放", "CmdOrCtrl+0", "zoom-reset")
+		addCommand(view, "zoom-in")
+		addCommand(view, "zoom-out")
+		addCommand(view, "zoom-reset")
 		// Give AppKit a Windows menu so it can list and switch between editors.
 		windows := menu.AddSubmenu("窗口")
 		menu.FindByLabel("窗口").SetRole(application.WindowMenu)

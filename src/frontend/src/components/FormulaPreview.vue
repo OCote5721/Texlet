@@ -161,12 +161,18 @@ defineExpose({ manualZoom: manual, adjust, restore, transfer, openPDF, inform })
       <span v-else-if="stale" class="stale" role="status">预览已过期</span>
       <div v-if="failure" class="diagnostic" role="alert">
         <div class="summary">
-          <span :title="failure.message">{{ failure.message }}</span>
+          <span :title="failure.message">{{ expanded ? '编译失败' : failure.message }}</span>
           <button v-if="failure.section==='正文'||failure.section==='导言区'"
             @click="$emit('locate', failure.section, failure.line)">定位</button>
-          <button :aria-expanded="expanded" @click="expanded=!expanded">{{ expanded ? '收起' : '详情' }}</button>
+          <button :aria-expanded="expanded" @click="expanded=!expanded">{{ expanded ? '收起详情' : '展开详情' }}</button>
         </div>
-        <pre v-if="expanded" tabindex="0">{{ failure.message + '\n' + failure.log }}</pre>
+        <div v-if="expanded" class="details" tabindex="0">
+          <div class="message">{{ failure.message }}</div>
+          <details v-if="failure.log">
+            <summary>编译日志</summary>
+            <pre>{{ failure.log }}</pre>
+          </details>
+        </div>
       </div>
       <ActionMenu v-if="fallback && anchor" :anchor="anchor" :point="point" :items="actions"
         @choose="choose" @close="fallback=false" />
@@ -207,15 +213,22 @@ defineExpose({ manualZoom: manual, adjust, restore, transfer, openPDF, inform })
 }
 .notice.problem { color: var(--danger); }
 .diagnostic { bottom: 0; width: 100%; max-height: 90%; display: flex; flex-direction: column; }
-.summary { padding: 3px 6px 3px 9px; display: flex; align-items: center; gap: 5px; }
+.summary { flex: none; padding: 3px 6px 3px 9px; display: flex; align-items: center; gap: 5px; }
 .summary span {
-  color: var(--danger); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  color: var(--field-error); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; -webkit-user-select: text; user-select: text;
 }
 .summary button { padding: 0 7px; min-height: 21px; font-size: 11px; }
-pre {
-  font: 11px/1.45 ui-monospace, monospace; margin: 0; padding: 6px 9px;
-  white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; border-top: 1px solid var(--divider);
+.details {
+  padding: 7px 9px; overflow: auto; border-top: 1px solid var(--divider);
+  overscroll-behavior: contain; line-height: 1.5;
 }
+.message, pre {
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  -webkit-user-select: text; user-select: text;
+}
+.message { font-size: 12px; }
+summary { cursor: pointer; color: var(--muted); margin-top: 6px; }
+pre { margin: 5px 0 0; font: 11px/1.45 ui-monospace, monospace; }
 .failed .canvas { bottom: 27px; }
 </style>

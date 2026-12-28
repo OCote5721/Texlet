@@ -24,7 +24,7 @@ extern void texletReleaseSettings(uintptr_t handle);
  willBeInsertedIntoToolbar:(BOOL)insert {
     NSDictionary *icons = @{@"常规": @"gearshape", @"外观": @"circle.lefthalf.filled",
         @"编辑": @"textformat", @"模板": @"doc.on.doc", @"编译": @"hammer",
-        @"导出": @"square.and.arrow.up", @"历史": @"clock.arrow.circlepath", @"关于": @"info.circle"};
+        @"快捷键": @"keyboard", @"导出": @"square.and.arrow.up", @"历史": @"clock.arrow.circlepath", @"关于": @"info.circle"};
     NSToolbarItem *item = [[[NSToolbarItem alloc] initWithItemIdentifier:name] autorelease];
     item.label = item.paletteLabel = name;
     item.image = [NSImage imageWithSystemSymbolName:icons[name] ?: @"slider.horizontal.3"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const size = defineModel<number>('size', {required:true})
 const color = defineModel<string>('color', {required:true})
-defineProps<{ busy: boolean; cancelling: boolean }>()
+defineProps<{ busy: boolean; cancelling: boolean; shortcut: string }>()
 defineEmits<{ compile: []; cancel: [] }>()
 
 function update(event: Event) {
@@ -22,7 +22,7 @@ function update(event: Event) {
     </label>
     <label>颜色 <input type="color" v-model="color" aria-label="公式颜色"/></label>
     <button class="compile" :disabled="cancelling" :class="{ busy }"
-      :title="busy ? '取消编译' : '使用 XeLaTeX 编译可信源码（⌘ / Ctrl + Enter）'"
+      :title="busy ? '取消编译' : '使用 XeLaTeX 编译可信源码（' + shortcut + '）'"
       @click="busy ? $emit('cancel') : $emit('compile')">
       {{ cancelling ? '取消中…' : busy ? '取消' : 'LaTeX' }}
     </button>

@@ -8,7 +8,7 @@
     "build:dev": "vue-tsc && vite build --minify false --mode development",
     "build": "vue-tsc && vite build --mode production",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test tests/texEditor.test.mjs tests/texLanguage.test.mjs tests/completions.test.mjs tests/compile.test.mjs tests/formula.test.mjs"
+    "test": "node --experimental-strip-types --test tests/texEditor.test.mjs tests/texLanguage.test.mjs tests/completions.test.mjs tests/compile.test.mjs tests/formula.test.mjs tests/shortcuts.test.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

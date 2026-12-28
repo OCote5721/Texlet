@@ -8,6 +8,7 @@ extern void texletReleaseTitleActions(uintptr_t handle);
 @interface TeXletTitlebar : NSTitlebarAccessoryViewController
 @property(nonatomic) uintptr_t actionsHandle;
 @property(nonatomic, assign) NSButton *completion;
+@property(nonatomic, assign) NSButton *history;
 - (void)showCompletion:(BOOL)enabled;
 @end
 
@@ -39,7 +40,7 @@ extern void texletReleaseTitleActions(uintptr_t handle);
     [slot addSubview:self.completion];
 
     NSButton *history = [self buttonWithSymbol:@"clock.arrow.circlepath" label:@"历史记录" x:30 action:@selector(openHistory:)];
-    history.toolTip = @"历史记录  ⌘⇧H";
+    self.history = history;
     [slot addSubview:history];
 
     NSButton *pin = [self buttonWithSymbol:@"pin" label:@"置顶此窗口" x:60 action:@selector(togglePin:)];
@@ -124,5 +125,14 @@ void teXletSetCompletion(void *ptr, int enabled) {
     NSWindow *window = (NSWindow *)ptr;
     for (NSTitlebarAccessoryViewController *item in window.titlebarAccessoryViewControllers) {
         if ([item isKindOfClass:TeXletTitlebar.class]) [(TeXletTitlebar *)item showCompletion:enabled];
+    }
+}
+
+void teXletHistoryKey(void *ptr, int shift, char key) {
+    NSWindow *window = (NSWindow *)ptr;
+    for (NSTitlebarAccessoryViewController *item in window.titlebarAccessoryViewControllers) {
+        if ([item isKindOfClass:TeXletTitlebar.class]) {
+            ((TeXletTitlebar *)item).history.toolTip = [NSString stringWithFormat:@"历史记录  ⌘%@%c", shift ? @"⇧" : @"", key];
+        }
     }
 }
