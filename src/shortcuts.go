@@ -10,7 +10,8 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-// The native menu and WebView share one catalog. Only overrides go into the profile.
+// The native menu and WebView share one catalog. Missing overrides use defaults.
+// An explicit empty value removes the binding without removing the menu action.
 //
 //go:embed frontend/src/shortcuts.json
 var shortcutJSON []byte
@@ -43,13 +44,16 @@ func (v Settings) shortcut(id string) string {
 
 func (v Settings) checkShortcuts() error {
 	for id, key := range v.Shortcuts {
-		if !shortcuts[id].Editable || !customKey.MatchString(key) {
+		if !shortcuts[id].Editable || (key != "" && !customKey.MatchString(key)) {
 			return fmt.Errorf("快捷键无效")
 		}
 	}
 	used := make(map[string]string)
 	for id, item := range shortcuts {
 		key := v.shortcut(id)
+		if key == "" {
+			continue
+		}
 		if other, ok := used[key]; ok {
 			return fmt.Errorf("「%s」与「%s」的快捷键冲突", other, item.Label)
 		}
@@ -59,7 +63,11 @@ func (v Settings) checkShortcuts() error {
 }
 
 func (v Settings) accelerator(id string) string {
-	return "CmdOrCtrl+" + strings.Replace(v.shortcut(id), "shift+", "Shift+", 1)
+	key := v.shortcut(id)
+	if key == "" {
+		return ""
+	}
+	return "CmdOrCtrl+" + strings.Replace(key, "shift+", "Shift+", 1)
 }
 
 func (s *DesktopService) syncShortcuts() {
@@ -71,8 +79,19 @@ func (s *DesktopService) syncShortcuts() {
 		for _, win := range s.editors.snapshot() {
 			setHistoryKey(win, current.shortcut("history"))
 		}
+		rebuild := false
 		for id, item := range s.shortcutItems {
-			item.SetAccelerator(current.accelerator(id))
+			if key := current.accelerator(id); key != "" {
+				item.SetAccelerator(key)
+			} else if item.GetAccelerator() != "" {
+				item.RemoveAccelerator()
+				rebuild = true
+			}
+		}
+		// Wails 3.0 removes the Go binding but leaves AppKit's key equivalent
+		// attached until the application menu is refreshed.
+		if rebuild {
+			s.app.Menu.GetApplicationMenu().Update()
 		}
 	})
 }

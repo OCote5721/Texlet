@@ -178,7 +178,11 @@ func main() {
 			if command == "open" || command == "save" || command == "history" {
 				label += "…"
 			}
-			item := menu.Add(label).SetAccelerator(s.prefs.accelerator(command)).OnClick(func(*application.Context) {
+			item := menu.Add(label)
+			if key := s.prefs.accelerator(command); key != "" {
+				item.SetAccelerator(key)
+			}
+			item.OnClick(func(*application.Context) {
 				if command == "history" {
 					s.OpenHistory()
 				} else if win := app.Window.Current(); win != nil && s.editors.contains(win) {

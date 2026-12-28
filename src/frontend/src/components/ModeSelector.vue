@@ -27,10 +27,18 @@ defineProps<{ applied: string }>()
 }
 .auto { min-width: 40px; box-shadow: inset 0 0 0 1px var(--border); background: transparent; }
 .auto[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); box-shadow: none; }
-.auto[aria-pressed=true] + .segments { color: var(--muted); }
+.auto[aria-pressed=true] + .segments {
+  background: color-mix(in srgb, var(--control) 56%, transparent);
+  color: color-mix(in srgb, var(--text) 64%, var(--surface));
+}
 .segments .inferred {
-  font-weight: 500; color: var(--text);
-  background: color-mix(in srgb, var(--selected) 55%, transparent);
+  font-weight: 500;
+  color: color-mix(in srgb, var(--text) 78%, var(--surface));
+  background: color-mix(in srgb, var(--selected) 40%, transparent);
+}
+.auto[aria-pressed=true] + .segments button:is(:hover, :focus-visible) {
+  color: var(--text);
+  background: var(--hover);
 }
 .segments { flex: 1; background: var(--control); padding: 1px; border-radius: 6px; }
 .segments button { flex: 1; position: relative; height: 20px; background: transparent; }

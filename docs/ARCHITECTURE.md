@@ -73,7 +73,7 @@ Ghostscript 从裁切后的 PDF 渲染透明 PNG，避免依赖系统 PDF 插件
 
 ## 编译核心的目标架构
 
-**快捷键。** `frontend/src/shortcuts.json` 为 macOS 菜单、工作台和设置页提供动作、默认键及可编辑范围。Go 用 embed 读取同一文件。`Settings.Shortcuts` 只存覆盖项，保存时校验动作、组合与冲突，读取旧配置时补默认值。改键后在主线程更新原生菜单和历史按钮提示，窗口通过偏好事件同步。编译的备用键固定为 ⌘Enter 或 Ctrl+Enter。原版 ⌘T 见 LaTeXiT 2.16.6 `en.lproj/MainMenu.nib/designable.nib` 第 309–313 行。
+**快捷键。** `frontend/src/shortcuts.json` 为 macOS 菜单、工作台和设置页提供动作、默认键及可编辑范围。Go 用 embed 读取同一文件。`Settings.Shortcuts` 只存覆盖项。缺失的键使用默认值，显式空字符串表示已清除。保存时校验动作、组合与冲突，仅可编辑动作允许清除，空值不参与冲突检查。改键后在主线程更新原生菜单和历史按钮提示，窗口通过偏好事件同步。macOS 清除绑定时调用 RemoveAccelerator 后刷新应用菜单，以移除 AppKit 中的原快捷键并保留菜单操作。编译的备用键固定为 ⌘Enter 或 Ctrl+Enter。原版 ⌘T 见 LaTeXiT 2.16.6 `en.lproj/MainMenu.nib/designable.nib` 第 309–313 行。
 
 快捷键录入仅在设置窗口主动开启。macOS 通过 AppKit 的本地事件监视器拦截当前设置窗口的 Command 组合，避免菜单抢先执行。前端按会话编号丢弃过期事件，按相同规则校验 WebView 和 AppKit 的输入。录入结束或窗口失焦后解除监听。复制编译日志使用当前错误的 `log`，通过 Go 的 `Clipboard.SetText` 返回写入结果，不触发 PDF 导出和历史记录。
 

@@ -8,11 +8,20 @@ export function binding(item: Shortcut, changes: Overrides) {
   return changes?.[item.id] ?? item.key
 }
 
+export function rebind(item: Shortcut, key: string, changes: Overrides) {
+  const next = { ...changes }
+  if (key === item.key) delete next[item.id]
+  else next[item.id] = key
+  return next
+}
+
 export function conflict(id: string, key: string, changes: Overrides) {
+  if (!key) return
   return catalog.find(item => item.id !== id && binding(item, changes) === key)?.label
 }
 
 export function formatShortcut(key: string, mac: boolean) {
+  if (!key) return '未设置'
   const shift = key.startsWith('shift+')
   const main = key.split('+').pop()!
   const label = main === 'plus' ? '+' : main === 'enter' ? 'Enter' : main.toUpperCase()
@@ -29,6 +38,7 @@ function normalizeKey(key: string, shift: boolean) {
 export function workspaceAction(e: KeyboardEvent, mac: boolean, changes: Overrides) {
   if (!primaryShortcut(e, mac)) return
   const key = normalizeKey(e.key, e.shiftKey)
+  if (!key) return
   const action = workspaceKeys.find(item => (mac || !item.mac) && binding(item, changes) === key)?.id
   return action === 'compile-enter' ? 'compile' : action
 }

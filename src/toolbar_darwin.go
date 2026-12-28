@@ -62,8 +62,11 @@ func (s *DesktopService) restoreFrame(w *application.WebviewWindow, size windowS
 }
 
 func setHistoryKey(w *application.WebviewWindow, key string) {
-	key = strings.ToUpper(key)
-	C.teXletHistoryKey(w.NativeWindow(), C.int(boolInt(len(key) > 1)), C.char(key[len(key)-1]))
+	var letter C.char
+	if key != "" {
+		letter = C.char(strings.ToUpper(key)[len(key)-1])
+	}
+	C.teXletHistoryKey(w.NativeWindow(), C.int(boolInt(len(key) > 1)), letter)
 }
 
 type titleActions struct {

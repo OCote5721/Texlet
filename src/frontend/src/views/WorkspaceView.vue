@@ -107,7 +107,7 @@ onUnmounted(() => {
     </div>
     <ModeSelector v-model="requested" :applied="mode" />
     <FormulaControls v-model:size="size" v-model:color="color" :busy="busy" :cancelling="cancelling"
-      :shortcut="formatShortcut(binding(compileKey, settings.shortcuts), platform==='darwin')"
+      :shortcut="formatShortcut(binding(compileKey, settings.shortcuts) || 'enter', platform==='darwin')"
       @compile="compile" @cancel="cancel" />
   </main>
 </template>

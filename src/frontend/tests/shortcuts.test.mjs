@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {binding, conflict, formatShortcut, recordedShortcut, shortcuts, workspaceAction} from '../src/shortcuts.ts'
+import {binding, conflict, formatShortcut, rebind, recordedShortcut, shortcuts, workspaceAction} from '../src/shortcuts.ts'
 
 function press(key, overrides = {}, mac = true, flags = {}) {
   const event = { key, metaKey: mac, ctrlKey: !mac, ...flags }
@@ -67,4 +67,27 @@ test('recorded keys use the same spelling and conflicts as the native and WebVie
       assert.ok(result.error.includes(mac ? '⌘' : 'Ctrl'))
     }
   }
+})
+
+test('unassigning shortcuts frees their keys and preserves the alternate compile command', () => {
+  const compile = shortcuts.find(s => s.id === 'compile')
+  const history = shortcuts.find(s => s.id === 'history')
+  const original = {compile:'b'}
+  const cleared = rebind(history, '', rebind(compile, '', original))
+  assert.deepEqual(original, {compile:'b'})
+  assert.deepEqual(cleared, {compile:'',history:''})
+  assert.equal(binding(compile, cleared), '')
+  assert.equal(formatShortcut('', true), '未设置')
+  assert.equal(formatShortcut('', false), '未设置')
+  assert.equal(conflict('duplicate', '', cleared), undefined)
+  assert.equal(conflict('duplicate', 'shift+h', cleared), undefined)
+  assert.match(recordedShortcut('compile','',false,true,cleared).error, /英文字母/)
+  for (const mac of [true,false]) {
+    for (const key of ['b','t','']) assert.equal(press(key, cleared, mac), undefined)
+    assert.equal(press('h',cleared,mac,{shiftKey:true}), undefined)
+    assert.equal(press('Enter',cleared,mac), 'compile')
+    assert.equal(press('t',rebind(history,'t',cleared),mac), 'history')
+    assert.equal(press('t',rebind(compile,'t',cleared),mac), 'compile')
+  }
+  assert.deepEqual(rebind(compile,'t',cleared), {history:''})
 })
