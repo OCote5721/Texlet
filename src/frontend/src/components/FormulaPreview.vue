@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Events } from '@wailsio/runtime'
 import { fitPercent, previewPaper } from '../zoom'
+import formats from '../formats.json'
 import PreviewZoom from './PreviewZoom.vue'
 import ActionMenu from './ActionMenu.vue'
 import { DesktopService, type CompileResult, type Settings } from '../bridge'
@@ -97,11 +98,11 @@ async function transfer(action: 'copy' | 'save' | 'drag') {
 
 const offImportError = Events.On('workspace:import-error', e => inform(String(e.data), true))
 onUnmounted(offImportError)
-async function openPDF(clipboard: boolean) {
+async function openFormula(clipboard: boolean) {
   if (transferring.value) return
   transferring.value = true
   try {
-    await DesktopService.ImportPDF(clipboard)
+    await DesktopService.ImportFormula(clipboard)
   } catch (err) {
     inform(err instanceof Error ? err.message : String(err), true)
   } finally {
@@ -111,11 +112,12 @@ async function openPDF(clipboard: boolean) {
 
 const point = ref({ x: 0, y: 0 })
 const fallback = ref(false)
+const format = computed(() => formats.find(f => f.value === props.settings.exportFormat)?.name)
 const actions = computed(() => [
-  ...(props.result && props.mac ? [{ run: () => transfer('copy'), title: '复制预览为 PDF', icon: 'doc.on.doc', disabled: false, divider: false }] : []),
-  ...(props.result ? [{ run: () => transfer('save'), title: '导出预览为 PDF…', icon: 'square.and.arrow.up', disabled: false, divider: false }] : []),
-  ...(props.mac ? [{ run: () => openPDF(true), title: '粘贴公式 PDF', icon: 'doc.on.clipboard', disabled: false, divider: !!props.result }] : []),
-  { run: () => openPDF(false), title: '打开公式 PDF…', icon: 'folder', disabled: false, divider: !props.mac && !!props.result },
+  ...(props.result && props.mac ? [{ run: () => transfer('copy'), title: `复制预览为 ${format.value}`, icon: 'doc.on.doc', disabled: false, divider: false }] : []),
+  ...(props.result ? [{ run: () => transfer('save'), title: `导出预览为 ${format.value}…`, icon: 'square.and.arrow.up', disabled: false, divider: false }] : []),
+  ...(props.mac ? [{ run: () => openFormula(true), title: '粘贴公式', icon: 'doc.on.clipboard', disabled: false, divider: !!props.result }] : []),
+  { run: () => openFormula(false), title: '打开公式…', icon: 'folder', disabled: false, divider: !props.mac && !!props.result },
   { run: () => emit('duplicate'), title: '新建独立副本', icon: 'plus.square.on.square', disabled: false, divider: true },
   { run: () => DesktopService.OpenHistory(), title: '历史记录…', icon: 'clock', disabled: false, divider: false },
 ])
@@ -156,7 +158,7 @@ function move(e: PointerEvent) {
 }
 
 onUnmounted(() => { window.clearTimeout(hideNotice) })
-defineExpose({ manualZoom: manual, adjust, restore, transfer, openPDF, inform })
+defineExpose({ manualZoom: manual, adjust, restore, transfer, openFormula, inform })
 </script>
 
 <template>
@@ -164,14 +166,14 @@ defineExpose({ manualZoom: manual, adjust, restore, transfer, openPDF, inform })
     <section class="preview" aria-label="公式预览" :class="{ failed: failure, dark: paper.dark }"
       :style="{ '--paper': paper.color }">
       <div ref="anchor" class="canvas" :class="{ draggable: result && mac }"
-        :title="result ? (mac ? '拖出 PDF，或右键选择复制和导出' : '右键导出 PDF') : '拖入公式 PDF，或右键打开文件'"
+        :title="result ? (mac ? `拖出 ${format}，或右键选择复制和导出` : `右键导出 ${format}`) : '拖入公式 PDF 或 PNG，或右键打开文件'"
         @pointerdown="down" @pointermove="move" @lostpointercapture="start=undefined"
         @contextmenu.prevent="menu">
         <img v-if="result" :src="result.image" alt="XeLaTeX 排版结果" draggable="false"
           :style="{ width: result.width * zoom / 100 + 'px', height: result.height * zoom / 100 + 'px' }">
       </div>
       <div v-if="imported && !result && !failure" class="recovered" role="status">
-        <strong>已从 PDF 恢复公式</strong>
+        <strong>已恢复公式</strong>
         <span>请核对导言区和正文，确认来源可信后再编译。</span>
       </div>
       <span v-if="notice" class="notice" :class="{ problem }" role="status">{{ notice }}</span>

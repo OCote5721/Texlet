@@ -11,7 +11,7 @@ test('shortcut catalog is unambiguous and labels occupied combinations', () => {
   assert.equal(new Set(shortcuts.map(s => s.id)).size, shortcuts.length)
   for (const item of shortcuts) assert.equal(conflict(item.id, item.key, {}), undefined)
   assert.equal(conflict('compile','u',{}), '撤销选区更改')
-  assert.equal(conflict('compile','s',{}), '导出预览为 PDF')
+  assert.equal(conflict('compile','s',{}), '导出预览')
   assert.equal(conflict('compile','shift+p',{}), '展开或收起导言区')
   assert.equal(conflict('compile','shift+p',{preamble:'r'}), undefined)
   assert.equal(conflict('compile','r',{preamble:'r'}), '展开或收起导言区')
@@ -57,7 +57,7 @@ test('recorded keys use the same spelling and conflicts as the native and WebVie
       assert.deepEqual(result, {key:expected,error:''})
       assert.equal(press(key,{...changes,compile:result.key},mac,{shiftKey:shift}), 'compile')
     }
-    for (const [key, shift, label] of [['S',false,'导出预览为 PDF'],['w',false,'关闭窗口'],['b',false,'历史记录'],
+    for (const [key, shift, label] of [['S',false,'导出预览'],['w',false,'关闭窗口'],['b',false,'历史记录'],
       ['Enter',false,'编译公式（备用）'],['+',true,'放大预览'],['=',false,'放大预览'],['/',false,'切换行注释']]) {
       assert.equal(recordedShortcut('compile',key,shift,mac,changes).error, '已用于「' + label + '」')
     }

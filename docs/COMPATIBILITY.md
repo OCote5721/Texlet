@@ -1,10 +1,18 @@
 # LaTeXiT 兼容性研究
 
-**状态** Build 12 已验证 TeXlet 自读与 LaTeXiT 2.16.6 组件互读。用户反馈在 Mac 上的 PowerPoint 往返可保留信息。具体 Office 版本、保存重开步骤与各插入路径未分别核实。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
+**状态** Build 21 已验证 PDF 和 PNG 的 TeXlet 自读与 LaTeXiT 2.16.6 组件互读。用户反馈在 Mac 上的 PDF 经 PowerPoint 往返可保留信息。具体 Office 版本、保存重开步骤与各插入路径未分别核实。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
 
 ## 参考版本
 
 以 [LaTeXiT 官方下载页](https://www.chachatelier.fr/latexit/latexit-downloads.php?lang=en) 的 2.16.6 源码为基准。压缩包 SHA-256 为 `056a3790ec3944b3848664bf6bfff7fb29d03ef10fffa3780382dec26ca82797`。本地可将解压后的源码目录放在 `references/LaTeXiT-2.16.6/`。该目录由 Git 忽略，正常构建无需下载。
+
+## Build 21 · 可编辑 PNG
+
+- **载体。** LaTeXiT 2.16.6 的 LaTeXProcessor.m 第 2544–2558、2800–2841 行和 LatexitEquation.m 第 1417–1462、1810–1835 行使用 EXIF UserComment。实测 macOS ImageIO 写入 eXIf，注释以 ASCII 标记开头。Base64 内是大端长度、zlib 和 NSKeyedArchiver 二进制 plist。正文和导言区是 NSAttributedString，前景与背景是 NSColor。
+- **TeXlet 自读。** macOS ARM64 上测试五种模式、Unicode、多行、透明和白底、公式 ID、缩放与留白。真实 XeLaTeX 和 Ghostscript 输出在 144、300、600 dpi 下检查像素尺寸、pHYs 分辨率、背景和嵌入开关。关闭嵌入后未检出源码，开关不改变图像数据。
+- **原版组件互读。** 本机 LaTeXiT 2.16.6 的 CreateEquations.action 通过原版元数据提取、压缩和 annotateData:ofUTI:withData: 写入 PNG，TeXlet 回读了正文、导言区、22.5 pt、Display 和前景色。反向由原版 initWithData:sourceUTI:useDefaults: 读取五份 TeXlet PNG，观察到对应的五种模式、中文与非 BMP 字符、导言区、字号和前景色。未调用完整原版界面。
+- **保存与剪贴板。** macOS ARM64 隔离实例编译示例后切换到 PNG，保存和专用剪贴板取回的文件逐字节一致。另一窗口粘贴恢复正文后未自动编译。原版组件也读出了保存结果。
+- **PowerPoint。** 尚未验证 PNG 跨应用拖放和保存重开后是否保留 EXIF。普通无源码 PNG 不支持还原公式。
 
 ## Build 12 · 可编辑 PDF 中的公式 ID
 
@@ -27,7 +35,7 @@
 - **TeXlet 自读。** 20 份启用嵌入的文件恢复正文、导言区、模式、字号和前景色。20 份关闭嵌入的文件均提示无源码，未检出 TeXlet 写入的元数据。关闭开关仅控制 TeXlet 生成的载荷，不清除用户自行通过 TeX 插入的数据。
 - **原版组件互读。** 用原版 LatexitEquation 读取 20 份启用嵌入的文件并构造公式对象，核对源码、模式、字号、颜色、背景与基线。原版对关闭嵌入的 20 份未检出公式。再将原版读到的内容交给 LaTeXProcessor 写入对应的无元数据图形，TeXlet 对这 20 份重新写入的文件均恢复了正文、导言区、模式、字号和前景色。该流程没有调用原版界面重新排版。
 - **桌面操作。** 在隔离实例中编译 `E=mc^2` 后将草稿改为 `E=mc^2+1`。复制过期预览并经专用剪贴板粘贴回当前窗口，恢复编译时的正文，撤销后回到编辑后的草稿。关闭嵌入并重新复制，TeXlet 和原版读取组件均未检出可编辑源码。导入未自动编译。
-- **未覆盖。** 未验证两款正式应用界面的跨应用拖放、第三方重写 PDF 或 PowerPoint 保存重开往返。PNG 尚不支持。
+- **未覆盖。** 未验证两款正式应用界面的跨应用拖放、第三方重写 PDF 或 PowerPoint 保存重开往返。PNG 结果见 Build 21。
 
 ## Build 8 · LaTeXiT PDF 导入
 

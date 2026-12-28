@@ -129,7 +129,7 @@ func (s *DesktopService) createDraft(initial *CompileRequest) {
 	opts.Windows.Theme = windowsTheme(theme)
 	win := s.app.Window.NewWithOptions(opts)
 	s.jobs.openDraft(win, initial)
-	s.registerPDFDrop(win)
+	s.registerFormulaDrop(win)
 	s.editors.add(win)
 	s.restoreFrame(win, size, ((number-1)%6)*22)
 	win.OnWindowEvent(events.Common.WindowDidResize, func(*application.WindowEvent) {

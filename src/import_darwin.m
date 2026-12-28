@@ -5,24 +5,25 @@ extern void texletDropped(uintptr_t, void *, int, char *);
 
 int texletPaste(void **bytes, int limit) {
     @autoreleasepool {
-        NSData *pdf = [NSPasteboard.generalPasteboard dataForType:NSPasteboardTypePDF];
-        if (pdf.length > limit) return -1;
-        if (!pdf.length) return 0;
-        *bytes = malloc(pdf.length);
+        NSPasteboard *pb = NSPasteboard.generalPasteboard;
+        NSData *data = [pb dataForType:NSPasteboardTypePDF] ?: [pb dataForType:NSPasteboardTypePNG];
+        if (data.length > limit) return -1;
+        if (!data.length) return 0;
+        *bytes = malloc(data.length);
         if (!*bytes) return -1;
-        memcpy(*bytes, pdf.bytes, pdf.length);
-        return (int)pdf.length;
+        memcpy(*bytes, data.bytes, data.length);
+        return (int)data.length;
     }
 }
 
-// Wails' macOS file-drop view handles filenames only. Accept PDF pasteboard
+// Wails' macOS file-drop view handles filenames only. Accept PDF and PNG pasteboard
 // data from LaTeXiT too, without intercepting editor clicks or plain text.
-@interface TeXletPDFDrop : NSView <NSDraggingDestination>
+@interface TeXletFormulaDrop : NSView <NSDraggingDestination>
 @property(nonatomic) uintptr_t handle;
 @property(nonatomic) int limit;
 @end
 
-@implementation TeXletPDFDrop
+@implementation TeXletFormulaDrop
 - (NSView *)hitTest:(NSPoint)point { return nil; }
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
     if (sender.draggingSource) return NSDragOperationNone;
@@ -33,9 +34,9 @@ int texletPaste(void **bytes, int limit) {
     NSPasteboard *pb = sender.draggingPasteboard;
     if (sender.draggingSource) return NO;
     if (pb.pasteboardItems.count == 1) {
-        NSData *pdf = [pb dataForType:NSPasteboardTypePDF];
-        if (pdf.length) {
-            texletDropped(self.handle, (void *)pdf.bytes, pdf.length > self.limit ? -1 : (int)pdf.length, NULL);
+        NSData *data = [pb dataForType:NSPasteboardTypePDF] ?: [pb dataForType:NSPasteboardTypePNG];
+        if (data.length) {
+            texletDropped(self.handle, (void *)data.bytes, data.length > self.limit ? -1 : (int)data.length, NULL);
             return YES;
         }
         NSString *fileURL = [pb stringForType:NSPasteboardTypeFileURL];
@@ -56,11 +57,11 @@ int texletPaste(void **bytes, int limit) {
 
 void texletRegisterDrop(void *ptr, uintptr_t handle, int limit) {
     NSView *content = [(NSWindow *)ptr contentView];
-    TeXletPDFDrop *view = [[TeXletPDFDrop alloc] initWithFrame:content.bounds];
+    TeXletFormulaDrop *view = [[TeXletFormulaDrop alloc] initWithFrame:content.bounds];
     view.handle = handle;
     view.limit = limit;
     view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    [view registerForDraggedTypes:@[NSPasteboardTypePDF, NSPasteboardTypeFileURL]];
+    [view registerForDraggedTypes:@[NSPasteboardTypePDF, NSPasteboardTypePNG, NSPasteboardTypeFileURL]];
     [content addSubview:view positioned:NSWindowAbove relativeTo:nil];
     [view release];
 }

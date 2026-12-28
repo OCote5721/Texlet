@@ -48,7 +48,7 @@ type compiledPage struct {
 type compileSession struct {
 	retained     map[int]compiledPage
 	resultID     int
-	output       preparedPDF
+	output       preparedExport
 	cancelOutput context.CancelFunc
 	cancel       context.CancelFunc
 	latest       compiledPage
@@ -152,7 +152,7 @@ func (s *DesktopService) Compile(ctx context.Context, req CompileRequest) (resul
 	if !formulaid.Valid(artifact.formulaID) {
 		artifact.formulaID = session.defaultID
 	}
-	var output preparedPDF
+	var output preparedExport
 	defer func() {
 		j.mu.Lock()
 		if ctx.Err() != nil || j.sessions[win] != session {
@@ -190,7 +190,7 @@ func (s *DesktopService) Compile(ctx context.Context, req CompileRequest) (resul
 		if key, e := prefs.exportKey(); e == nil {
 			if ready, e := key.prepare(ctx, artifact); e == nil {
 				output = ready
-				if key.opts.PreservesPage() {
+				if key.format.Extension == ".pdf" && key.opts.PreservesPage() {
 					display.PDF = output.data
 				}
 			}

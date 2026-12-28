@@ -93,7 +93,7 @@ func TestHistoryCompileLocal(t *testing.T) {
 	if result.Image == "" {
 		t.Fatal(result.Message)
 	}
-	data, err := s.previewPDF(ctx, result.ResultID)
+	data, err := s.previewData(ctx, result.ResultID)
 	if err != nil {
 		t.Fatal(err)
 	}

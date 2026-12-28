@@ -22,23 +22,23 @@ import (
 
 // Encode only our own primitive values. Imported plists still go through
 // the bounded reader in plist.go, never an unrestricted archive decoder.
-func encode(f Formula, version string) (string, error) {
+func fields(f Formula, version string) (dict, error) {
 	if len(f.Preamble)+len(f.Body)+len(f.Title) > maxPayload {
-		return "", ErrLimit
+		return nil, ErrLimit
 	}
 	if len(f.Color) != 7 || f.Color[0] != '#' || math.IsNaN(f.Baseline) || math.IsInf(f.Baseline, 0) {
-		return "", ErrUnsupported
+		return nil, ErrUnsupported
 	}
 	rgb, err := hex.DecodeString(f.Color[1:])
 	if err != nil {
-		return "", ErrUnsupported
+		return nil, ErrUnsupported
 	}
 	color := fmt.Sprintf("%.6f %.6f %.6f 1", float64(rgb[0])/255, float64(rgb[1])/255, float64(rgb[2])/255)
 	background := "1 1 1 0"
 	if f.Background == "#ffffff" {
 		background = "1 1 1 1"
 	} else if f.Background != "" {
-		return "", ErrUnsupported
+		return nil, ErrUnsupported
 	}
 	// 2.16.6 writes bkColor but its graphic reader looks up backgroundColor.
 	d := dict{"version": version, "preamble": f.Preamble, "source": f.Body, "type": strconv.Itoa(slices.Index(modes[:], f.Mode)),
@@ -48,8 +48,26 @@ func encode(f Formula, version string) (string, error) {
 		d["texletFormulaID"] = f.FormulaID
 	}
 	if _, err := formula(d); err != nil {
+		return nil, err
+	}
+	return d, nil
+}
+
+func encode(f Formula, version string) (string, error) {
+	d, err := fields(f, version)
+	if err != nil {
 		return "", err
 	}
+	text, err := pack(d)
+	if err != nil {
+		return "", err
+	}
+	// The original wire format checks the encoded text, not its provenance.
+	hash := sha1.Sum([]byte(text))
+	return prefix + base64.StdEncoding.EncodeToString(hash[:]) + "\">" + text + "</latexit>", nil
+}
+
+func pack(d dict) (string, error) {
 	raw, err := bplist.Marshal(d, bplist.BinaryFormat)
 	if err != nil {
 		return "", err
@@ -67,9 +85,7 @@ func encode(f Formula, version string) (string, error) {
 		return "", err
 	}
 	text := base64.StdEncoding.EncodeToString(packed.Bytes())
-	// The original wire format checks the encoded text, not its provenance.
-	hash := sha1.Sum([]byte(text))
-	return prefix + base64.StdEncoding.EncodeToString(hash[:]) + "\">" + text + "</latexit>", nil
+	return text, nil
 }
 
 func operators(tag, name string, outlined bool, box *types.Rectangle) []byte {
@@ -138,7 +154,7 @@ func Embed(ctx context.Context, data []byte, f Formula, outlined bool, version s
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if len(data) > MaxPDF {
+	if len(data) > MaxFile {
 		return nil, ErrLimit
 	}
 	tag, err := encode(f, version)

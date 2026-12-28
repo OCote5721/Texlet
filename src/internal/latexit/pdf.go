@@ -14,11 +14,14 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
 
-// Read only the first (and only) page of a formula. The page is never
-// rendered or copied into the trusted export cache.
+// Read only embedded formula metadata. Never render an import or copy its pixels
+// or PDF into the trusted export cache.
 func Read(ctx context.Context, data []byte) (out Formula, err error) {
-	if len(data) > MaxPDF {
+	if len(data) > MaxFile {
 		return Formula{}, ErrLimit
+	}
+	if bytes.HasPrefix(data, []byte(pngSignature)) {
+		return readPNG(ctx, data)
 	}
 	if !bytes.HasPrefix(data, []byte("%PDF-")) {
 		return Formula{}, ErrPDF
@@ -38,9 +41,9 @@ func Read(ctx context.Context, data []byte) (out Formula, err error) {
 		return Formula{}, err
 	}
 	l := &cfg.Limits
-	l.MaxInputBytes = MaxPDF
+	l.MaxInputBytes = MaxFile
 	l.MaxObjectBytes = 4 << 20
-	l.MaxStreamBytes = MaxPDF
+	l.MaxStreamBytes = MaxFile
 	l.MaxDecodeBytes = 16 << 20
 	l.MaxRecursionDepth = 40
 	l.MaxObjectCount = 20000

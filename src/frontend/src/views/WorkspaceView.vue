@@ -56,7 +56,7 @@ function command(action: string) {
   switch (action) {
     case 'duplicate': void duplicate(); break
     case 'history': void DesktopService.OpenHistory(); break
-    case 'open': case 'paste-pdf': void preview.value?.openPDF(action === 'paste-pdf'); break
+    case 'open': case 'paste-pdf': void preview.value?.openFormula(action === 'paste-pdf'); break
     case 'save': case 'copy': void preview.value?.transfer(action); break
     case 'compile': {
       const field = document.activeElement

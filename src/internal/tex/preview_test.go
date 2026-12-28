@@ -17,3 +17,14 @@ func TestPreviewResolution(t *testing.T) {
 		}
 	}
 }
+
+func TestPNGExportLimits(t *testing.T) {
+	for _, tc := range []struct {
+		w, h float64
+		dpi  int
+	}{{10, 10, 71}, {10, 10, 1201}, {.1, 1, 72}, {8193, 20, 72}, {4100, 4100, 72}} {
+		if _, err := (Compiler{}).ExportPNG(t.Context(), Artifact{WidthBP: tc.w, HeightBP: tc.h, PDF: []byte("unused")}, PDFOptions{Scale: 100}, tc.dpi); err == nil {
+			t.Fatal(tc)
+		}
+	}
+}

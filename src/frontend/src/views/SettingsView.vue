@@ -4,6 +4,7 @@ import type { Product, Settings } from '../bridge'
 import { DesktopService } from '../bridge'
 import WarningDialog from '../components/WarningDialog.vue'
 import { formatPointSize, modes } from '../useFormula'
+import formats from '../formats.json'
 import { palettes } from '../editorColors'
 import ShortcutSettings from '../components/ShortcutSettings.vue'
 import AboutPane from '../components/AboutPane.vue'
@@ -22,11 +23,6 @@ const emit = defineEmits<{ save:[value:Settings], reset:[] }>()
 const section=defineModel<string>('section',{required:true})
 const themes=[{value:'system',label:'跟随系统'},{value:'light',label:'浅色'},{value:'dark',label:'深色'}]
 const editorModes = [{value:'auto',label:'跟随应用'}, {value:'light',label:'浅色'}, {value:'dark',label:'深色'}]
-const formats = [
-  {value:'pdf-outlined', label:'PDF（轮廓字体）'},
-  {value:'pdf', label:'PDF'},
-  {value:'png', label:'PNG（暂不可用）', disabled:true},
-]
 const modeOptions = ['Auto', ...modes].map(value => ({ value, label: value }))
 const tabs = ['常规','外观','编辑','模板','编译','导出','历史','快捷键','关于']
 const fonts = computed(() => [
@@ -249,12 +245,14 @@ onUnmounted(() => {
               </div>
               <SettingNumber label="导出比例（%）" :model-value="settings.exportScale" :min="1" :max="1000"
                 :active="section===key" :disabled="saving" @update:model-value="$emit('save',{...settings,exportScale:$event})"/>
+              <SettingNumber v-if="settings.exportFormat==='png'" label="分辨率（dpi）" :model-value="settings.pngDpi"
+                :min="72" :max="1200" :active="section===key" :disabled="saving"
+                @update:model-value="$emit('save',{...settings,pngDpi:$event})"/>
               <ToggleRow label="嵌入可编辑源码" :fluent="fluent" :model-value="settings.embedSource"
                 :disabled="saving" @update:model-value="$emit('save',{...settings,embedSource:$event})"/>
               <ToggleRow label="添加白色背景" :fluent="fluent" :model-value="settings.includeBackground"
                 :disabled="saving" @update:model-value="$emit('save',{...settings,includeBackground:$event})"/>
             </div>
-            <p v-if="settings.exportFormat==='png'" class="error">请先选择 PDF 格式，当前版本尚不支持 PNG。</p>
             <h2>额外留白（pt）</h2>
             <div class="settings-group">
               <SettingNumber v-for="side in sides" :key="side.key" :label="side.label"

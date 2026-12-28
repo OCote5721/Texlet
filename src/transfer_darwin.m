@@ -1,42 +1,42 @@
 #import <Cocoa/Cocoa.h>
 
-int texletCopyPDF(const void *bytes, size_t length, const char *board) {
+int texletCopy(const void *bytes, size_t length, const char *uti, const char *board) {
     @autoreleasepool {
         NSPasteboard *pasteboard = *board ?
             [NSPasteboard pasteboardWithName:[NSString stringWithUTF8String:board]] :
             NSPasteboard.generalPasteboard;
-        NSData *pdf = [NSData dataWithBytes:bytes length:length];
+        NSData *data = [NSData dataWithBytes:bytes length:length];
         [pasteboard clearContents];
-        return [pasteboard setData:pdf forType:NSPasteboardTypePDF];
+        return [pasteboard setData:data forType:[NSString stringWithUTF8String:uti]];
     }
 }
 
-// Applications can take the vector data directly. Finder can instead request
+// Applications can take the image data directly. Finder can instead request
 // a file at the destination, without leaving a temporary URL on the pasteboard.
-@interface TeXletPDFPromise : NSFilePromiseProvider
+@interface TeXletImagePromise : NSFilePromiseProvider
 @end
 
-@implementation TeXletPDFPromise
+@implementation TeXletImagePromise
 - (NSArray *)writableTypesForPasteboard:(NSPasteboard *)pb {
-    return [@[NSPasteboardTypePDF] arrayByAddingObjectsFromArray:[super writableTypesForPasteboard:pb]];
+    return [@[self.fileType] arrayByAddingObjectsFromArray:[super writableTypesForPasteboard:pb]];
 }
 - (NSPasteboardWritingOptions)writingOptionsForType:(NSString *)type pasteboard:(NSPasteboard *)pb {
-    if ([type isEqualToString:NSPasteboardTypePDF]) return 0;
+    if ([type isEqualToString:self.fileType]) return 0;
     return [super writingOptionsForType:type pasteboard:pb];
 }
 - (id)pasteboardPropertyListForType:(NSString *)type {
-    if ([type isEqualToString:NSPasteboardTypePDF]) return self.userInfo;
+    if ([type isEqualToString:self.fileType]) return self.userInfo;
     return [super pasteboardPropertyListForType:type];
 }
 @end
 
 extern void texletDragEnded(uintptr_t token, int success);
 
-@interface TeXletPDFSource : NSObject <NSDraggingSource,NSFilePromiseProviderDelegate>
+@interface TeXletImageSource : NSObject <NSDraggingSource,NSFilePromiseProviderDelegate>
 @property (nonatomic, retain) NSMutableDictionary *sessions;
 @end
 
-@implementation TeXletPDFSource
+@implementation TeXletImageSource
 - (void)draggingSession:(NSDraggingSession *)session endedAtPoint:(NSPoint)point operation:(NSDragOperation)operation {
     NSNumber *key = @(session.draggingSequenceNumber);
     uintptr_t token = [self.sessions[key] unsignedLongLongValue];
@@ -47,7 +47,7 @@ extern void texletDragEnded(uintptr_t token, int success);
     return NSDragOperationCopy;
 }
 - (NSString *)filePromiseProvider:(NSFilePromiseProvider *)provider fileNameForType:(NSString *)type {
-    return @"TeXlet.pdf";
+    return [type isEqualToString:NSPasteboardTypePNG] ? @"TeXlet.png" : @"TeXlet.pdf";
 }
 - (void)filePromiseProvider:(NSFilePromiseProvider *)provider writePromiseToURL:(NSURL *)url completionHandler:(void (^)(NSError *))complete {
     NSError *error = nil;
@@ -56,22 +56,22 @@ extern void texletDragEnded(uintptr_t token, int success);
 }
 @end
 
-int texletDragPDF(void *ptr, const void *bytes, size_t length, uintptr_t token) {
+int texletDrag(void *ptr, const void *bytes, size_t length, const char *uti, uintptr_t token) {
     @autoreleasepool {
         NSWindow *window = (NSWindow *)ptr;
         NSView *view = window.contentView;
         if (!view || !window.visible || !(NSEvent.pressedMouseButtons & 1)) return 0;
         // The source and weak promise delegate must outlive the binding call.
-        static TeXletPDFSource *source;
+        static TeXletImageSource *source;
         if (!source) {
-            source = [TeXletPDFSource new];
+            source = [TeXletImageSource new];
             source.sessions = [NSMutableDictionary dictionary];
         }
-        NSData *pdf = [NSData dataWithBytes:bytes length:length];
-        NSImage *image = [[[NSImage alloc] initWithData:pdf] autorelease];
+        NSData *data = [NSData dataWithBytes:bytes length:length];
+        NSImage *image = [[[NSImage alloc] initWithData:data] autorelease];
         if (!image || image.size.width <= 0 || image.size.height <= 0) return 0;
-        TeXletPDFPromise *promise = [[[TeXletPDFPromise alloc] initWithFileType:NSPasteboardTypePDF delegate:source] autorelease];
-        promise.userInfo = pdf;
+        TeXletImagePromise *promise = [[[TeXletImagePromise alloc] initWithFileType:[NSString stringWithUTF8String:uti] delegate:source] autorelease];
+        promise.userInfo = data;
         NSDraggingItem *item = [[[NSDraggingItem alloc] initWithPasteboardWriter:promise] autorelease];
         NSPoint location = window.mouseLocationOutsideOfEventStream;
         NSPoint center = [view convertPoint:location fromView:nil];

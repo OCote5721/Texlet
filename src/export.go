@@ -13,21 +13,28 @@ import (
 )
 
 type exportKey struct {
-	opts  tex.PDFOptions
-	gs    string
-	embed bool
+	format exportFormat
+	dpi    int
+	opts   tex.PDFOptions
+	gs     string
+	embed  bool
 }
 
-type preparedPDF struct {
+type preparedExport struct {
 	key  exportKey
 	data []byte
 }
 
 func (v Settings) exportKey() (exportKey, error) {
-	if v.ExportFormat != "pdf" && v.ExportFormat != "pdf-outlined" {
-		return exportKey{}, errors.New("请在「设置 → 导出」选择普通或轮廓字体 PDF")
+	format, ok := formats[v.ExportFormat]
+	if !ok {
+		return exportKey{}, errors.New("请在「设置 → 导出」选择支持的格式")
 	}
-	return exportKey{
+	dpi := 0
+	if format.Value == "png" {
+		dpi = v.PNGDPI
+	}
+	return exportKey{format: format, dpi: dpi,
 		opts: tex.PDFOptions{
 			Outlined: v.ExportFormat == "pdf-outlined", Scale: v.ExportScale,
 			WhiteBackground: v.IncludeBackground, Margins: v.Margins,
@@ -36,11 +43,20 @@ func (v Settings) exportKey() (exportKey, error) {
 	}, nil
 }
 
-func (k exportKey) prepare(ctx context.Context, a compiledPage) (preparedPDF, error) {
+func (k exportKey) prepare(ctx context.Context, a compiledPage) (preparedExport, error) {
 	c := tex.Compiler{GhostscriptPath: k.gs}
-	data, err := c.ExportPDF(ctx, a.Artifact, k.opts)
+	var data []byte
+	var err error
+	switch k.format.Value {
+	case "png":
+		data, err = c.ExportPNG(ctx, a.Artifact, k.opts, k.dpi)
+	case "pdf", "pdf-outlined":
+		data, err = c.ExportPDF(ctx, a.Artifact, k.opts)
+	default:
+		return preparedExport{}, errors.New("不支持的导出格式")
+	}
 	if err != nil {
-		return preparedPDF{}, err
+		return preparedExport{}, err
 	}
 	if k.embed {
 		f := latexit.Formula{FormulaID: a.formulaID, Body: a.Source.Body, Preamble: a.Source.Preamble, Size: a.SizePT, Mode: a.Source.Mode, Color: a.Source.Color}
@@ -56,12 +72,16 @@ func (k exportKey) prepare(ctx context.Context, a compiledPage) (preparedPDF, er
 		if a.BaselineBP != nil {
 			f.Baseline = *a.BaselineBP*float64(k.opts.Scale)/100 + k.opts.Margins.Bottom
 		}
-		data, err = latexit.Embed(ctx, data, f, k.opts.Outlined, product.Version)
+		if k.format.Value == "png" {
+			data, err = latexit.EmbedPNG(ctx, data, f)
+		} else {
+			data, err = latexit.Embed(ctx, data, f, k.opts.Outlined, product.Version)
+		}
 		if err != nil {
-			return preparedPDF{}, fmt.Errorf("无法嵌入源码，可在设置中关闭嵌入后重试 · %w", err)
+			return preparedExport{}, fmt.Errorf("无法嵌入源码，可在设置中关闭嵌入后重试 · %w", err)
 		}
 	}
-	return preparedPDF{key: k, data: data}, nil
+	return preparedExport{key: k, data: data}, nil
 }
 
 var errNoPreview = errors.New("请先编译公式，再导出预览")
@@ -69,7 +89,7 @@ var errPreviewChanged = errors.New("预览已更新，请重试")
 
 // A result ID identifies a successful compile even if the user submitted the
 // same revision twice. Never rebuild from the currently edited draft.
-func (s *DesktopService) previewPDF(ctx context.Context, id int) ([]byte, error) {
+func (s *DesktopService) previewData(ctx context.Context, id int) ([]byte, error) {
 	key, err := s.Settings().exportKey()
 	if err != nil {
 		return nil, err
@@ -101,7 +121,7 @@ func (s *DesktopService) previewForKey(ctx context.Context, id int, key exportKe
 	}
 	if session.cancelOutput != nil {
 		j.mu.Unlock()
-		return nil, errors.New("正在准备 PDF，请稍后重试")
+		return nil, errors.New("正在准备导出文件，请稍后重试")
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	session.cancelOutput = cancel
@@ -147,6 +167,7 @@ func (s *DesktopService) ExportPreview(ctx context.Context, id int, action strin
 	if err != nil {
 		return "", err
 	}
+	format := key.format
 	switch action {
 	case "save":
 		message := "导出当前预览（不含可编辑源码）"
@@ -154,35 +175,35 @@ func (s *DesktopService) ExportPreview(ctx context.Context, id int, action strin
 			message = "导出当前预览（含正文与完整导言区）"
 		}
 		path, err := s.app.Dialog.SaveFile().AttachToWindow(win).SetMessage(message).
-			SetFilename("TeXlet.pdf").AddFilter("PDF", "*.pdf").CanCreateDirectories(true).SetButtonText("导出").PromptForSingleSelection()
+			SetFilename("TeXlet"+format.Extension).AddFilter(format.Name, "*"+format.Extension).CanCreateDirectories(true).SetButtonText("导出").PromptForSingleSelection()
 		if err != nil || path == "" {
 			return "", err
 		}
 		if current, e := s.Settings().exportKey(); e != nil || key != current {
 			return "", errPreviewChanged
 		}
-		if err = writePDF(path, data); err != nil {
-			return "", fmt.Errorf("保存 PDF 失败 · %w", err)
+		if err = format.writeFile(path, data); err != nil {
+			return "", fmt.Errorf("保存 %s 失败 · %w", format.Name, err)
 		}
 		s.recordHistory(page, true)
-		return "已导出 PDF", nil
+		return "已导出 " + format.Name, nil
 	case "copy":
-		if err := copyPDF(data); err != nil {
+		if err := format.copyToPasteboard(data, ""); err != nil {
 			return "", err
 		}
 		s.recordHistory(page, true)
-		return "已复制 PDF", nil
+		return "已复制 " + format.Name, nil
 	case "drag":
-		return "", dragPDF(win, data, func() { s.recordHistory(page, true) })
+		return "", format.drag(win, data, func() { s.recordHistory(page, true) })
 	default:
 		return "", errors.New("未知导出操作")
 	}
 }
 
-func writePDF(path string, data []byte) error {
+func (format exportFormat) writeFile(path string, data []byte) error {
 	ext := filepath.Ext(path)
-	if ext != "" && !strings.EqualFold(ext, ".pdf") {
-		return errors.New("请使用 .pdf 扩展名")
+	if ext != "" && !strings.EqualFold(ext, format.Extension) {
+		return fmt.Errorf("请使用 %s 扩展名", format.Extension)
 	}
 	f, err := os.CreateTemp(filepath.Dir(path), ".texlet-*")
 	if err != nil {
@@ -195,8 +216,8 @@ func writePDF(path string, data []byte) error {
 	}
 	// The dialog did not confirm replacing the suffixed name. Publish without overwriting.
 	if ext == "" {
-		if err = os.Link(f.Name(), path+".pdf"); err != nil {
-			return fmt.Errorf("请在导出窗口输入完整的 .pdf 文件名 · %w", err)
+		if err = os.Link(f.Name(), path+format.Extension); err != nil {
+			return fmt.Errorf("请在导出窗口输入完整的 %s 文件名 · %w", format.Extension, err)
 		}
 		return nil
 	}

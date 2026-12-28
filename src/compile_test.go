@@ -118,7 +118,7 @@ func TestDesktopCompileLocal(t *testing.T) {
 	s.prefs.XeLaTeXPath = ""
 	result := s.Compile(ctx, req)
 	check(result, false)
-	initial, err := s.previewPDF(ctx, result.ResultID)
+	initial, err := s.previewData(ctx, result.ResultID)
 	if err != nil || result.ResultID == 0 || !bytes.Equal(initial, s.jobs.sessions[w].output.data) || bytes.Equal(initial, s.jobs.sessions[w].latest.PDF) {
 		t.Fatal("expected a prepared outlined PDF", err)
 	}
@@ -131,7 +131,7 @@ func TestDesktopCompileLocal(t *testing.T) {
 	}
 	assertSnapshot(initial)
 	s.prefs.EmbedSource = false
-	without, err := s.previewPDF(ctx, result.ResultID)
+	without, err := s.previewData(ctx, result.ResultID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestDesktopCompileLocal(t *testing.T) {
 		t.Fatal("source remained in cache", err)
 	}
 	s.prefs.EmbedSource = true
-	enabled, err := s.previewPDF(ctx, result.ResultID)
+	enabled, err := s.previewData(ctx, result.ResultID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,33 +182,33 @@ func TestDesktopCompileLocal(t *testing.T) {
 	if !bytes.HasPrefix(s.jobs.sessions[w].latest.PDF, []byte("%PDF-")) {
 		t.Fatal("missing vector PDF")
 	}
-	if got, err := s.previewPDF(ctx, result.ResultID); err != nil || !bytes.Equal(got, enabled) {
+	if got, err := s.previewData(ctx, result.ResultID); err != nil || !bytes.Equal(got, enabled) {
 		t.Fatal("failed compile or another window changed the export", err)
 	}
 	s.prefs.ExportFormat = "pdf"
-	plain, err := s.previewPDF(ctx, result.ResultID)
+	plain, err := s.previewData(ctx, result.ResultID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertSnapshot(plain)
 	s.prefs.EmbedSource = false
-	if got, err := s.previewPDF(ctx, result.ResultID); err != nil || !bytes.Equal(got, s.jobs.sessions[w].latest.PDF) {
+	if got, err := s.previewData(ctx, result.ResultID); err != nil || !bytes.Equal(got, s.jobs.sessions[w].latest.PDF) {
 		t.Fatal("did not switch to plain PDF", err)
 	}
 	s.prefs.EmbedSource = true
 	s.prefs.ExportScale = 150
 	s.prefs.IncludeBackground = true
-	scaled, err := s.previewPDF(ctx, result.ResultID)
+	scaled, err := s.previewData(ctx, result.ResultID)
 	if err != nil || bytes.Equal(scaled, s.jobs.sessions[w].latest.PDF) {
 		t.Fatal("did not apply changed export settings", err)
 	}
 	assertSnapshot(scaled)
-	if got, err := s.previewPDF(ctx, result.ResultID); err != nil || !bytes.Equal(got, scaled) {
+	if got, err := s.previewData(ctx, result.ResultID); err != nil || !bytes.Equal(got, scaled) {
 		t.Fatal("did not reuse the scaled PDF", err)
 	}
 
 	s.prefs.Margins.Bottom = 3.5
-	padded, err := s.previewPDF(ctx, result.ResultID)
+	padded, err := s.previewData(ctx, result.ResultID)
 	if err != nil || bytes.Equal(scaled, padded) {
 		t.Fatal("did not invalidate export after margin change", err)
 	}

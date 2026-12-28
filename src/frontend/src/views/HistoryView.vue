@@ -78,7 +78,7 @@ function remove(row: HistoryItem, group: boolean) {
   const many = group && row.count > 1
   deleting.value = {
     title: many ? '删除这组公式？' : '删除此版本？',
-    message: many ? '将删除此公式的全部 ' + row.count + ' 个版本，无法撤销。' : '只删除本机历史记录，已导出的 PDF 和当前草稿保持不变。',
+    message: many ? '将删除此公式的全部 ' + row.count + ' 个版本，无法撤销。' : '只删除本机历史记录，已导出的文件 和当前草稿保持不变。',
     run: () => DesktopService.DeleteHistory(group ? row.formulaID : row.id, group),
   }
 }
@@ -146,7 +146,7 @@ onUnmounted(() => { close(); offOpen(); offClose(); offUpdate() })
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
         <strong>{{ query ? '未找到匹配的公式' : '还没有历史记录' }}</strong>
         <span v-if="query">试试更短的命令或片段。</span>
-        <span v-else-if="mode==='smart'">复制、拖出或保存 PDF 后，公式会出现在这里。</span>
+        <span v-else-if="mode==='smart'">复制、拖出或保存文件后，公式会出现在这里。</span>
         <span v-else-if="mode==='all'">编译成功后，公式会出现在这里。</span>
       </div>
       <section v-for="group in groups?.items" :key="group.formulaID">

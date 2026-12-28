@@ -23,15 +23,15 @@ import (
 )
 
 const (
-	MaxPDF      = 32 << 20
+	MaxFile     = 32 << 20
 	maxPayload  = 1 << 20
 	maxEnvelope = 2 << 20
 )
 
 var (
-	ErrMissing     = errors.New("PDF 中没有可恢复的 LaTeXiT 源码")
+	ErrMissing     = errors.New("文件中没有可恢复的 LaTeXiT 源码")
 	ErrCorrupt     = errors.New("LaTeXiT 公式数据损坏或不完整")
-	ErrLimit       = errors.New("PDF 或公式数据超过读取限制")
+	ErrLimit       = errors.New("文件或公式数据超过读取限制")
 	ErrPDF         = errors.New("请提供未加密的单页公式 PDF")
 	ErrUnsupported = errors.New("暂不支持此公式的模式、字号或颜色")
 )
@@ -128,8 +128,8 @@ func formula(d dict) (Formula, error) {
 	f.Baseline, _ = numeric(d["baseline"])
 	if bg, ok := d["bkColor"].(string); ok {
 		f.Background, _ = rgb(bg)
-		if parts := strings.Fields(bg); len(parts) == 4 {
-			if alpha, valid := numeric(parts[3]); valid && alpha == 0 {
+		if parts := strings.Fields(bg); len(parts) == 4 || len(parts) == 2 {
+			if alpha, valid := numeric(parts[len(parts)-1]); valid && alpha == 0 {
 				f.Background = ""
 			}
 		}
@@ -154,28 +154,40 @@ func envelope(tag []byte) (Formula, error) {
 	if base64.StdEncoding.EncodeToString(digest[:]) != string(checksum) {
 		return Formula{}, ErrCorrupt
 	}
-	packed, err := base64.StdEncoding.DecodeString(string(encoded))
-	if err != nil || len(packed) < 6 {
-		return Formula{}, ErrCorrupt
-	}
-	size := int64(binary.BigEndian.Uint32(packed))
-	if size > maxPayload {
-		return Formula{}, ErrLimit
-	}
-	zr, err := zlib.NewReader(bytes.NewReader(packed[4:]))
+	data, err := unpack(encoded)
 	if err != nil {
-		return Formula{}, ErrCorrupt
-	}
-	defer zr.Close()
-	data, err := io.ReadAll(io.LimitReader(zr, size+1))
-	if err != nil || int64(len(data)) != size {
-		return Formula{}, ErrCorrupt
+		return Formula{}, err
 	}
 	d, err := plist(data)
 	if err != nil {
 		return Formula{}, err
 	}
 	return formula(d)
+}
+
+// PDF envelopes and bitmap UserComment share the same size-prefixed zlib stream.
+func unpack(encoded []byte) ([]byte, error) {
+	if len(encoded) > maxEnvelope {
+		return nil, ErrLimit
+	}
+	packed, err := base64.StdEncoding.DecodeString(string(encoded))
+	if err != nil || len(packed) < 6 {
+		return nil, ErrCorrupt
+	}
+	size := int64(binary.BigEndian.Uint32(packed))
+	if size > maxPayload {
+		return nil, ErrLimit
+	}
+	zr, err := zlib.NewReader(bytes.NewReader(packed[4:]))
+	if err != nil {
+		return nil, ErrCorrupt
+	}
+	defer zr.Close()
+	data, err := io.ReadAll(io.LimitReader(zr, size+1))
+	if err != nil || int64(len(data)) != size {
+		return nil, ErrCorrupt
+	}
+	return data, nil
 }
 
 // LEE dictionaries use paired sentinels. Always prefer the percent-encoded

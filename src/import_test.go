@@ -28,19 +28,19 @@ func TestImportIsolation(t *testing.T) {
 	s.prefs.ExportFormat = "pdf"
 	s.prefs.EmbedSource = false // Synthetic cache entries contain no TeX source.
 	for _, id := range []int{2, 1, 2} {
-		got, err := s.previewPDF(ctx, id)
+		got, err := s.previewData(ctx, id)
 		if err != nil || string(got) != []string{"", "first", "second"}[id] {
 			t.Fatal(id, err, string(got))
 		}
 	}
-	if _, err := s.previewPDF(other, 1); !errors.Is(err, errNoPreview) {
+	if _, err := s.previewData(other, 1); !errors.Is(err, errNoPreview) {
 		t.Fatal(err)
 	}
 	session.retain(nil)
-	if _, err := s.previewPDF(ctx, 1); !errors.Is(err, errPreviewChanged) {
+	if _, err := s.previewData(ctx, 1); !errors.Is(err, errPreviewChanged) {
 		t.Fatal(err)
 	}
-	if err := s.ImportPDF(ctx, false); !errors.Is(err, errChoosePDF) {
+	if err := s.ImportFormula(ctx, false); !errors.Is(err, errChooseFormula) {
 		t.Fatal(err)
 	}
 }
@@ -54,13 +54,13 @@ func TestImportFile(t *testing.T) {
 	if got, err := readFormulaFile(name); err != nil || string(got) != "data" {
 		t.Fatal(err)
 	}
-	if err := os.Truncate(name, latexit.MaxPDF+1); err != nil {
+	if err := os.Truncate(name, latexit.MaxFile+1); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := readFormulaFile(name); !errors.Is(err, latexit.ErrLimit) {
 		t.Fatal(err)
 	}
-	if _, err := readFormulaFile(dir); !errors.Is(err, errChoosePDF) {
+	if _, err := readFormulaFile(dir); !errors.Is(err, errChooseFormula) {
 		t.Fatal(err)
 	}
 }

@@ -3,8 +3,8 @@ package main
 /*
 #include <stdlib.h>
 #include <stdint.h>
-int texletCopyPDF(const void *data, size_t len, const char *board);
-int texletDragPDF(void *window, const void *data, size_t len, uintptr_t token);
+int texletCopy(const void *data, size_t len, const char *uti, const char *board);
+int texletDrag(void *window, const void *data, size_t len, const char *uti, uintptr_t token);
 */
 import "C"
 
@@ -16,17 +16,15 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-func copyPDF(data []byte) error {
-	return copyToPasteboard(data, "")
-}
-
 // A named pasteboard allows testing without replacing the user's clipboard.
-func copyToPasteboard(data []byte, name string) error {
+func (format exportFormat) copyToPasteboard(data []byte, name string) error {
 	return application.InvokeSyncWithError(func() error {
+		uti := C.CString(format.UTI)
+		defer C.free(unsafe.Pointer(uti))
 		board := C.CString(name)
 		defer C.free(unsafe.Pointer(board))
-		if C.texletCopyPDF(unsafe.Pointer(unsafe.SliceData(data)), C.size_t(len(data)), board) == 0 {
-			return errors.New("无法复制 PDF，请尝试导出文件")
+		if C.texletCopy(unsafe.Pointer(unsafe.SliceData(data)), C.size_t(len(data)), uti, board) == 0 {
+			return errors.New("无法复制预览，请尝试导出文件")
 		}
 		return nil
 	})
@@ -41,10 +39,12 @@ func texletDragEnded(token C.uintptr_t, success C.int) {
 	}
 }
 
-func dragPDF(win *application.WebviewWindow, data []byte, completed func()) error {
+func (format exportFormat) drag(win *application.WebviewWindow, data []byte, completed func()) error {
 	return application.InvokeSyncWithError(func() error {
+		uti := C.CString(format.UTI)
+		defer C.free(unsafe.Pointer(uti))
 		handle := cgo.NewHandle(completed)
-		if C.texletDragPDF(win.NativeWindow(), unsafe.Pointer(unsafe.SliceData(data)), C.size_t(len(data)), C.uintptr_t(handle)) == 0 {
+		if C.texletDrag(win.NativeWindow(), unsafe.Pointer(unsafe.SliceData(data)), C.size_t(len(data)), uti, C.uintptr_t(handle)) == 0 {
 			handle.Delete()
 			return errors.New("未能开始拖出，请按住鼠标重试或使用复制")
 		}

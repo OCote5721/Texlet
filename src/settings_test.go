@@ -55,10 +55,24 @@ func TestSettings(t *testing.T) {
 func TestExportPreferences(t *testing.T) {
 	dir := t.TempDir()
 	want := defaults()
-	if want.ExportFormat != "pdf-outlined" || want.ExportScale != 100 || !want.EmbedSource || want.IncludeBackground {
+	if want.ExportFormat != "pdf-outlined" || want.ExportScale != 100 || want.PNGDPI != 300 || !want.EmbedSource || want.IncludeBackground {
 		t.Fatal(want)
 	}
 	want.ExportFormat = "png"
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"exportFormat":"png","exportScale":150}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if old, err := readSettings(dir); err != nil || old.PNGDPI != 300 || old.ExportScale != 150 || old.ExportFormat != "png" {
+		t.Fatal(old, err)
+	}
+	for _, dpi := range []int{71, 1201} {
+		bad := want
+		bad.PNGDPI = dpi
+		if writeSettings(dir, bad) == nil {
+			t.Fatalf("accepted invalid dpi %d", dpi)
+		}
+	}
+	want.PNGDPI = 600
 	want.ExportScale = 250
 	want.IncludeBackground = true
 	want.EmbedSource = false

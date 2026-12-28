@@ -6,25 +6,24 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"texlet.local/app/internal/formulaid"
 	"texlet.local/app/internal/latexit"
 )
 
-var errChoosePDF = errors.New("请选择一个本地 PDF 文件")
-var errNoClipboard = errors.New("剪贴板中没有公式 PDF，请尝试打开文件")
+var errChooseFormula = errors.New("请选择一个本地 PDF 或 PNG 文件")
+var errNoClipboard = errors.New("剪贴板中没有公式 PDF 或 PNG，请尝试打开文件")
 
 func readFormulaFile(name string) ([]byte, error) {
-	if !strings.EqualFold(filepath.Ext(name), ".pdf") {
-		return nil, errChoosePDF
+	if !supportedExtension(filepath.Ext(name)) {
+		return nil, errChooseFormula
 	}
 	info, err := os.Stat(name)
 	if err != nil || !info.Mode().IsRegular() {
-		return nil, errChoosePDF
+		return nil, errChooseFormula
 	}
-	if info.Size() > latexit.MaxPDF {
+	if info.Size() > latexit.MaxFile {
 		return nil, latexit.ErrLimit
 	}
 	file, err := os.Open(name)
@@ -32,8 +31,8 @@ func readFormulaFile(name string) ([]byte, error) {
 		return nil, errors.New("无法打开公式文件，请检查读取权限")
 	}
 	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, latexit.MaxPDF+1))
-	if len(data) > latexit.MaxPDF {
+	data, err := io.ReadAll(io.LimitReader(file, latexit.MaxFile+1))
+	if len(data) > latexit.MaxFile {
 		return nil, latexit.ErrLimit
 	}
 	if err != nil {
@@ -44,18 +43,18 @@ func readFormulaFile(name string) ([]byte, error) {
 
 // Only the system file chooser or native drag destination can supply paths.
 // JS can request an explicit paste, but cannot read arbitrary files.
-func (s *DesktopService) ImportPDF(ctx context.Context, clipboard bool) error {
+func (s *DesktopService) ImportFormula(ctx context.Context, clipboard bool) error {
 	win := caller(ctx)
 	if !s.editors.contains(win) {
-		return errChoosePDF
+		return errChooseFormula
 	}
 	var data []byte
 	var err error
 	if clipboard {
-		data, err = pastePDF()
+		data, err = pasteFormula()
 	} else {
-		path, e := s.app.Dialog.OpenFile().AttachToWindow(win).SetTitle("打开公式 PDF").SetMessage("恢复到当前窗口，可撤销，不自动编译").
-			CanChooseFiles(true).CanChooseDirectories(false).AddFilter("PDF", "*.pdf").PromptForSingleSelection()
+		path, e := s.app.Dialog.OpenFile().AttachToWindow(win).SetTitle("打开公式").SetMessage("恢复到当前窗口，可撤销，不自动编译").
+			CanChooseFiles(true).CanChooseDirectories(false).AddFilter("PDF、PNG", "*.pdf;*.png").PromptForSingleSelection()
 		if e != nil || path == "" {
 			return e
 		}
@@ -64,12 +63,12 @@ func (s *DesktopService) ImportPDF(ctx context.Context, clipboard bool) error {
 	if err != nil {
 		return err
 	}
-	return s.openPDF(ctx, win, data)
+	return s.openFormula(ctx, win, data)
 }
 
 var importSlots = make(chan struct{}, 2)
 
-func (s *DesktopService) openPDF(ctx context.Context, win *application.WebviewWindow, data []byte) error {
+func (s *DesktopService) openFormula(ctx context.Context, win *application.WebviewWindow, data []byte) error {
 	select {
 	case importSlots <- struct{}{}:
 		defer func() { <-importSlots }()
@@ -90,12 +89,12 @@ func (s *DesktopService) openPDF(ctx context.Context, win *application.WebviewWi
 	return ctx.Err()
 }
 
-func (s *DesktopService) droppedPDF(win *application.WebviewWindow, data []byte, name string, err error) {
+func (s *DesktopService) droppedFormula(win *application.WebviewWindow, data []byte, name string, err error) {
 	if err == nil && name != "" {
 		data, err = readFormulaFile(name)
 	}
 	if err == nil {
-		err = s.openPDF(context.Background(), win, data)
+		err = s.openFormula(context.Background(), win, data)
 	}
 	if err != nil && s.editors.contains(win) {
 		win.DispatchWailsEvent(&application.CustomEvent{Name: "workspace:import-error", Data: err.Error()})

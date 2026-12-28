@@ -39,6 +39,7 @@ type Settings struct {
 	DefaultSize          float64     `json:"defaultSize"`
 	DefaultColor         string      `json:"defaultColor"`
 	ExportFormat         string      `json:"exportFormat"`
+	PNGDPI               int         `json:"pngDpi"`
 	ExportScale          int         `json:"exportScale"`
 	IncludeBackground    bool        `json:"includeBackground"`
 	EmbedSource          bool        `json:"embedSource"`
@@ -70,7 +71,7 @@ func defaults() Settings {
 		HistoryMode: "smart",
 		Preambles:   []Preamble{{Name: "默认", Source: defaultPreamble}},
 		DefaultMode: "Display", DefaultSize: 20, DefaultColor: "#000000",
-		ExportFormat: "pdf-outlined", ExportScale: 100, EmbedSource: true,
+		ExportFormat: "pdf-outlined", ExportScale: 100, PNGDPI: 300, EmbedSource: true,
 		EditorFont: "JetBrains Mono NL", EditorSize: 12, SyntaxHighlight: true, AutoComplete: true,
 		EditorAppearance: "auto", HighlightLight: "texlet", HighlightDark: "texlet",
 		PairBrackets: true, LineWrapping: true, TabSpaces: true, TabWidth: 2,
@@ -127,7 +128,7 @@ func (v Settings) valid() bool {
 		return false
 	}
 	return (v.Theme == "light" || v.Theme == "system" || v.Theme == "dark") &&
-		(v.ExportFormat == "pdf-outlined" || v.ExportFormat == "pdf" || v.ExportFormat == "png") &&
+		formats[v.ExportFormat].Value != "" && v.PNGDPI >= 72 && v.PNGDPI <= 1200 &&
 		v.ExportScale >= 1 && v.ExportScale <= 1000
 }
 

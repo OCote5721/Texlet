@@ -1,0 +1,5 @@
+[
+  {"value":"pdf-outlined","label":"PDF（轮廓字体）","extension":".pdf","name":"PDF","uti":"com.adobe.pdf"},
+  {"value":"pdf","label":"PDF","extension":".pdf","name":"PDF","uti":"com.adobe.pdf"},
+  {"value":"png","label":"PNG","extension":".png","name":"PNG","uti":"public.png"}
+]
