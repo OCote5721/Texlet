@@ -22,6 +22,21 @@ test('Auto uses LaTeXiT 2.16.6 raw-body precedence, including comments and escap
   }
 })
 
+test('Display and Align keep one syntax scope while Auto changes the compilation mode', () => {
+  const formula = useFormula({ ...defaults, defaultMode: 'Auto' }, false)
+  for (const [body, mode] of [['E=mc^2', 'Display'], ['E&=mc^2', 'Align'], ['E=mc^2\\\\', 'Align'], ['E=mc^2', 'Display']]) {
+    formula.body.value = body
+    assert.equal(formula.syntax.value, 'block')
+    assert.equal(formula.draft.value.mode, mode)
+    assert.equal(formula.draft.value.body, body)
+  }
+  for (const [mode, scope] of [['Display', 'block'], ['Align', 'block'], ['Inline', 'inline'], ['Text', 'text']]) {
+    formula.requested.value = mode
+    assert.equal(formula.syntax.value, scope)
+    assert.equal(formula.draft.value.mode, mode)
+  }
+})
+
 test('defaults seed new windows without changing existing drafts', () => {
   const prefs = { ...defaults }
   const first = useFormula(prefs, true)

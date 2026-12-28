@@ -203,6 +203,8 @@ onUnmounted(() => {
                 <SelectMenu :model-value="settings.editorAppearance" :options="editorModes" aria-label="编辑器外观"
                   :disabled="saving" @update:model-value="$emit('save',{...settings,editorAppearance:$event})"/>
               </div>
+              <ToggleRow label="自动换行" :fluent="fluent" :model-value="settings.lineWrapping"
+                :disabled="saving" @update:model-value="$emit('save',{...settings,lineWrapping:$event})"/>
               <ToggleRow label="突出显示当前行" :fluent="fluent" :model-value="settings.activeLine"
                 :disabled="saving" @update:model-value="$emit('save',{...settings,activeLine:$event})"/>
             </div>

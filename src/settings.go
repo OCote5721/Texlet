@@ -51,6 +51,7 @@ type Settings struct {
 	HighlightDark        string      `json:"highlightDark"`
 	PairBrackets         bool        `json:"pairBrackets"`
 	ActiveLine           bool        `json:"activeLine"`
+	LineWrapping         bool        `json:"lineWrapping"`
 	AutoComplete         bool        `json:"autoComplete"`
 	SyntaxHighlight      bool        `json:"syntaxHighlight"`
 	TabSpaces            bool        `json:"tabSpaces"`
@@ -68,7 +69,7 @@ func defaults() Settings {
 		ExportFormat: "pdf-outlined", ExportScale: 100, EmbedSource: true,
 		EditorFont: "JetBrains Mono NL", EditorSize: 12, SyntaxHighlight: true, AutoComplete: true,
 		EditorAppearance: "auto", HighlightLight: "texlet", HighlightDark: "texlet",
-		PairBrackets: true, TabSpaces: true, TabWidth: 2,
+		PairBrackets: true, LineWrapping: true, TabSpaces: true, TabWidth: 2,
 		Theme: "system", HideOnClose: product.Tray,
 	}
 }

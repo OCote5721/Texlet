@@ -12,7 +12,7 @@ import FormulaControls from '../components/FormulaControls.vue'
 const platform = inject<Ref<string>>('platform')!
 const props = defineProps<{ settings: Settings; sample: boolean; seed: CompileRequest | null }>()
 const formula = useFormula(props.settings, props.sample, props.seed)
-const { body, preamble, requested, mode, size, color, draft } = formula
+const { body, preamble, requested, mode, syntax, size, color, draft } = formula
 const preview = ref<InstanceType<typeof FormulaPreview>>()
 const editor = ref<InstanceType<typeof SourceEditor>>()
 
@@ -109,7 +109,7 @@ onUnmounted(() => {
       :style="{ '--min-editor': Math.max(94, Math.ceil(settings.editorSize * 4 / 3) + 70) + 'px' }">
       <FormulaPreview @duplicate="duplicate" :settings="settings" ref="preview" :imported="imported" :result="result" :stale="stale" :mac="platform==='darwin'" :failure="failure"
         @locate="(section, line) => editor?.locate(section, line)" />
-      <SourceEditor :settings="settings" ref="editor" :syntax="mode === 'Text' ? 'text' : mode === 'Align' ? 'block' : 'inline'" v-model:source="body" v-model:preamble="preamble" />
+      <SourceEditor :settings="settings" ref="editor" :syntax="syntax" v-model:source="body" v-model:preamble="preamble" />
     </div>
     <ModeSelector v-model="requested" :applied="mode" />
     <FormulaControls v-model:size="size" v-model:color="color" :busy="busy" :cancelling="cancelling"

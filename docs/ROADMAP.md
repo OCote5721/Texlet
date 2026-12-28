@@ -1,6 +1,6 @@
 # 开发路线图
 
-当前验收包为 0.1.0 DEV · Build 16。普通和轮廓字体 PDF 支持源码嵌入与回读，已验证 LaTeXiT 2.16.6 组件互读。用户反馈 Mac 端 PowerPoint 往返能保留公式信息，具体 Office 版本与不同路径仍需分开记录。日常试用目标是在 Mac 上从保存并重开的 PowerPoint 中取回公式，修改后再放回原页。
+当前验收包为 0.1.0 DEV · Build 17。普通和轮廓字体 PDF 支持源码嵌入与回读，已验证 LaTeXiT 2.16.6 组件互读。用户反馈 Mac 端 PowerPoint 往返能保留公式信息，具体 Office 版本与不同路径仍需分开记录。日常试用目标是在 Mac 上从保存并重开的 PowerPoint 中取回公式，修改后再放回原页。
 
 下文按依赖安排工作，阶段号与 Build 号独立，不预设发布日期。各项取舍见 [LaTeXiT 功能对照](FEATURE_PARITY.md)，文件、剪贴板与拖放的测试记录按[兼容性研究](COMPATIBILITY.md)分别维护。
 
@@ -78,7 +78,9 @@ Build 14 增加 LaTeX 命令补全和参数跳转。macOS 预览菜单使用发�
 
 Build 15 增加按窗口切换自动补全、明暗语法配色、括号配对、当前行高亮与多光标，修复嵌套命令的参数跳转。macOS 设置分类整组居中。隔离实例验证了独立开关、手动补全、嵌套分式编译、选区包裹、多光标输入、全局开关同步、设置布局、浅色 GitHub 和深色 One Dark Pro 配色。
 
-Build 16 细分六套配色的语法类别，校准深色 One Dark Pro。macOS ARM64 隔离实例验证正文、导言区、Display 与 Align 模式切换和分式手动编译。[样例与比对范围](UI_STYLE.md)按语法前景色记录。
+Build 16 细分六套配色的语法类别，校准深色 One Dark Pro。macOS ARM64 隔离实例验证正文、导言区、Display 与 Align 模式切换和分式手动编译。
+
+Build 17 默认开启正文、导言区和模板的自动换行，可在「设置 → 编辑」关闭。Display 与 Align 共用块级数学高亮，编译模式保持独立。macOS ARM64 隔离实例验证正文折行与开关、Auto 切换、Inline 配色及手动编译。[样例与比对范围](UI_STYLE.md)按语法前景色记录。
 
 下一步优先评估 Step 4.5 的 PNG 和 PowerPoint 往返。正文模板与 Auto 和手动模式的关系留待后续评估。公式库、更多引擎、系统服务与脚本按实际需求单独评估。扩展设置时保持工作台按钮数量稳定。
 

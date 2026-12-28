@@ -1,4 +1,5 @@
 import { computed, ref, watch } from 'vue'
+import type { SyntaxMode } from './texLanguage'
 import type { useCompilation } from './useCompilation'
 import type { CompileRequest, Settings } from './bridge'
 
@@ -33,10 +34,12 @@ export function useFormula(initial: Initial, sample: boolean, seed?: CompileRequ
   const size = ref(seed?.size ?? initial.defaultSize)
   const color = ref(seed?.color ?? initial.defaultColor)
   const mode = computed(() => requested.value === 'Auto' ? detectMode(body.value) : requested.value)
+  // Display and Align share a block scope so Auto can switch without recoloring the editor.
+  const syntax = computed<SyntaxMode>(() => mode.value === 'Text' ? 'text' : mode.value === 'Inline' ? 'inline' : 'block')
   const draft = computed(() => ({
     body: body.value, preamble: preamble.value, mode: mode.value, size: size.value, color: color.value,
   }))
-  return { formulaID, body, preamble, requested, mode, size, color, draft }
+  return { formulaID, body, preamble, requested, mode, syntax, size, color, draft }
 }
 
 // Text edits live in CodeMirror. Each import is a boundary between complete

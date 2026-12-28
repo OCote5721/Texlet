@@ -50,7 +50,7 @@ watch(() => props.syntax, () => {
   view?.dispatch({ effects: changeLanguage(props.syntax) })
 })
 watch([() => props.settings.syntaxHighlight, () => props.settings.pairBrackets, () => props.settings.activeLine,
-  () => props.settings.tabSpaces, () => props.settings.tabWidth],
+  () => props.settings.lineWrapping, () => props.settings.tabSpaces, () => props.settings.tabWidth],
   () => view?.dispatch({ effects: changeEditing(props.settings) }))
 watch([() => props.settings.editorFont, () => props.settings.editorSize],
   () => view?.requestMeasure(), { flush: 'post' })

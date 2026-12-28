@@ -6,7 +6,7 @@ import { bracketMatching, indentUnit } from '@codemirror/language'
 import type { Settings } from './bridge'
 import { texColors, parser, type SyntaxMode } from './texLanguage.ts'
 
-type Options = Pick<Settings, 'syntaxHighlight' | 'tabWidth' | 'tabSpaces' | 'pairBrackets' | 'activeLine'>
+type Options = Pick<Settings, 'syntaxHighlight' | 'tabWidth' | 'tabSpaces' | 'pairBrackets' | 'activeLine' | 'lineWrapping'>
 const editing = new Compartment()
 
 export const insertIndent: StateCommand = target => {
@@ -60,6 +60,7 @@ const bracketEditing = [
 function editingOptions(options: Options) {
   return [
     options.syntaxHighlight ? texColors : [],
+    options.lineWrapping ? EditorView.lineWrapping : [],
     options.activeLine ? highlightActiveLine() : [],
     options.pairBrackets ? bracketEditing : [],
     EditorState.tabSize.of(options.tabWidth),
@@ -78,7 +79,7 @@ export function changeLanguage(mode: SyntaxMode = 'text') {
 }
 
 export function texState(doc: string, mode: SyntaxMode = 'text', extra: Extension = [],
-  options: Options = { syntaxHighlight: true, pairBrackets: true, activeLine: false, tabWidth: 2, tabSpaces: true }) {
+  options: Options = { syntaxHighlight: true, pairBrackets: true, activeLine: false, lineWrapping: true, tabWidth: 2, tabSpaces: true }) {
   return EditorState.create({
     doc,
     extensions: [

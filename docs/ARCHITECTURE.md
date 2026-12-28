@@ -41,7 +41,7 @@ App.vue 保留当前窗口的临时补全选择。macOS 通过 workspace:complet
 
 ## 工作台模式识别（Step 3.4）
 
-`useFormula.ts` 将用户选择和实际模式分开。编辑器在本地同步判断正文，提交编译时只把具体模式写入快照。无需在每次按键时调用 Go 服务。关闭 Auto 时固定当前推断结果，点击具体模式可直接退出 Auto。代码高亮与编译请求共用同一实际模式。Display 与 Inline 在 `internal/tex/document.go` 中均用 `$…$` 包裹，因此使用相同的行内数学分词。Align 对应 `align*` 的块级数学分词，Text 和导言区从文本状态开始。CodeMirror 在编辑时保存行间的定界符与环境状态，不执行宏或读取宏包。新窗口的 `defaultMode` 可为 Auto 或具体模式，`defaultSize` 与工作台同为半点步长，`defaultColor` 为 `#RRGGBB`。
+`useFormula.ts` 将用户选择和实际模式分开。编辑器在本地同步判断正文，提交编译时只把具体模式写入快照。无需在每次按键时调用 Go 服务。关闭 Auto 时固定当前推断结果，点击具体模式可直接退出 Auto。`syntax` 按排版语义选择分词方式。Display 和 Align 共用块级数学分词，Auto 在两者之间切换时保留高亮上下文。Inline 使用行内数学分词，Text 和导言区从文本状态开始。编译快照仍区分四种具体模式。自动换行由 CodeMirror 的 `EditorView.lineWrapping` 控制，保留原始源码和错误定位行号。CodeMirror 在编辑时保存行间的定界符与环境状态，不执行宏或读取宏包。新窗口的 `defaultMode` 可为 Auto 或具体模式，`defaultSize` 与工作台同为半点步长，`defaultColor` 为 `#RRGGBB`。
 
 按 LaTeXiT 2.16.6 `MyDocument.m` 1320–1374、2382–2406 的顺序检查原始正文。成对美元符号内含非空内容、`\[...\]` 或同名成对环境优先选 Text，然后由 `&` 或 `\\` 选 Align，其余为 Display。环境名用扫描匹配，避免未闭合输入带来的正则回溯。此规则不解析注释、转义或环境是否必须在数学模式下运行。Inline 仅手选。
 

@@ -3,19 +3,20 @@ import test from 'node:test'
 import { undo, redo, toggleLineComment } from '@codemirror/commands'
 import { syntaxTree } from '@codemirror/language'
 import { EditorSelection } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
 import { editorColors, palettes } from '../src/editorColors.ts'
 import { bracketInput, removePair, texState, changeLanguage, changeEditing, insertIndent } from '../src/texEditor.ts'
 
-function pane(doc, math = false) {
-  const target = { state: texState(doc, math ? 'inline' : 'text') }
+function pane(doc, mode = 'text') {
+  const target = { state: texState(doc, mode) }
   target.dispatch = transaction => { target.state = transaction.state }
   return target
 }
 
 test('language changes preserve selection and isolated undo history', () => {
-  const body = pane('E=mc^2', true)
+  const body = pane('E=mc^2', 'inline')
   const preamble = pane(String.raw`\usepackage{amsmath}`)
-  const other = pane('', true)
+  const other = pane('', 'inline')
   body.dispatch(body.state.update({changes:{from: 0, to: 6, insert: 'x+y'}, selection: {anchor: 2}}))
   body.dispatch(body.state.update({effects: changeLanguage('text')}))
   assert.equal(body.state.selection.main.head, 2)
@@ -31,7 +32,7 @@ test('language changes preserve selection and isolated undo history', () => {
 test('LaTeX commands, comments and independent line numbers', () => {
   for (const math of [false, true]) {
     const doc = '\\frac{1}{2}\n% 中文注释'
-    const editor = pane(doc, math)
+    const editor = pane(doc, math ? 'inline' : 'text')
     assert.equal(editor.state.doc.lineAt(0).number, 1)
     assert.equal(editor.state.doc.lines, 2)
     const tree = syntaxTree(editor.state)
@@ -41,6 +42,28 @@ test('LaTeX commands, comments and independent line numbers', () => {
     assert.ok(editor.state.doc.line(1).text.startsWith('%'))
     assert.ok(undo(editor))
     assert.equal(editor.state.doc.toString(), doc)
+  }
+})
+
+test('soft wrapping defaults on and toggles without editing logical lines, selection or undo', () => {
+  const source = 'x_{123}+'.repeat(60) + 'y\n% note'
+  const wraps = state => state.facet(EditorView.contentAttributes).some(attrs => attrs.class === 'cm-lineWrapping')
+  for (const mode of ['text', 'block', 'inline']) {
+    const editor = pane(source, mode)
+    assert.ok(wraps(editor.state))
+    editor.dispatch(editor.state.update({changes: {from: 0, insert: 'z+'}, selection: {anchor: 120, head: 140}}))
+    for (const lineWrapping of [false, true]) {
+      const options = {lineWrapping, syntaxHighlight: true, pairBrackets: true, activeLine: false, tabSpaces: true, tabWidth: 2}
+      editor.dispatch(editor.state.update({effects: changeEditing(options)}))
+      assert.equal(wraps(editor.state), lineWrapping)
+      assert.equal(editor.state.doc.toString(), 'z+' + source)
+      assert.equal(editor.state.doc.lines, 2)
+      assert.equal(editor.state.doc.line(2).text, '% note')
+      assert.equal(editor.state.selection.main.anchor, 120)
+      assert.equal(editor.state.selection.main.head, 140)
+    }
+    assert.ok(undo(editor))
+    assert.equal(editor.state.doc.toString(), source)
   }
 })
 

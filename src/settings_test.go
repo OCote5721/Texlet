@@ -170,7 +170,7 @@ func TestWorkspacePreferences(t *testing.T) {
 	}
 	v, err := readSettings(dir)
 	if err != nil || v.PreviewFit || v.CustomPaper || v.PreviewContrast || v.PreviewPaper != "" || v.CompactEditor ||
-		v.EditorAppearance != "auto" || v.HighlightLight != "texlet" || v.HighlightDark != "texlet" || !v.PairBrackets || v.ActiveLine ||
+		v.EditorAppearance != "auto" || v.HighlightLight != "texlet" || v.HighlightDark != "texlet" || !v.PairBrackets || v.ActiveLine || !v.LineWrapping ||
 		v.EditorFont != "JetBrains Mono NL" || v.EditorSize != 12 || !v.SyntaxHighlight || !v.AutoComplete || !v.TabSpaces || v.TabWidth != 2 ||
 		v.Margins.Top != 0 || v.Margins.Bottom != 0 || v.Margins.Left != 0 || v.Margins.Right != 0 ||
 		v.Preambles[0].Source != "" || v.Theme != "dark" || v.DefaultMode != "Inline" || v.ExportScale != 125 || v.EmbedSource {
@@ -189,7 +189,7 @@ func TestWorkspacePreferences(t *testing.T) {
 	}
 	v.CustomPaper = true
 	v.EditorAppearance, v.HighlightLight, v.HighlightDark = "dark", "github", "one"
-	v.PairBrackets, v.ActiveLine = false, true
+	v.PairBrackets, v.ActiveLine, v.LineWrapping = false, true, false
 	v.AutoComplete = false
 	v.EditorFont, v.EditorSize, v.SyntaxHighlight, v.TabSpaces, v.TabWidth = "monospace", 18, false, false, 4
 	if after, _ := v.exportKey(); after != before {
