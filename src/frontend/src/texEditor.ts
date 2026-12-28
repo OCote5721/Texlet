@@ -2,20 +2,9 @@ import { deleteBracketPair, insertBracket } from '@codemirror/autocomplete'
 import { Compartment, Facet, EditorSelection, EditorState, type Extension, type StateCommand } from '@codemirror/state'
 import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, isolateHistory, indentMore, indentLess, insertTab } from '@codemirror/commands'
-import { bracketMatching, HighlightStyle, StreamLanguage, syntaxHighlighting, indentUnit } from '@codemirror/language'
-import { stex, stexMath } from '@codemirror/legacy-modes/mode/stex'
+import { bracketMatching, indentUnit } from '@codemirror/language'
 import type { Settings } from './bridge'
-import { tags } from '@lezer/highlight'
-
-const texLanguage = StreamLanguage.define(stex)
-const mathLanguage = StreamLanguage.define(stexMath)
-const texColors = syntaxHighlighting(HighlightStyle.define([
-  { tag: [tags.tagName, tags.keyword], color: 'var(--tex-command)' },
-  { tag: [tags.number, tags.atom], color: 'var(--tex-number)' },
-  { tag: tags.comment, color: 'var(--tex-comment)', fontStyle: 'italic' },
-  { tag: tags.bracket, color: 'var(--tex-bracket)' },
-  { tag: tags.variableName, color: 'var(--tex-variable)' },
-]))
+import { texColors, parser, type SyntaxMode } from './texLanguage.ts'
 
 type Options = Pick<Settings, 'syntaxHighlight' | 'tabWidth' | 'tabSpaces' | 'pairBrackets' | 'activeLine'>
 const editing = new Compartment()
@@ -83,13 +72,12 @@ export function changeEditing(options: Options) {
 }
 
 const language = new Compartment()
-const parser = (math: boolean) => math ? mathLanguage : texLanguage
 
-export function changeLanguage(math: boolean) {
-  return language.reconfigure(parser(math))
+export function changeLanguage(mode: SyntaxMode = 'text') {
+  return language.reconfigure(parser(mode))
 }
 
-export function texState(doc: string, math: boolean, extra: Extension = [],
+export function texState(doc: string, mode: SyntaxMode = 'text', extra: Extension = [],
   options: Options = { syntaxHighlight: true, pairBrackets: true, activeLine: false, tabWidth: 2, tabSpaces: true }) {
   return EditorState.create({
     doc,
@@ -97,7 +85,7 @@ export function texState(doc: string, math: boolean, extra: Extension = [],
       lineNumbers(), history(), bracketMatching(), drawSelection(),
       EditorState.allowMultipleSelections.of(true),
       EditorView.clickAddsSelectionRange.of(event => event.altKey),
-      language.of(parser(math)), editing.of(editingOptions(options)),
+      language.of(parser(mode)), editing.of(editingOptions(options)),
       keymap.of([{ key: 'Tab', run: insertIndent, shift: indentLess }]),
       keymap.of([...historyKeymap, ...defaultKeymap]),
       extra,

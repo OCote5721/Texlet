@@ -6,10 +6,11 @@ import { undo, undoDepth } from '@codemirror/commands'
 import { EditorView } from '@codemirror/view'
 import { editorColors } from '../editorColors'
 import { commandCompletion } from '../completions'
+import type { SyntaxMode } from '../texLanguage'
 import type { Settings } from '../bridge'
 import { changeEditing, changeLanguage, texState, replacePreamble } from '../texEditor'
 
-const props = defineProps<{ label: string; settings: Settings; autofocus?: boolean; math?: boolean; preamble?: string }>()
+const props = defineProps<{ label: string; settings: Settings; autofocus?: boolean; syntax?: SyntaxMode; preamble?: string }>()
 const value = defineModel<string>({ required: true })
 const host = ref<HTMLElement>()
 let view: EditorView | undefined
@@ -24,7 +25,7 @@ onBeforeUnmount(() => systemTheme.removeEventListener('change', systemChanged))
 const hints = new Compartment()
 const completion = () => commandCompletion(props.settings.autoComplete, () => props.preamble ?? value.value)
 function state() {
-  return texState(value.value, !!props.math, [
+  return texState(value.value, props.syntax, [
     hints.of(completion()),
     EditorView.contentAttributes.of({
       'aria-label': props.label, 'aria-multiline': 'true', spellcheck: 'false',
@@ -45,8 +46,8 @@ watch(() => props.settings.autoComplete, enabled => {
   if (!enabled) closeCompletion(view)
   view.dispatch({ effects: hints.reconfigure(completion()) })
 })
-watch(() => props.math, () => {
-  view?.dispatch({ effects: changeLanguage(!!props.math) })
+watch(() => props.syntax, () => {
+  view?.dispatch({ effects: changeLanguage(props.syntax) })
 })
 watch([() => props.settings.syntaxHighlight, () => props.settings.pairBrackets, () => props.settings.activeLine,
   () => props.settings.tabSpaces, () => props.settings.tabWidth],
@@ -67,7 +68,7 @@ function restore(saved?: EditorState, focus = false) {
   if (!view) return
   // The view preferences may have changed while this snapshot was in the undo stack.
   view.setState(saved ? saved.update({
-    effects: [hints.reconfigure(completion()), changeEditing(props.settings), changeLanguage(!!props.math)],
+    effects: [hints.reconfigure(completion()), changeEditing(props.settings), changeLanguage(props.syntax)],
   }).state : state())
   if (focus) view.focus()
 }

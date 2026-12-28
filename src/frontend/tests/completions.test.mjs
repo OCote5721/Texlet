@@ -7,7 +7,7 @@ import { texState } from '../src/texEditor.ts'
 
 const source = completionSource(() => '')
 function complete(doc, { explicit = false, cursor = doc.length, get = source } = {}) {
-  const editor = { state: texState(doc, true, commandCompletion(true, () => '')) }
+  const editor = { state: texState(doc, 'inline', commandCompletion(true, () => '')) }
   editor.dispatch = tr => { editor.state = tr.state }
   editor.dispatch(editor.state.update({ selection: { anchor: cursor } }))
   const result = get(new CompletionContext(editor.state, cursor, explicit))

@@ -109,7 +109,7 @@ onUnmounted(() => {
       :style="{ '--min-editor': Math.max(94, Math.ceil(settings.editorSize * 4 / 3) + 70) + 'px' }">
       <FormulaPreview @duplicate="duplicate" :settings="settings" ref="preview" :imported="imported" :result="result" :stale="stale" :mac="platform==='darwin'" :failure="failure"
         @locate="(section, line) => editor?.locate(section, line)" />
-      <SourceEditor :settings="settings" ref="editor" :math="mode !== 'Text'" v-model:source="body" v-model:preamble="preamble" />
+      <SourceEditor :settings="settings" ref="editor" :syntax="mode === 'Text' ? 'text' : mode === 'Align' ? 'block' : 'inline'" v-model:source="body" v-model:preamble="preamble" />
     </div>
     <ModeSelector v-model="requested" :applied="mode" />
     <FormulaControls v-model:size="size" v-model:color="color" :busy="busy" :cancelling="cancelling"

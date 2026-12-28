@@ -4,7 +4,8 @@
 
 ## 公式编辑
 
-- TextPane.vue 接收 v-model 字符串、settings、label、autofocus 和 math 属性。texEditor.ts 定义 CodeMirror 6 的语法、历史和快捷键。切换数学模式只替换语言配置，不重建编辑状态。
+- TextPane.vue 接收 v-model 字符串、settings、label、autofocus 和 syntax 属性。texEditor.ts 配置 CodeMirror 6 的语法、历史和快捷键。切换数学模式只替换语言配置，不重建编辑状态。
+- texLanguage.ts 定义文本、行内数学和块级数学的 StreamLanguage 分词器。texCommands.ts 为补全和高亮提供相同的运算符、符号与环境名称。texLanguage.test.mjs 检查高亮输出和模式切换。
 - editorColors.ts 按应用、系统和编辑器外观选择有效配色。TextPane.vue 通过局部 CSS 变量分别控制编辑区和语法配色，主题更改不会替换文档。
 - completions.ts 使用 CodeMirror 的补全源，并用 StateField 保存嵌套命令的参数范围。用户完成内层参数后回到外层，TextPane.vue 通过 Compartment 切换自动提示。只从当前导言区读取常见单行 `\newcommand`、`\renewcommand`、`\providecommand` 和 `\DeclareMathOperator` 声明，按必选参数数目补齐花括号。不展开宏，不运行 TeX。
 - SourceEditor.vue 使用 v-show 折叠导言区。正文和导言区独立维护光标、滚动和撤销历史。

@@ -7,7 +7,7 @@ import { editorColors, palettes } from '../src/editorColors.ts'
 import { bracketInput, removePair, texState, changeLanguage, changeEditing, insertIndent } from '../src/texEditor.ts'
 
 function pane(doc, math = false) {
-  const target = { state: texState(doc, math) }
+  const target = { state: texState(doc, math ? 'inline' : 'text') }
   target.dispatch = transaction => { target.state = transaction.state }
   return target
 }
@@ -17,7 +17,7 @@ test('language changes preserve selection and isolated undo history', () => {
   const preamble = pane(String.raw`\usepackage{amsmath}`)
   const other = pane('', true)
   body.dispatch(body.state.update({changes:{from: 0, to: 6, insert: 'x+y'}, selection: {anchor: 2}}))
-  body.dispatch(body.state.update({effects: changeLanguage(false)}))
+  body.dispatch(body.state.update({effects: changeLanguage('text')}))
   assert.equal(body.state.selection.main.head, 2)
   assert.ok(undo(body))
   assert.equal(body.state.doc.toString(), 'E=mc^2')
@@ -35,7 +35,7 @@ test('LaTeX commands, comments and independent line numbers', () => {
     assert.equal(editor.state.doc.lineAt(0).number, 1)
     assert.equal(editor.state.doc.lines, 2)
     const tree = syntaxTree(editor.state)
-    assert.match(tree.toString(), /tag/)
+    assert.match(tree.toString(), math ? /escape,tagName/ : /macroName/)
     assert.match(tree.toString(), /comment/)
     assert.ok(toggleLineComment(editor))
     assert.ok(editor.state.doc.line(1).text.startsWith('%'))

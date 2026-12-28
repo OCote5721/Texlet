@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, inject, type Ref, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import type { SyntaxMode } from '../texLanguage'
 import { DesktopService, type Settings } from '../bridge'
 import { matchingPreamble } from '../preambles'
 import ActionMenu from './ActionMenu.vue'
 import TextPane from './TextPane.vue'
 
-const props = defineProps<{ math: boolean; settings: Settings }>()
+const props = defineProps<{ syntax: SyntaxMode; settings: Settings }>()
 const source = defineModel<string>('source',{required:true})
 const preamble = defineModel<string>('preamble',{required:true})
 const panel = ref<HTMLElement>()
@@ -147,7 +148,7 @@ defineExpose({ toggle, locate, snapshot, restore, undoEdit })
       @pointercancel="finish" @lostpointercapture="finish" @dblclick="toggle"
       @keydown.enter.prevent="toggle" @keydown.space.prevent="toggle"
       @keydown.down.prevent="resize(displayed+24)" @keydown.up.prevent="resize(displayed-24)" />
-    <TextPane :settings="settings" ref="body" :preamble="preamble" v-model="source" class="body" label="公式正文" :math="math" autofocus />
+    <TextPane :settings="settings" ref="body" :preamble="preamble" v-model="source" class="body" label="公式正文" :syntax="syntax" autofocus />
   </section>
 </template>
 
