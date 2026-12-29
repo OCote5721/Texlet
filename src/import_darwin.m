@@ -1,4 +1,5 @@
 #import <Cocoa/Cocoa.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 extern void texletReleaseDrop(uintptr_t);
 extern void texletDropped(uintptr_t, void *, int, char *, int);
@@ -85,4 +86,26 @@ void texletRegisterDrop(void *ptr, uintptr_t handle, int limit) {
     [view registerForDraggedTypes:@[NSPasteboardTypePDF, NSPasteboardTypePNG, @"public.jpeg", NSPasteboardTypeTIFF, @"public.svg-image", @"com.adobe.encapsulated-postscript", NSPasteboardTypeHTML, NSPasteboardTypeFileURL]];
     [content addSubview:view positioned:NSWindowAbove relativeTo:nil];
     [view release];
+}
+
+extern void texletFormulaChosen(uintptr_t token, char *path);
+
+void texletOpenFormula(void *window, const char *extensions, uintptr_t token) {
+    NSOpenPanel *panel = [NSOpenPanel openPanel];
+    panel.title = @"打开公式";
+    panel.message = @"恢复到当前窗口，可撤销，不自动编译";
+    panel.canChooseFiles = YES;
+    panel.canChooseDirectories = NO;
+    panel.treatsFilePackagesAsDirectories = NO;
+    panel.allowsMultipleSelection = NO;
+    NSMutableOrderedSet<UTType *> *types = [NSMutableOrderedSet orderedSet];
+    for (NSString *ext in [[NSString stringWithUTF8String:extensions] componentsSeparatedByString:@";"]) {
+        // Include package types as well as regular files.
+        [types addObjectsFromArray:[UTType typesWithTag:ext tagClass:UTTagClassFilenameExtension conformingToType:nil]];
+    }
+    panel.allowedContentTypes = types.array;
+    [panel beginSheetModalForWindow:(NSWindow *)window completionHandler:^(NSModalResponse response) {
+        NSURL *url = response == NSModalResponseOK ? panel.URL : nil;
+        texletFormulaChosen(token, url.isFileURL ? (char *)url.fileSystemRepresentation : NULL);
+    }];
 }

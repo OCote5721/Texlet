@@ -63,8 +63,7 @@ func (s *DesktopService) ImportFormula(ctx context.Context, clipboard bool) erro
 	if clipboard {
 		data, ext, err = pasteFormula()
 	} else {
-		path, e := s.app.Dialog.OpenFile().AttachToWindow(win).SetTitle("打开公式").SetMessage("恢复到当前窗口，可撤销，不自动编译").
-			CanChooseFiles(true).CanChooseDirectories(false).AddFilter("公式文件", formulaFilter()).PromptForSingleSelection()
+		path, e := s.chooseFormulaFile(ctx, win)
 		if e != nil || path == "" {
 			return e
 		}

@@ -1,15 +1,19 @@
 package main
 
 /*
+#cgo LDFLAGS: -framework UniformTypeIdentifiers
 #include <stdint.h>
 #include <stdlib.h>
+void texletOpenFormula(void *window,const char *extensions,uintptr_t token);
 int texletPaste(void **bytes, int limit,int *kind);
 void texletRegisterDrop(void *window, uintptr_t handle, int limit);
 */
 import "C"
 
 import (
+	"context"
 	"runtime/cgo"
+	"strings"
 	"sync"
 	"unsafe"
 
@@ -87,4 +91,35 @@ func texletDropped(h C.uintptr_t, p unsafe.Pointer, n C.int, path *C.char, rtfd 
 		ext = ".rtfd"
 	}
 	go target.service.droppedFormula(target.win, data, name, ext, err)
+}
+
+// The standard extension-only picker resolves .rtfd to a dynamic data type
+// instead of the registered macOS package. Keep the same extension catalog.
+func (s *DesktopService) chooseFormulaFile(ctx context.Context, win *application.WebviewWindow) (string, error) {
+	result := make(chan string, 1)
+	extensions := C.CString(strings.ReplaceAll(formulaFilter(), "*.", ""))
+	defer C.free(unsafe.Pointer(extensions))
+	started := application.InvokeSyncWithResult(func() bool {
+		if !s.editors.contains(win) || win.NativeWindow() == nil {
+			return false
+		}
+		C.texletOpenFormula(win.NativeWindow(), extensions, C.uintptr_t(cgo.NewHandle(result)))
+		return true
+	})
+	if !started {
+		return "", errChooseFormula
+	}
+	select {
+	case path := <-result:
+		return path, nil
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+}
+
+//export texletFormulaChosen
+func texletFormulaChosen(token C.uintptr_t, path *C.char) {
+	h := cgo.Handle(token)
+	defer h.Delete()
+	h.Value().(chan string) <- C.GoString(path)
 }
