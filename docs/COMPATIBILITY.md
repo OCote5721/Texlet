@@ -1,10 +1,16 @@
 # LaTeXiT 兼容性研究
 
-**状态** 截至 Build 25，已验证 PDF、PNG、JPEG、TIFF、SVG 和 MathML 的 TeXlet 自读与 LaTeXiT 2.16.6 组件互读。用户反馈在 Mac 上的 PDF 经 PowerPoint 往返可保留信息。具体 Office 版本、保存重开步骤与各插入路径未分别核实。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
+**状态** 截至 Build 26，已验证 PDF、PNG、JPEG、TIFF、SVG 和 MathML 的 TeXlet 自读与 LaTeXiT 2.16.6 组件互读。用户反馈在 Mac 上的 PDF 经 PowerPoint 往返可保留信息。具体 Office 版本、保存重开步骤与各插入路径未分别核实。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
 
 ## 参考版本
 
 以 [LaTeXiT 官方下载页](https://www.chachatelier.fr/latexit/latexit-downloads.php?lang=en) 的 2.16.6 源码为基准。压缩包 SHA-256 为 `056a3790ec3944b3848664bf6bfff7fb29d03ef10fffa3780382dec26ca82797`。本地可将解压后的源码目录放在 `references/LaTeXiT-2.16.6/`。该目录由 Git 忽略，正常构建无需下载。
+
+## Build 26 · SVG 与 MathML 导入预览
+
+- **TeXlet 自读**　macOS ARM64，隔离实例打开带源码的 SVG 和 HTML，均显示蓝色 E=mc²。检查了 125% 缩放、撤销、重做及原件格式标记。导入未触发编译。MathML 原件复制到独立剪贴板后与输入文件逐字节一致。自动化另测含分式、根号、求和与矩阵的透明及白底 SVG，均读出 193.12 × 63.208 pt。脚本、外部引用和超限的图形只恢复源码。
+- **原版组件样本**　重用 Build 23 由 LaTeXiT 2.16.6 的 annotateData 写入元数据的 SVG 与 HTML，TeXlet 能从两者恢复源码并生成预览。图形和 MathML 本身由 TeXlet 输出。原版独立生成的不同结构仍需分别取样。
+- **范围**　SVG 使用路径和基础图形，MathML 由系统 WebView 排版。两者的 PowerPoint 往返、外部应用拖放及 Windows 显示仍待验。EPS 仅提取源码注释。
 
 ## Build 25 · macOS PDF 绘制比例
 
@@ -19,7 +25,7 @@ macOS 文件选择器按扩展名查询所有匹配的系统类型，包含文�
 - **TeXlet 自读。** macOS ARM64 以 XeLaTeX 生成两种 PDF、PNG、JPEG、TIFF 和 RTFD，重新导入后检查像素、物理尺寸、原始字节和窗口隔离。RTFD 比较的是 PDF 附件。导入原件与已编译预览互不覆盖。关闭嵌入时不直接转发带源码的原件。
 - **原版样本。** LaTeXiT 2.16.6 的普通及轮廓 PDF 和原版组件写入元数据的 PNG、JPEG、TIFF 均可在 TeXlet 中恢复预览。原版 JPEG 的 JFIF 单位可能为 0，回退到 EXIF 中的 300 dpi 后显示尺寸与对应 PDF 相符。本批未改动导出元数据编码。
 - **桌面操作。** macOS ARM64 隔离实例从专用剪贴板粘贴 PNG，缩放到 125%，撤销再重做恢复同一比例。导出 PNG 与原件逐字节一致，切换轮廓 PDF 提示先编译。手动编译后原件标记消失。独立剪贴板检查包括富文本与 PDF 并存的情况。
-- **待验。** 尚未实测跨应用拖放、PowerPoint 往返及 Windows 运行。SVG、MathML、EPS 和纯文本目前只恢复编辑内容。
+- **待验。** 尚未实测跨应用拖放、PowerPoint 往返及 Windows 运行。Build 24 的 SVG、MathML、EPS 和纯文本只恢复编辑内容。
 
 ## Build 23 · SVG、EPS、正文、MathML 与 RTFD
 

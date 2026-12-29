@@ -362,6 +362,12 @@ func TestAdditionalFormatsLocal(t *testing.T) {
 				} else if err != nil || got.Body != req.Body || got.Preamble != req.Preamble || got.Mode != req.Mode || got.Size != req.Size || got.Color != req.Color || got.FormulaID != s.jobs.sessions[w].latest.formulaID {
 					t.Fatal(got, err)
 				}
+				if embed && (format == "svg" || format == "mathml") {
+					event, err := s.makeImport(ctx, w, got, b, latexit.PageInfo{}, false)
+					if err != nil || event.Preview == nil || event.Preview.OriginalFormat != format {
+						t.Fatal("missing original preview", err)
+					}
+				}
 				if !reflect.DeepEqual(cache, s.jobs.sessions[w].output) {
 					t.Fatal("default cache changed")
 				}

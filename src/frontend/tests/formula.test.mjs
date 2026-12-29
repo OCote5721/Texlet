@@ -290,3 +290,20 @@ test('original previews are released on eviction, discarded redo and rejected im
   assert.deepEqual(released,[-1,-6,-7])
   assert.equal(output.preview.value.resultID,-5)
 })
+
+test('MathML keeps the imported size and presentation through edits and undo', () => {
+  const formula = useFormula(defaults, false)
+  const output = useCompilation(formula.draft, {})
+  const history = useImports(formula, output, () => ({}), () => {})
+  const mathML = '<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>'
+  history.recover({ ...formula.draft.value, size: 25, preview: { resultID: -1, originalFormat: 'mathml', mathML, image: '' } })
+  formula.size.value = 32
+  assert.equal(output.stale.value, true)
+  history.recover({ ...formula.draft.value, preview: { resultID: -2, originalFormat: 'svg', image: 'vector' } })
+  history.step(false)
+  assert.equal(output.preview.value.mathML, mathML)
+  assert.equal(output.preview.value.mathSize, 25)
+  assert.equal(output.stale.value, true)
+  history.step(true)
+  assert.equal(output.preview.value.image, 'vector')
+})

@@ -5,12 +5,62 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
+	"regexp"
 	"strings"
 )
 
+const mathHeader = "<!doctype html><html><head><meta charset=\"utf-8\"><title>TeXlet</title></head><body><blockquote>"
+const mathFooter = "</blockquote></body></html>"
+
+func MathDocument(markup string) ([]byte, error) {
+	math, err := presentationMath(markup)
+	if err != nil {
+		return nil, err
+	}
+	return bytes.Join([][]byte{[]byte(mathHeader), math, []byte(mathFooter)}, nil), nil
+}
+
+// Match only inert wrappers. The original HTML is retained for same-format
+// transfers, so reject extra content even outside the math element.
+var mathWrapper = regexp.MustCompile(`^(?:<html>\s*)?(?:<body>\s*)?<blockquote(?: style="color:rgba\([0-9, .]+\);color:rgb\([0-9, ]+\);font-size:[0-9.]+pt;")?>$`)
+
+func MathPreview(data []byte) string {
+	prefix, rest, ok := bytes.Cut(data, []byte("<!--latexit:"))
+	if !ok || len(prefix) > 1024 {
+		return ""
+	}
+	_, rest, ok = bytes.Cut(rest, []byte("-->"))
+	if !ok {
+		return ""
+	}
+	start := string(bytes.TrimSpace(prefix))
+	end := mathFooter
+	if start != mathHeader {
+		if !mathWrapper.MatchString(start) {
+			return ""
+		}
+		end = "</blockquote>"
+		if strings.Contains(start, "<body>") {
+			end += "</body>"
+		}
+		if strings.HasPrefix(start, "<html>") {
+			end += "</html>"
+		}
+	}
+	raw, ok := bytes.CutSuffix(bytes.TrimSpace(rest), []byte(end))
+	if !ok {
+		return ""
+	}
+	math, err := presentationMath(string(bytes.TrimSpace(raw)))
+	if err != nil {
+		return ""
+	}
+	return string(math)
+}
+
 // Re-encode presentation MathML from the WebView. Do not pass through raw
 // HTML, URL-bearing attributes, annotation nodes, directives or foreign markup.
-func MathDocument(markup string) ([]byte, error) {
+func presentationMath(markup string) ([]byte, error) {
 	invalid := errors.New("MathML 转换结果无效，请检查公式或改用 SVG")
 	if len(markup) == 0 || len(markup) > 2<<20 {
 		return nil, invalid
@@ -20,7 +70,6 @@ func MathDocument(markup string) ([]byte, error) {
 	const attributes = " display mathvariant mathsize mathcolor mathbackground displaystyle scriptlevel stretchy symmetric fence separator form largeop movablelimits accent accentunder maxsize minsize width height depth lspace rspace voffset linethickness notation rowspacing columnspacing columnalign rowalign columnlines rowlines align columnwidth scriptminsize "
 	dec := xml.NewDecoder(strings.NewReader(markup))
 	var out bytes.Buffer
-	out.WriteString("<!doctype html><html><head><meta charset=\"utf-8\"><title>TeXlet</title></head><body><blockquote>")
 	enc := xml.NewEncoder(&out)
 	depth, nodes := 0, 0
 	for {
@@ -44,7 +93,12 @@ func MathDocument(markup string) ([]byte, error) {
 			} else if !strings.Contains(elements, " "+name+" ") {
 				return nil, invalid
 			}
+			seen := map[string]bool{}
 			for _, a := range t.Attr {
+				if seen[a.Name.Local] {
+					return nil, invalid
+				}
+				seen[a.Name.Local] = true
 				if depth == 0 && a.Name.Local == "xmlns" && a.Value == ns && a.Name.Space == "" {
 					continue
 				}
@@ -74,6 +128,5 @@ func MathDocument(markup string) ([]byte, error) {
 	if nodes < 2 || depth != 0 || enc.Flush() != nil {
 		return nil, invalid
 	}
-	out.WriteString("</blockquote></body></html>")
 	return out.Bytes(), nil
 }

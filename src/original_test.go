@@ -215,3 +215,58 @@ func TestOriginalJPEGRationalDensity(t *testing.T) {
 		}
 	}
 }
+
+func TestMarkupOriginal(t *testing.T) {
+	const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='36pt' height='12pt'><path d='M0 0L4 7Z'/></svg>"
+	const math = "<math xmlns='http://www.w3.org/1998/Math/MathML'><mi>x</mi></math>"
+	const html = "<body><blockquote>" + math + "</blockquote></body>"
+	for _, tt := range []struct {
+		format, doc string
+		preview     bool
+	}{
+		{"svg", svg, true}, {"mathml", html, true},
+		{"svg", strings.Replace(svg, "<path", "<script/> <path", 1), false},
+		{"mathml", html + "<script/>", false},
+		{"mathml", strings.Replace(html, "<mi>", "<mi href='file:///tmp/test'>", 1), false},
+	} {
+		t.Run(tt.format, func(t *testing.T) {
+			s := &DesktopService{prefs: defaults()}
+			ctx, win := editorForTest(t, s)
+			f := latexit.Formula{Body: "x", Preamble: defaultPreamble, Mode: "Display", Size: 20, Color: "#123456"}
+			data, err := latexit.EmbedMarkup([]byte(tt.doc), f, tt.format)
+			if err != nil {
+				t.Fatal(err)
+			}
+			decoded, err := latexit.Read(ctx, data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			event, err := s.makeImport(ctx, win, decoded, data, latexit.PageInfo{}, false)
+			p := event.Preview
+			if err != nil || event.Body != "x" || (p != nil) != tt.preview {
+				t.Fatalf("unexpected preview for %s: %v", tt.doc, err)
+			}
+			if p == nil {
+				if len(s.jobs.sessions[win].imports) != 0 {
+					t.Fatal("unsupported document retained")
+				}
+				return
+			}
+			original, err := s.originalForTransfer(ctx, p.ResultID, tt.format)
+			if err != nil || !bytes.Equal(original.data, data) {
+				t.Fatal("original changed", err)
+			}
+			if p.OriginalFormat != tt.format || p.ResultID >= 0 {
+				t.Fatal("wrong format")
+			}
+			if tt.format == "svg" {
+				raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(p.Image, "data:image/svg+xml;base64,"))
+				if err != nil || bytes.Contains(raw, []byte("latexit:")) || !bytes.Contains(raw, []byte("<path")) || p.Width != 36 || p.Height != 12 {
+					t.Fatal("invalid SVG preview")
+				}
+			} else if p.Image != "" || !strings.HasPrefix(p.MathML, "<math ") || !strings.HasSuffix(p.MathML, "</math>") || !strings.Contains(p.MathML, "<mi>x</mi>") {
+				t.Fatal("invalid math preview")
+			}
+		})
+	}
+}

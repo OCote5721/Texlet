@@ -45,22 +45,25 @@ extern void texletReleaseTitleActions(uintptr_t handle);
 
     NSButton *pin = [self buttonWithSymbol:@"pin" label:@"置顶此窗口" x:60 action:@selector(togglePin:)];
     pin.buttonType = NSButtonTypeToggle;
-    pin.alternateImage = [NSImage imageWithSystemSymbolName:@"pin.fill" accessibilityDescription:nil];
     [(NSButtonCell *)pin.cell setShowsStateBy:NSContentsCellMask];
     [slot addSubview:pin];
     self.view = slot;
 }
 
+- (void)styleToggle:(NSButton *)button enabled:(BOOL)enabled points:(CGFloat)points {
+    NSColor *tint = enabled ? NSColor.systemBlueColor : NSColor.secondaryLabelColor;
+    NSImageSymbolConfiguration *size = [NSImageSymbolConfiguration configurationWithPointSize:points weight:NSFontWeightMedium];
+    NSImageSymbolConfiguration *palette = [NSImageSymbolConfiguration configurationWithPaletteColors:@[tint]];
+    button.symbolConfiguration = [size configurationByApplyingConfiguration:palette];
+    button.contentTintColor = tint;
+}
+
 - (void)showCompletion:(BOOL)enabled {
     NSButton *button = self.completion;
     button.state = enabled ? NSControlStateValueOn : NSControlStateValueOff;
-    NSColor *tint = enabled ? NSColor.controlAccentColor : NSColor.secondaryLabelColor;
-    NSImageSymbolConfiguration *size = [NSImageSymbolConfiguration configurationWithPointSize:14 weight:NSFontWeightMedium];
-    NSImageSymbolConfiguration *palette = [NSImageSymbolConfiguration configurationWithPaletteColors:@[tint]];
-    button.symbolConfiguration = [size configurationByApplyingConfiguration:palette];
+    [self styleToggle:button enabled:enabled points:14];
     button.image = [NSImage imageWithSystemSymbolName:enabled ? @"text.badge.checkmark" : @"text.badge.minus"
                               accessibilityDescription:nil] ?: [NSImage imageWithSystemSymbolName:@"text.alignleft" accessibilityDescription:nil];
-    button.contentTintColor = tint;
     button.toolTip = enabled ? @"关闭此窗口的自动补全" : @"开启此窗口的自动补全（手动补全 ⌘J）";
 }
 
@@ -77,7 +80,8 @@ extern void texletReleaseTitleActions(uintptr_t handle);
 - (void)togglePin:(NSButton *)button {
     BOOL on = button.state == NSControlStateValueOn;
     button.window.level = on ? NSFloatingWindowLevel : NSNormalWindowLevel;
-    button.contentTintColor = on ? NSColor.controlAccentColor : NSColor.secondaryLabelColor;
+    [self styleToggle:button enabled:on points:13];
+    button.image = [NSImage imageWithSystemSymbolName:on ? @"pin.fill" : @"pin" accessibilityDescription:nil];
     button.toolTip = on ? @"取消置顶" : @"置顶此窗口";
 }
 @end

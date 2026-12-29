@@ -2,8 +2,8 @@ import { computed, ref, shallowRef, watch, type Ref } from 'vue'
 import type { CompileRequest, CompileResult } from './bridge'
 
 type Draft = Omit<CompileRequest, 'revision' | 'retain'>
-export type Preview = CompileResult & { color: string; body: string; mode: string; originalFormat?: string }
-export type ImportedImage = CompileResult & { originalFormat: string }
+export type Preview = CompileResult & { color: string; body: string; mode: string; originalFormat?: string; mathML?: string; mathSize?: number }
+export type ImportedImage = CompileResult & { originalFormat: string; mathML?: string }
 type Compiler = {
   ReleaseImports?(ids: number[]): Promise<void>
   Compile(input: CompileRequest): Promise<CompileResult>
@@ -37,7 +37,7 @@ export function useCompilation(draft: Ref<Draft>, desktop: Compiler) {
     restore()
     if (!image) return
     const { color, body, mode } = draft.value
-    preview.value = { ...image, revision: revision.value, color, body, mode }
+    preview.value = { ...image, mathSize: draft.value.size, revision: revision.value, color, body, mode }
   }
 
   function release(...images: (CompileResult | undefined)[]) {

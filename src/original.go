@@ -19,7 +19,7 @@ import (
 )
 
 // The original bytes never enter tex.Artifact.PDF or the WebView. Only the
-// bounded PNG preview and metadata cross that boundary.
+// bounded, reconstructed preview and metadata cross that boundary.
 type originalPreview struct {
 	format exportFormat
 	data   []byte
@@ -32,6 +32,7 @@ type importResult struct {
 }
 type originalImage struct {
 	CompileResult
+	MathML         string `json:"mathML,omitempty"`
 	OriginalFormat string `json:"originalFormat"`
 }
 
@@ -144,18 +145,35 @@ func (s *DesktopService) makeImport(ctx context.Context, win *application.Webvie
 	if len(data) == 0 || ctx.Err() != nil {
 		return result, ctx.Err()
 	}
-	kind, pixels, w, h := renderOriginal(ctx, data, page, rtfd)
-	if len(pixels) == 0 || ctx.Err() != nil {
+	preview := &originalImage{}
+	record := compiledPage{formulaID: f.FormulaID}
+	doc := bytes.TrimSpace(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")))
+	if !rtfd && bytes.HasPrefix(doc, []byte("<")) {
+		if markup := tex.MathPreview(doc); markup != "" {
+			preview.OriginalFormat, preview.MathML = "mathml", markup
+		} else if svg, w, h := tex.SVGPreview(doc); len(svg) > 0 {
+			preview.OriginalFormat, preview.Width, preview.Height = "svg", w, h
+			preview.Image = "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString(svg)
+		}
+	} else {
+		kind, pixels, w, h := renderOriginal(ctx, data, page, rtfd)
+		if len(pixels) > 0 {
+			preview.OriginalFormat, preview.Width, preview.Height = kind, w, h
+			preview.Image = "data:image/png;base64," + base64.StdEncoding.EncodeToString(pixels)
+			record.thumbnail = history.Thumbnail(pixels)
+		}
+	}
+	if preview.OriginalFormat == "" || ctx.Err() != nil {
 		return result, ctx.Err()
 	}
-	record := compiledPage{formulaID: f.FormulaID, thumbnail: history.Thumbnail(pixels)}
 	record.Source = tex.Source{Body: f.Body, Preamble: f.Preamble, Mode: f.Mode, Color: f.Color}
 	record.SizePT, record.Auto = f.Size, f.Mode == "Auto"
-	o := &originalPreview{format: formats[kind], data: data, record: record}
+	o := &originalPreview{format: formats[preview.OriginalFormat], data: data, record: record}
 	id, err := s.registerOriginal(win, o)
 	if err != nil {
 		return result, err
 	}
-	result.Preview = &originalImage{OriginalFormat: kind, CompileResult: CompileResult{ResultID: id, Width: w, Height: h, Image: "data:image/png;base64," + base64.StdEncoding.EncodeToString(pixels)}}
+	preview.ResultID = id
+	result.Preview = preview
 	return result, nil
 }

@@ -1,6 +1,6 @@
 # 开发路线图
 
-当前验收包为 0.1.0 DEV · Build 25。普通和轮廓字体 PDF 支持源码嵌入与回读，已验证 LaTeXiT 2.16.6 组件互读。用户反馈 Mac 端 PowerPoint 往返能保留公式信息，具体 Office 版本与不同路径仍需分开记录。日常试用目标是在 Mac 上从保存并重开的 PowerPoint 中取回公式，修改后再放回原页。
+当前验收包为 0.1.0 DEV · Build 26。普通和轮廓字体 PDF 支持源码嵌入与回读，已验证 LaTeXiT 2.16.6 组件互读。用户反馈 Mac 端 PowerPoint 往返能保留公式信息，具体 Office 版本与不同路径仍需分开记录。日常试用目标是在 Mac 上从保存并重开的 PowerPoint 中取回公式，修改后再放回原页。
 
 下文按依赖安排工作，阶段号与 Build 号独立，不预设发布日期。各项取舍见 [LaTeXiT 功能对照](FEATURE_PARITY.md)，文件、剪贴板与拖放的测试记录按[兼容性研究](COMPATIBILITY.md)分别维护。
 
@@ -75,7 +75,7 @@ Build 10 在两种格式下验证了 TeXlet 自读与原版组件读写，嵌入
 
 - 4.6.1（Build 24）支持两种 PDF、PNG、JPEG、TIFF 及 RTFD 内单份 PDF 附件的直接预览。保留原格式传输、缩放、撤销与重做。重新编译成功后恢复默认导出设置。
 - 4.6.1 修复（Build 25）校正 macOS 上普通 PDF、轮廓 PDF 和 RTFD 附件的预览采样比例。
-- 4.6.2 计划评估 SVG 与 MathML 的隔离预览。
+- 4.6.2（Build 26）支持轮廓 SVG 与 HTML 内的 MathML 直接预览。导入时不启动编译器，复制、保存和拖出沿用原文件。
 - 4.6.3 计划评估 EPS 安全预览。继续仅从导入的 EPS 中读取源码注释，不执行其 PostScript。
 
 ### Step 5 · 日常使用和设置扩展
@@ -112,6 +112,7 @@ Build 23 补齐 SVG、EPS、纯文本、MathML 和 RTFD。按格式复制与导�
 
 ## 阶段三 · Windows x64（P1）
 
+- 右键菜单、子菜单与菜单栏下拉项使用可跨主窗口边界的独立弹窗。按[Windows 弹出菜单要求](UI_STYLE.md#windows-弹出菜单开发要求)实现 Acrylic 与实色回退，验收多屏定位、焦点、键盘和置顶窗口。
 - Mac 核心流程可日常使用后，集中完善 Windows TeX 探测、WinUI 3 风格、原生剪贴板、拖放和打包。
 - 在 Windows x64 上验收 Office 与跨平台 PPTX 往返，根据实际载体验证 EMF 兼容性。
 

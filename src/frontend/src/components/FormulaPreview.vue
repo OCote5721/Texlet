@@ -59,12 +59,28 @@ onUnmounted(() => {
   systemTheme.removeEventListener('change', readPaper)
   observer.disconnect()
 })
+// Measure the native MathML layout at 100%. Scaling a separate wrapper
+// keeps zoom changes out of the ResizeObserver and fit calculation.
+const mathNode = ref<HTMLElement>()
+const mathBounds = ref({ width: 0, height: 0 })
+watch(mathNode, (node, _, cleanup) => {
+  mathBounds.value = { width: 0, height: 0 }
+  if (!node || !props.result?.mathML) return
+  const root = new DOMParser().parseFromString(props.result.mathML, 'application/xml').documentElement
+  if (root.localName !== 'math' || root.namespaceURI !== 'http://www.w3.org/1998/Math/MathML') return
+  node.replaceChildren(document.importNode(root, true))
+  const measure = new ResizeObserver(([entry]) => { mathBounds.value = entry.contentRect })
+  measure.observe(node)
+  cleanup(() => measure.disconnect())
+}, { flush: 'post' })
+
 const manual = ref<number>()
 watch(() => props.settings.previewFit, () => { manual.value = undefined })
 const zoom = computed(() => {
   if (manual.value !== undefined) return manual.value
   if (!props.settings.previewFit || !props.result) return 100
-  return fitPercent(props.result.width, props.result.height, area.value.width - 12, area.value.height - 12)
+  const bounds = props.result.mathML ? mathBounds.value : props.result
+  return fitPercent(bounds.width, bounds.height, area.value.width - 12, area.value.height - 12)
 })
 const slider = ref<InstanceType<typeof PreviewZoom>>()
 function adjust(step: number) { slider.value?.adjust(step) }
@@ -95,7 +111,7 @@ async function transfer(action: TransferAction, override = '') {
       return inform('当前为导入原件，请先编译再更换格式', true)
     }
     const format = originalFormat || override || props.settings.exportFormat
-    const markup = format === 'mathml' ? await mathMarkup(body, mode) : ''
+    const markup = !originalFormat && format === 'mathml' ? await mathMarkup(body, mode) : ''
     const message = await DesktopService.ExportPreview(resultID, action, override, markup)
     if (message) inform(message)
   } catch (err) {
@@ -172,7 +188,12 @@ defineExpose({ manualZoom: manual, adjust, restore, transfer, openFormula, infor
         :title="result ? (mac ? `拖出 ${format}，或右键选择复制和导出` : `右键导出 ${format}`) : '拖入含源码的公式图片，或右键打开文件'"
         @pointerdown="down" @pointermove="move" @lostpointercapture="start=undefined"
         @contextmenu.prevent="menu">
-        <img v-if="result" :src="result.image" :alt="original ? '导入原件预览' : 'XeLaTeX 排版结果'" draggable="false"
+        <div v-if="result?.mathML" :key="result.resultID" class="math-box"
+          :style="{ width: mathBounds.width * zoom / 100 + 'px', height: mathBounds.height * zoom / 100 + 'px' }">
+          <div ref="mathNode" class="math-content"
+            :style="{ fontSize: result.mathSize + 'px', color: result.color, transform: 'scale(' + zoom / 100 + ')' }"></div>
+        </div>
+        <img v-else-if="result" :src="result.image" :alt="original ? '导入原件预览' : 'XeLaTeX 排版结果'" draggable="false"
           :style="{ width: result.width * zoom / 100 + 'px', height: result.height * zoom / 100 + 'px' }">
       </div>
       <div v-if="imported && !result && !failure" class="recovered" role="status">
@@ -221,7 +242,9 @@ defineExpose({ manualZoom: manual, adjust, restore, transfer, openFormula, infor
 .canvas { position: absolute; inset: 0; display: flex; overflow: auto; color-scheme: light; }
 .dark .canvas { color-scheme: dark; }
 .dark .recovered { color: white; }
-.canvas img { margin: auto; flex: none; height: auto; }
+.math-box, .canvas img { margin: auto; flex: none; height: auto; }
+.math-box { position: relative; overflow: clip; overflow-clip-margin: 3px; pointer-events: none; }
+.math-content { position: absolute; top: 0; left: 0; width: max-content; transform-origin: top left; line-height: normal; }
 .recovered {
   position: absolute; inset: 0; display: grid; align-content: center; justify-items: center;
   gap: 4px; padding: 12px; color: #414141; font-size: 12px; text-align: center; pointer-events: none;
