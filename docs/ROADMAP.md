@@ -1,6 +1,6 @@
 # 开发路线图
 
-当前验收包为 0.1.0 DEV · Build 24。普通和轮廓字体 PDF 支持源码嵌入与回读，已验证 LaTeXiT 2.16.6 组件互读。用户反馈 Mac 端 PowerPoint 往返能保留公式信息，具体 Office 版本与不同路径仍需分开记录。日常试用目标是在 Mac 上从保存并重开的 PowerPoint 中取回公式，修改后再放回原页。
+当前验收包为 0.1.0 DEV · Build 25。普通和轮廓字体 PDF 支持源码嵌入与回读，已验证 LaTeXiT 2.16.6 组件互读。用户反馈 Mac 端 PowerPoint 往返能保留公式信息，具体 Office 版本与不同路径仍需分开记录。日常试用目标是在 Mac 上从保存并重开的 PowerPoint 中取回公式，修改后再放回原页。
 
 下文按依赖安排工作，阶段号与 Build 号独立，不预设发布日期。各项取舍见 [LaTeXiT 功能对照](FEATURE_PARITY.md)，文件、剪贴板与拖放的测试记录按[兼容性研究](COMPATIBILITY.md)分别维护。
 
@@ -74,6 +74,7 @@ Build 10 在两种格式下验证了 TeXlet 自读与原版组件读写，嵌入
 ### Step 4.6 · 导入预览
 
 - 4.6.1（Build 24）支持两种 PDF、PNG、JPEG、TIFF 及 RTFD 内单份 PDF 附件的直接预览。保留原格式传输、缩放、撤销与重做。重新编译成功后恢复默认导出设置。
+- 4.6.1 修复（Build 25）校正 macOS 上普通 PDF、轮廓 PDF 和 RTFD 附件的预览采样比例。
 - 4.6.2 计划评估 SVG 与 MathML 的隔离预览。
 - 4.6.3 计划评估 EPS 安全预览。继续仅从导入的 EPS 中读取源码注释，不执行其 PostScript。
 

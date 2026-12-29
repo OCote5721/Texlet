@@ -161,16 +161,22 @@ func TestImportedPreviewLocal(t *testing.T) {
 			}
 			b := decoded.Bounds()
 			var ink int
+			var inkBox image.Rectangle
 			for y := 0; y < b.Dy(); y++ {
 				for x := 0; x < b.Dx(); x++ {
 					r, _, _, a := decoded.At(x, y).RGBA()
 					if a > 32768 && r < 32768 {
 						ink++
+						inkBox = inkBox.Union(image.Rect(x, y, x+1, y+1))
 					}
 				}
 			}
 			if ink == 0 || ink == b.Dx()*b.Dy() {
 				t.Fatal("blank preview")
+			}
+			// The sample has no extra margins. All six previews should fill the page.
+			if inkBox.Dx()*10 < b.Dx()*9 || inkBox.Dy()*10 < b.Dy()*9 {
+				t.Fatalf("formula too small: ink %v in preview %v", inkBox, b)
 			}
 			o, err := s.originalForTransfer(ctx, p.ResultID, "")
 			if err != nil {

@@ -1,10 +1,16 @@
 # LaTeXiT 兼容性研究
 
-**状态** 截至 Build 24，已验证 PDF、PNG、JPEG、TIFF、SVG 和 MathML 的 TeXlet 自读与 LaTeXiT 2.16.6 组件互读。用户反馈在 Mac 上的 PDF 经 PowerPoint 往返可保留信息。具体 Office 版本、保存重开步骤与各插入路径未分别核实。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
+**状态** 截至 Build 25，已验证 PDF、PNG、JPEG、TIFF、SVG 和 MathML 的 TeXlet 自读与 LaTeXiT 2.16.6 组件互读。用户反馈在 Mac 上的 PDF 经 PowerPoint 往返可保留信息。具体 Office 版本、保存重开步骤与各插入路径未分别核实。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
 
 ## 参考版本
 
 以 [LaTeXiT 官方下载页](https://www.chachatelier.fr/latexit/latexit-downloads.php?lang=en) 的 2.16.6 源码为基准。压缩包 SHA-256 为 `056a3790ec3944b3848664bf6bfff7fb29d03ef10fffa3780382dec26ca82797`。本地可将解压后的源码目录放在 `references/LaTeXiT-2.16.6/`。该目录由 Git 忽略，正常构建无需下载。
+
+## Build 25 · macOS PDF 绘制比例
+
+Build 24 的预览测试只验证了页面尺寸和可见像素，漏掉了笔画在页面中所占的比例。macOS ARM64 上，Core Graphics 将小页面按原始点数居中绘制在高分辨率位图里，导致显示时再次缩小。Build 25 先按页面点数处理裁切与旋转，再显式缩放到目标像素尺寸。此修改仅影响显示。
+
+对同一份 85.2 × 20.93 pt 的公式样本，普通 PDF 和 RTFD 附件在 682 × 167 像素的预览中，笔画范围由 85 × 21 恢复到 675 × 160 像素。轮廓 PDF 和 PNG 的笔画范围分别为 675 × 160 和 674 × 160 像素。回归测试覆盖实际公式的笔画占比、非零裁切原点、90° 旋转与缩小采样。
 
 ## Build 24 · 导入预览
 
