@@ -139,8 +139,15 @@ const point = ref({ x: 0, y: 0 })
 const fallback = ref(false)
 const original = computed(() => props.result?.originalFormat)
 const format = computed(() => formats.find(f => f.value === (original.value || props.settings.exportFormat))?.name)
+async function favorite() {
+  if (!props.result) return
+  try {
+    await DesktopService.FavoritePreview(props.result.resultID)
+    inform('已收藏当前预览')
+  } catch (err) { inform(String(err), true) }
+}
 const actions = computed(() => previewMenu(props.mac, !!props.result, props.settings.exportFormat,
-  props.settings.shortcuts, transfer, openFormula, () => emit('duplicate'), () => DesktopService.OpenHistory(), original.value))
+  props.settings.shortcuts, transfer, openFormula, () => emit('duplicate'), () => DesktopService.OpenHistory(), original.value, favorite))
 function choose(index: number) {
   fallback.value = false
   void actions.value.run[index]?.()

@@ -67,7 +67,7 @@ var revision, builtAt string // Set by the linker for DEV builds.
 
 type DesktopService struct {
 	app                    *application.App
-	history                *history.Store
+	history, library       *history.Store
 	historyWindow          *application.WebviewWindow
 	preferences, trayPopup *application.WebviewWindow
 	editors                editorWindows
@@ -94,6 +94,7 @@ func main() {
 	}
 	s := &DesktopService{profile: filepath.Join(dir, product.Identifier)}
 	s.history = history.New(s.profile)
+	s.library = history.NewLibrary(s.profile)
 	s.prefs, err = readSettings(s.profile)
 	if err != nil {
 		s.startupWarning = "读取设置时出现问题 · " + err.Error()
@@ -134,7 +135,7 @@ func main() {
 		options.MinWidth, options.MinHeight = 560, 180
 	}
 	s.preferences = app.Window.NewWithOptions(options)
-	options.Name, options.Title, options.URL = "history", "历史记录", "/?history"
+	options.Name, options.Title, options.URL = "history", "历史记录与收藏库", "/?history"
 	options.Width, options.Height = 490, 590
 	options.MinWidth, options.MinHeight = 370, 390
 	s.historyWindow = app.Window.NewWithOptions(options)

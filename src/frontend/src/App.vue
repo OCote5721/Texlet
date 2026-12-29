@@ -109,7 +109,7 @@ onMounted(async () => {
       desktop.Product(), desktop.Settings(), desktop.Platform(), desktop.StartupWarning()
     ])
     if (isEditor) seed.value = await desktop.InitialDraft()
-    document.title = isSettings ? '设置' : isHistory ? '历史记录' : info.name + '-' + editorNumber
+    document.title = isSettings ? '设置' : isHistory ? '历史记录与收藏库' : info.name + '-' + editorNumber
     platform.value = os
     prefs.value = state
     app.value = info

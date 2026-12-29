@@ -150,3 +150,16 @@ test('the default transfer row names the imported original until compilation', (
   menu.run[menu.items[0].choices.length]()
   assert.deepEqual(calls,[['copy',''],['save','']])
 })
+
+test('favorite targets the preview and leaves the nested transfer indices intact', () => {
+  for (const mac of [true, false]) {
+    let saved = 0
+    const menu = ready => previewMenu(mac, ready, 'pdf-outlined', {}, () => {}, () => {}, () => {}, () => {}, undefined, () => saved++)
+    assert.equal(menu(false).items.some(i => i.icon === 'star'), false)
+    const { items, run } = menu(true)
+    const index = items.findIndex(i => i.icon === 'star')
+    assert.equal(index, mac ? 2 : 1)
+    run[items.slice(0,index).reduce((n,i) => n + i.choices.length,0)]()
+    assert.equal(saved, 1)
+  }
+})

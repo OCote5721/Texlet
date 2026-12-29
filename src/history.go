@@ -44,6 +44,16 @@ func (s *DesktopService) recordHistory(a compiledPage, transferred bool) {
 	if prefs.HistoryMode == "off" || (!transferred && prefs.HistoryMode != "all") {
 		return
 	}
+	f, snap := storedFormula(a)
+	now := time.Now()
+	err := s.history.Save(f, a.thumbnail, snap, now)
+	if err == nil {
+		err = s.history.Prune(prefs.HistoryDays, now)
+	}
+	s.notifyHistory(err)
+}
+
+func storedFormula(a compiledPage) (history.Formula, history.Snapshot) {
 	f := history.Formula{FormulaID: a.formulaID, Body: a.Source.Body, Preamble: a.Source.Preamble, Mode: a.Source.Mode, Size: a.SizePT, Color: a.Source.Color}
 	if a.Auto {
 		f.Mode = "Auto"
@@ -51,12 +61,15 @@ func (s *DesktopService) recordHistory(a compiledPage, transferred bool) {
 	if f.Color == "" {
 		f.Color = "#000000"
 	}
-	now := time.Now()
-	err := s.history.Record(f, a.thumbnail, now)
-	if err == nil {
-		err = s.history.Prune(prefs.HistoryDays, now)
+	snap := history.Snapshot{PDF: a.PDF}
+	if c := a.outline; c != nil {
+		c.mu.Lock()
+		if c.opts.PreservesPage() && len(c.data) > 0 && len(c.data) <= 2<<20 {
+			snap = history.Snapshot{PDF: c.data, Outlined: true}
+		}
+		c.mu.Unlock()
 	}
-	s.notifyHistory(err)
+	return f, snap
 }
 
 func (s *DesktopService) expireHistory() {
@@ -103,6 +116,10 @@ func (s *DesktopService) RestoreVersion(id string) error {
 	if err != nil {
 		return err
 	}
+	return s.restoreEntry(e)
+}
+
+func (s *DesktopService) restoreEntry(e history.Entry) error {
 	f := e.Formula
 	draft := CompileRequest{FormulaID: f.FormulaID, Body: f.Body, Preamble: f.Preamble, Color: f.Color, Mode: f.Mode, Size: f.Size}
 	application.InvokeAsync(func() { s.createDraft(&draft) })

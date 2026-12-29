@@ -10,6 +10,7 @@ const props = defineProps<{ anchor: HTMLElement, point?: { x: number; y: number 
 const emit = defineEmits<{ choose: [index: number], close: [] }>()
 const panel = ref<HTMLDivElement>()
 const icons: Record<string, string> = {
+  star: 'M12 3l2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9Z',
   back: 'M15 5l-7 7 7 7',
   'info.circle': 'M12 22a10 10 0 1 1 0-20 10 10 0 1 1 0 20 M12 11v6 M12 7v.5',
   toolbox: 'M3 7h18v13H3zM8 7V4h8v3M3 12h18M9 11v3h6v-3',

@@ -199,3 +199,58 @@ func TestSkipInvalidSnapshots(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+func TestLibraryFoldersAndLifetime(t *testing.T) {
+	dir := t.TempDir()
+	lib, h := NewLibrary(dir), New(dir)
+	f := sample()
+	now := time.Now()
+	if err := h.Record(f, "", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := lib.Record(f, "", now); err != nil {
+		t.Fatal(err)
+	}
+	p, err := lib.Library("", "", 0)
+	if err != nil || p.Total != 1 {
+		t.Fatal(p, err)
+	}
+	id := p.Items[0].ID
+	if err = lib.Move(id, "  物理  "); err != nil {
+		t.Fatal(err)
+	}
+	if err = lib.Move(id, "bad\nfolder"); err == nil {
+		t.Fatal("invalid folder")
+	}
+	if err = lib.Record(f, "", now); err != nil {
+		t.Fatal(err)
+	}
+	f.Body = "x^3"
+	if err = lib.Record(f, "", now); err != nil {
+		t.Fatal(err)
+	}
+	if err = h.Clear(); err != nil {
+		t.Fatal(err)
+	}
+	lib = NewLibrary(dir)
+	p, err = lib.Library("", "", 0)
+	if err != nil || p.Total != 2 || len(p.Folders) != 1 || p.Folders[0] != "物理" {
+		t.Fatal(p, err)
+	}
+	for _, q := range []string{"X^2", "物理"} {
+		p, err = lib.Library(q, "物理", 0)
+		if err != nil || p.Total != 1 || p.Items[0].ID != id || p.Items[0].Count != 1 {
+			t.Fatal(p, err)
+		}
+	}
+	if err = lib.Move(id, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err = lib.Delete(id, false); err != nil {
+		t.Fatal(err)
+	}
+	p, err = lib.Library("", "", 0)
+	if err != nil || p.Total != 1 || len(p.Folders) > 0 {
+		t.Fatal(p, err)
+	}
+}

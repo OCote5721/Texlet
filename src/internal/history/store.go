@@ -2,6 +2,7 @@
 package history
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -35,7 +36,16 @@ func (f Formula) valid() bool {
 	return false
 }
 
+// Only locally compiled pages may supply a reusable PDF. Imported originals
+// continue to store their trusted raster preview or just their source.
+type Snapshot struct {
+	PDF      []byte `json:"pdf,omitempty"`
+	Outlined bool   `json:"outlined,omitempty"`
+}
+
 type Entry struct {
+	Snapshot
+	Folder  string  `json:"folder,omitempty"`
 	ID      string  `json:"id"`
 	Used    int64   `json:"used"`
 	Formula Formula `json:"formula"`
@@ -43,6 +53,8 @@ type Entry struct {
 }
 
 type Item struct {
+	Folder    string  `json:"folder,omitempty"`
+	Vector    bool    `json:"vector,omitempty"`
 	ID        string  `json:"id"`
 	FormulaID string  `json:"formulaID"`
 	Used      int64   `json:"used"`
@@ -55,15 +67,16 @@ type Item struct {
 }
 
 type Page struct {
-	Items   []Item `json:"items"`
-	Total   int    `json:"total"`
-	Skipped int    `json:"skipped"`
+	Folders []string `json:"folders,omitempty"`
+	Items   []Item   `json:"items"`
+	Total   int      `json:"total"`
+	Skipped int      `json:"skipped"`
 }
 
 // Only the index stays in memory. Thumbnails and full preambles are read on demand.
 type indexRow struct {
-	id, group, body string
-	used            int64
+	id, group, body, folder string
+	used                    int64
 }
 
 type Store struct {
@@ -95,13 +108,18 @@ func (s *Store) read(id string) (Entry, error) {
 	if err != nil || len(data) > maxEntry || json.Unmarshal(data, &e) != nil {
 		return Entry{}, errDamaged
 	}
+	if len(e.PDF) > 2<<20 || (len(e.PDF) > 0 && !bytes.HasPrefix(e.PDF, []byte("%PDF-"))) {
+		return Entry{}, errDamaged
+	}
 	if e.ID != id || !e.Formula.valid() || e.Used <= 0 || time.UnixMilli(e.Used).Year() > 9999 {
 		return Entry{}, errDamaged
 	}
 	return e, nil
 }
 
-func index(e Entry) indexRow { return indexRow{e.ID, e.Formula.FormulaID, e.Formula.Body, e.Used} }
+func index(e Entry) indexRow {
+	return indexRow{e.ID, e.Formula.FormulaID, e.Formula.Body, e.Folder, e.Used}
+}
 
 func (s *Store) load() error {
 	if s.loaded {
@@ -162,6 +180,10 @@ func (s *Store) write(e Entry) error {
 // Reusing a snapshot moves it to the top without creating a duplicate.
 // Its file name is local and never derived from a document-supplied identifier.
 func (s *Store) Record(f Formula, preview string, now time.Time) error {
+	return s.Save(f, preview, Snapshot{}, now)
+}
+
+func (s *Store) Save(f Formula, preview string, snapshot Snapshot, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !f.valid() {
@@ -171,7 +193,10 @@ func (s *Store) Record(f Formula, preview string, now time.Time) error {
 		return err
 	}
 	f.Color = strings.ToLower(f.Color)
-	e := Entry{formulaid.New(), now.UnixMilli(), f, preview}
+	if len(snapshot.PDF) > 2<<20 || !bytes.HasPrefix(snapshot.PDF, []byte("%PDF-")) {
+		snapshot = Snapshot{}
+	}
+	e := Entry{ID: formulaid.New(), Used: now.UnixMilli(), Formula: f, Preview: preview, Snapshot: snapshot}
 	if len(s.rows) > 0 {
 		e.Used = max(e.Used, s.rows[0].used+1)
 	}
@@ -187,6 +212,10 @@ func (s *Store) Record(f Formula, preview string, now time.Time) error {
 		if existing.Formula == f {
 			duplicate = i
 			e.ID = r.id
+			e.Folder = existing.Folder
+			if len(e.PDF) == 0 && e.Preview == existing.Preview {
+				e.Snapshot = existing.Snapshot
+			}
 			break
 		}
 	}
@@ -219,6 +248,12 @@ const PageSize = 20
 // Search shows each matching group's newest matching version. Opening a group
 // reveals all versions, even if only an older body matched the query.
 func (s *Store) List(query, group string, offset int) (Page, error) {
+	return s.list(query, group, offset, false)
+}
+func (s *Store) Library(query, folder string, offset int) (Page, error) {
+	return s.list(query, folder, offset, true)
+}
+func (s *Store) list(query, group string, offset int, library bool) (Page, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.load(); err != nil {
@@ -227,12 +262,25 @@ func (s *Store) List(query, group string, offset int) (Page, error) {
 	page := Page{Items: []Item{}, Skipped: s.skipped}
 	query = strings.ToLower(strings.TrimSpace(query))
 	counts := map[string]int{}
+	folders := map[string]bool{}
 	for _, r := range s.rows {
 		counts[r.group]++
+		if library && r.folder != "" && !folders[r.folder] {
+			folders[r.folder] = true
+			page.Folders = append(page.Folders, r.folder)
+		}
 	}
+	slices.Sort(page.Folders)
 	seen := map[string]bool{}
 	for _, r := range s.rows {
-		if group != "" {
+		if library {
+			if group != "" && group != r.folder {
+				continue
+			}
+			if query != "" && !strings.Contains(strings.ToLower(r.body+" "+r.folder), query) {
+				continue
+			}
+		} else if group != "" {
 			if r.group != group {
 				continue
 			}
@@ -255,7 +303,11 @@ func (s *Store) List(query, group string, offset int) (Page, error) {
 		if len(body) > 240 {
 			body = append(body[:240], '…')
 		}
-		page.Items = append(page.Items, Item{e.ID, r.group, e.Used, string(body), f.Mode, f.Size, f.Color, e.Preview, counts[r.group]})
+		count := counts[r.group]
+		if library {
+			count = 1
+		}
+		page.Items = append(page.Items, Item{Folder: e.Folder, Vector: len(e.PDF) > 0, ID: e.ID, FormulaID: r.group, Used: e.Used, Body: string(body), Mode: f.Mode, Size: f.Size, Color: f.Color, Preview: e.Preview, Count: count})
 	}
 	return page, nil
 }
@@ -326,4 +378,36 @@ func (s *Store) Clear() error {
 		}
 	}
 	return nil
+}
+
+// Library entries live outside the history retention and cleanup directory.
+// Folder names are labels, never filesystem paths.
+func NewLibrary(profile string) *Store { return &Store{dir: filepath.Join(profile, "library")} }
+
+func (s *Store) Move(id, folder string) error {
+	folder = strings.TrimSpace(folder)
+	if len([]rune(folder)) > 48 || strings.ContainsAny(folder, "\r\n\x00") {
+		return errors.New("文件夹名称最多 48 个字符")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.load(); err != nil {
+		return err
+	}
+	for i, r := range s.rows {
+		if r.id != id {
+			continue
+		}
+		e, err := s.read(id)
+		if err != nil {
+			return err
+		}
+		e.Folder = folder
+		if err = s.write(e); err != nil {
+			return err
+		}
+		s.rows[i].folder = folder
+		return nil
+	}
+	return errMissing
 }

@@ -9,7 +9,7 @@ type Command = { title: string; icon: string; divider: boolean; disabled: boolea
 // Capture the callbacks at popup time, including the one-shot format selection.
 export function previewMenu(mac: boolean, ready: boolean, current: string, changes: Overrides,
   transfer: (action: TransferAction, format: string) => void, open: (clipboard: boolean) => void,
-  duplicate: () => void, history: () => void, original?: string) {
+  duplicate: () => void, history: () => void, original?: string, favorite?: () => void) {
   const items: Command[] = []
   const run: (() => void)[] = []
   function group(action: 'copy' | 'save', title: string, icon: string) {
@@ -30,6 +30,7 @@ export function previewMenu(mac: boolean, ready: boolean, current: string, chang
   }
   if (ready && mac) group('copy', '复制为', 'doc.on.doc')
   if (ready) group('save', '导出为', 'square.and.arrow.up')
+  if (ready && favorite) command('加入收藏库', 'star', false, favorite)
   if (mac) command('粘贴公式', 'doc.on.clipboard', ready, () => open(true))
   command('打开公式…', 'folder', !mac && ready, () => open(false))
   command('新建独立副本', 'plus.square.on.square', true, duplicate)

@@ -136,3 +136,98 @@ func TestHistoryCompileLocal(t *testing.T) {
 		t.Fatal("failed compile stored", err)
 	}
 }
+
+func TestLibraryTransfers(t *testing.T) {
+	dir := t.TempDir()
+	s := &DesktopService{history: history.New(dir), library: history.NewLibrary(dir), prefs: defaults()}
+	ctx, win := editorForTest(t, s)
+	data := testPNG(t)
+	f, err := latexit.Read(ctx, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.FormulaID = formulaid.New()
+	evt, err := s.makeImport(ctx, win, f, data, latexit.PageInfo{}, false)
+	if err != nil || evt.Preview == nil {
+		t.Fatal(err)
+	}
+	s.prefs.HistoryMode = "off"
+	if err = s.FavoritePreview(ctx, evt.Preview.ResultID); err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.LibraryPage("", "", 0)
+	if err != nil || p.Total != 1 {
+		t.Fatal(err)
+	}
+	e, err := s.library.Get(p.Items[0].ID)
+	if err != nil || len(e.PDF) != 0 {
+		t.Fatal(err)
+	}
+	format, b, err := storedTransfer(ctx, e, true)
+	if err != nil || format.Value != "png" {
+		t.Fatal(err)
+	}
+	restored, err := latexit.Read(ctx, b)
+	if err != nil || restored.Body != f.Body || restored.Preamble != f.Preamble {
+		t.Fatal(err)
+	}
+	e.Preview = ""
+	format, b, err = storedTransfer(ctx, e, true)
+	if err != nil || format.Value != "text" || string(b) != f.Body {
+		t.Fatal(err)
+	}
+	if err = s.DragStored(ctx, e.ID, true); err == nil {
+		t.Fatal("editor initiated library drag")
+	}
+}
+
+func TestLibraryCompiledLocal(t *testing.T) {
+	if os.Getenv("TEXLET_TEST_COMPILE") != "1" {
+		t.Skip("requires XeLaTeX and Ghostscript")
+	}
+	dir := t.TempDir()
+	s := &DesktopService{history: history.New(dir), library: history.NewLibrary(dir), prefs: defaults()}
+	s.prefs.HistoryMode = "all"
+	defer s.jobs.shutdown()
+	ctx, _ := editorForTest(t, s)
+	req := CompileRequest{FormulaID: formulaid.New(), Revision: 1, Body: "x^2", Preamble: defaultPreamble, Mode: "Display", Size: 20, Color: "#123456"}
+	r := s.Compile(ctx, req)
+	if r.Image == "" {
+		t.Fatal(r.Message)
+	}
+	h, err := s.HistoryPage("", "", 0)
+	if err != nil || h.Total != 1 || !h.Items[0].Vector {
+		t.Fatal("snapshot missing", err)
+	}
+	if err = s.FavoriteVersion(h.Items[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.FavoritePreview(ctx, r.ResultID); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.ClearHistory(); err != nil {
+		t.Fatal(err)
+	}
+	s.library = history.NewLibrary(dir)
+	p, err := s.LibraryPage("", "", 0)
+	if err != nil || p.Total != 1 {
+		t.Fatal("lost or duplicate favorite", err)
+	}
+	e, err := s.library.Get(p.Items[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, embed := range []bool{true, false} {
+		format, b, err := storedTransfer(ctx, e, embed)
+		if err != nil || format.Value != "pdf" {
+			t.Fatal(err)
+		}
+		got, err := latexit.Read(ctx, b)
+		if embed && (err != nil || got.Body != req.Body || got.Preamble != req.Preamble) {
+			t.Fatal("source lost", err)
+		}
+		if !embed && err != latexit.ErrMissing {
+			t.Fatal("unexpected source", err)
+		}
+	}
+}
