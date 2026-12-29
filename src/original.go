@@ -156,7 +156,18 @@ func (s *DesktopService) makeImport(ctx context.Context, win *application.Webvie
 			preview.Image = "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString(svg)
 		}
 	} else {
-		kind, pixels, w, h := renderOriginal(ctx, data, page, rtfd)
+		input := data
+		eps := !rtfd && bytes.HasPrefix(data, []byte("%!PS-Adobe-"))
+		if eps {
+			input, page = latexit.EPSPreview(ctx, data)
+			if len(input) == 0 {
+				return result, ctx.Err()
+			}
+		}
+		kind, pixels, w, h := renderOriginal(ctx, input, page, rtfd)
+		if eps {
+			kind = "eps"
+		}
 		if len(pixels) > 0 {
 			preview.OriginalFormat, preview.Width, preview.Height = kind, w, h
 			preview.Image = "data:image/png;base64," + base64.StdEncoding.EncodeToString(pixels)

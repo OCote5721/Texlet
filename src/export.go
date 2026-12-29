@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"texlet.local/app/internal/latexit"
 	"texlet.local/app/internal/tex"
@@ -45,6 +46,37 @@ func (v Settings) exportKey() (exportKey, error) {
 	}, nil
 }
 
+// One unannotated outline per compile snapshot, shared across formats.
+// An undo checkpoint retains its own cache. Failed conversions are retried.
+type outlineCache struct {
+	mu   sync.Mutex
+	opts tex.PDFOptions
+	gs   string
+	data []byte
+}
+
+func (k exportKey) outlined(ctx context.Context, a compiledPage) ([]byte, error) {
+	opts := k.opts
+	opts.Outlined = true
+	cache := a.outline
+	if cache == nil {
+		cache = &outlineCache{}
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if cache.opts == opts && cache.gs == k.gs && len(cache.data) > 0 {
+		return cache.data, nil
+	}
+	data, err := (tex.Compiler{GhostscriptPath: k.gs}).ExportPDF(ctx, a.Artifact, opts)
+	if err == nil {
+		cache.opts, cache.gs, cache.data = opts, k.gs, data
+	}
+	return data, err
+}
+
 func (k exportKey) prepare(ctx context.Context, a compiledPage, markup string) (preparedExport, error) {
 	c := tex.Compiler{GhostscriptPath: k.gs}
 	var data []byte
@@ -52,13 +84,22 @@ func (k exportKey) prepare(ctx context.Context, a compiledPage, markup string) (
 	switch k.format.Value {
 	case "png", "jpeg", "tiff":
 		data, err = c.ExportBitmap(ctx, a.Artifact, k.opts, k.dpi, k.format.Value)
+	case "pdf-outlined":
+		data, err = k.outlined(ctx, a)
 	case "svg", "eps":
-		data, err = c.ExportVector(ctx, a.Artifact, k.opts, k.format.Value)
+		var pdf []byte
+		pdf, err = k.outlined(ctx, a)
+		if err == nil {
+			data, err = c.ExportVector(ctx, a.Artifact, k.opts, k.format.Value, pdf)
+		}
+		if err == nil && k.embed && k.format.Value == "eps" {
+			data, err = latexit.AddEPSPreview(data, pdf)
+		}
 	case "mathml":
 		data, err = tex.MathDocument(markup)
 	case "text":
 		return preparedExport{key: k, data: []byte(a.Source.Body)}, ctx.Err()
-	case "pdf", "pdf-outlined", "rtfd":
+	case "pdf", "rtfd":
 		data, err = c.ExportPDF(ctx, a.Artifact, k.opts)
 	default:
 		return preparedExport{}, errors.New("不支持的导出格式")

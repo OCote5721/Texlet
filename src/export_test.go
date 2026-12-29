@@ -362,7 +362,7 @@ func TestAdditionalFormatsLocal(t *testing.T) {
 				} else if err != nil || got.Body != req.Body || got.Preamble != req.Preamble || got.Mode != req.Mode || got.Size != req.Size || got.Color != req.Color || got.FormulaID != s.jobs.sessions[w].latest.formulaID {
 					t.Fatal(got, err)
 				}
-				if embed && (format == "svg" || format == "mathml") {
+				if embed && (format == "svg" || format == "mathml" || format == "eps") {
 					event, err := s.makeImport(ctx, w, got, b, latexit.PageInfo{}, false)
 					if err != nil || event.Preview == nil || event.Preview.OriginalFormat != format {
 						t.Fatal("missing original preview", err)
@@ -373,5 +373,48 @@ func TestAdditionalFormatsLocal(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestOutlineReuseAndEPSFallback(t *testing.T) {
+	if os.Getenv("TEXLET_TEST_COMPILE") != "1" {
+		t.Skip("requires TeX and Ghostscript")
+	}
+	s := &DesktopService{prefs: defaults()}
+	defer s.jobs.shutdown()
+	ctx, w := editorForTest(t, s)
+	r := s.Compile(ctx, CompileRequest{Revision: 1, Body: "x^2", Preamble: defaultPreamble, Mode: "Display", Size: 20, Color: "#000000"})
+	if r.Image == "" {
+		t.Fatal(r.Message)
+	}
+	page := s.jobs.sessions[w].latest
+	key, _ := defaults().transferKey("save", "pdf-outlined")
+	pdf, err := key.outlined(ctx, page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key.format = formats["eps"]
+	key.embed = true
+	out, err := key.prepare(ctx, page, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, info := latexit.EPSPreview(ctx, out.data)
+	if !bytes.Equal(raw, pdf) || info.Width <= 0 || &page.outline.data[0] != &pdf[0] {
+		t.Fatal("outline not reused")
+	}
+	bad := bytes.Replace(out.data, []byte("%%TeXletPreviewPDF: "), []byte("%%TeXletPreviewPDF: !"), 1)
+	f, err := latexit.Read(ctx, bad)
+	if err != nil || f.Body != "x^2" {
+		t.Fatal(err)
+	}
+	evt, err := s.makeImport(ctx, w, f, bad, latexit.PageInfo{}, false)
+	if err != nil || evt.Preview != nil {
+		t.Fatal("invalid preview retained")
+	}
+	key.opts.Scale = 150
+	changed, err := key.outlined(ctx, page)
+	if err != nil || bytes.Equal(changed, pdf) {
+		t.Fatal("stale scale", err)
 	}
 }

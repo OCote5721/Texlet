@@ -1,10 +1,14 @@
 # LaTeXiT 兼容性研究
 
-**状态** 截至 Build 26，已验证 PDF、PNG、JPEG、TIFF、SVG 和 MathML 的 TeXlet 自读与 LaTeXiT 2.16.6 组件互读。用户反馈在 Mac 上的 PDF 经 PowerPoint 往返可保留信息。具体 Office 版本、保存重开步骤与各插入路径未分别核实。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
+**状态** 截至 Build 27，已验证 PDF、PNG、JPEG、TIFF、SVG 和 MathML 的 TeXlet 自读与 LaTeXiT 2.16.6 组件互读。用户反馈在 Mac 上的 PDF 经 PowerPoint 往返可保留信息。具体 Office 版本、保存重开步骤与各插入路径未分别核实。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
 
 ## 参考版本
 
 以 [LaTeXiT 官方下载页](https://www.chachatelier.fr/latexit/latexit-downloads.php?lang=en) 的 2.16.6 源码为基准。压缩包 SHA-256 为 `056a3790ec3944b3848664bf6bfff7fb29d03ef10fffa3780382dec26ca82797`。本地可将解压后的源码目录放在 `references/LaTeXiT-2.16.6/`。该目录由 Git 忽略，正常构建无需下载。
+
+## Build 27 · EPS 与 SVG
+
+macOS ARM64 本地测试，TeXlet 导出 EPS 后可读回源码和预览。破坏预览注释后仍能恢复公式。旧文件维持源码回读。未验证 LaTeXiT 或 Office 读取此扩展。SVG 转换使用 pdftocairo 的 -noshrink 和 -nocenter。对 10、16、20、22.5、24、30 pt 的 E=mc²，以 8 倍采样对比 rsvg-convert 与轮廓 PDF 的笔画范围，宽高差均在 1 像素内。20 pt 均为 599 × 142 像素。此项未测 WebView 显示。
 
 ## Build 26 · SVG 与 MathML 导入预览
 

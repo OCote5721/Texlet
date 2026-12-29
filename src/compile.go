@@ -38,6 +38,7 @@ type CompileResult struct {
 }
 
 type compiledPage struct {
+	outline *outlineCache
 	tex.Artifact
 	formulaID string
 	thumbnail string
@@ -185,6 +186,7 @@ func (s *DesktopService) Compile(ctx context.Context, req CompileRequest) (resul
 	var err error
 	artifact.Artifact, result.Log, err = c.Compile(ctx, source, req.Size)
 	artifact.Auto = req.Auto
+	artifact.outline = &outlineCache{}
 	if err == nil {
 		var image []byte
 		var log string

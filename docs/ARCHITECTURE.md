@@ -119,7 +119,7 @@ Ghostscript 从裁切后的 PDF 渲染透明 PNG，避免依赖系统 PDF 插件
 
 `copy:<格式>` 和 `save:<格式>` 由快捷键目录注册，系统菜单、预览子菜单与键盘共用。各格式默认留空，轮廓 PDF 分别绑定 ⌘⌥⇧C 和 ⌘⌥⇧S。
 
-SVG 和 EPS 仅转换本地排版结果，前者用 Ghostscript 转曲后通过 pdftocairo 输出，后者用 eps2write 并保留整页边距。MathML 在传输时按需加载 KaTeX，输入来自预览对应的正文和实际模式。Go 端限制长度、深度、元素和属性，重编码后再包入 HTML。嵌入使用与位图共用的压缩归档，SVG 和 HTML 放在原版注释内，EPS 使用私有 DSC 续行。纯文本只输出正文。
+每份编译结果按页面选项和 Ghostscript 路径缓存一份未注释的轮廓 PDF，供轮廓 PDF、SVG 与 EPS 复用。开启嵌入时，EPS 在独立 DSC 注释中保存最多 8 MiB 的预览 PDF。导入时限制解码长度，验证单页并走已有 PDF 渲染器，缺失或损坏时仅恢复源码。SVG 和 EPS 仅转换本地排版结果，前者用 Ghostscript 转曲后通过 pdftocairo 输出，后者用 eps2write 并保留整页边距。MathML 在传输时按需加载 KaTeX，输入来自预览对应的正文和实际模式。Go 端限制长度、深度、元素和属性，重编码后再包入 HTML。嵌入使用与位图共用的压缩归档，SVG 和 HTML 放在原版注释内，EPS 使用私有 DSC 续行。纯文本只输出正文。
 
 RTFD 缓存 PDF，保存为含 TXT.rtf 和 TeXlet.pdf 的新目录。macOS 用 AppKit 构造剪贴板的扁平表示和拖放文件包。导入仅在包内查找一个普通 PDF 附件，不按 RTF 指定的路径加载文件。
 

@@ -15,12 +15,7 @@ import (
 
 // Both converters receive only the immutable, locally typeset page. No external
 // process is ever used to inspect an imported SVG or PostScript document.
-func (c Compiler) ExportVector(ctx context.Context, a Artifact, opts PDFOptions, format string) ([]byte, error) {
-	opts.Outlined = format == "svg"
-	pdf, err := c.ExportPDF(ctx, a, opts)
-	if err != nil {
-		return nil, err
-	}
+func (c Compiler) ExportVector(ctx context.Context, a Artifact, opts PDFOptions, format string, pdf []byte) ([]byte, error) {
 	if format == "svg" {
 		return svgFromPDF(ctx, pdf)
 	}
@@ -85,7 +80,7 @@ func svgFromPDF(ctx context.Context, pdf []byte) ([]byte, error) {
 	defer os.RemoveAll(dir)
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, path, "-svg", "-", "-")
+	cmd := exec.CommandContext(ctx, path, "-svg", "-noshrink", "-nocenter", "-", "-")
 	var out pdfBuffer
 	cmd.Dir = dir
 	cmd.Stdin = bytes.NewReader(pdf)
