@@ -68,11 +68,11 @@ func TestImportFile(t *testing.T) {
 func TestTextAndAttachmentIsolation(t *testing.T) {
 	s := &DesktopService{prefs: defaults()}
 	for _, bad := range []string{"  ", "a\x00b", "\xff"} {
-		if _, err := s.decodeFormula(t.Context(), []byte(bad), true); err == nil {
+		if _, err := s.decodeFormula(t.Context(), []byte(bad), true, nil); err == nil {
 			t.Fatal("invalid body")
 		}
 	}
-	if _, err := s.decodeFormula(t.Context(), []byte("x^2"), false); err == nil {
+	if _, err := s.decodeFormula(t.Context(), []byte("x^2"), false, nil); err == nil {
 		t.Fatal("silently treated document as source")
 	}
 	path := filepath.Join(t.TempDir(), "test.rtfd")

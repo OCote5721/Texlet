@@ -227,3 +227,66 @@ test('template matching favours the default and keeps custom drafts independent'
   assert.equal(restored.preamble.value, '')
   assert.equal(useFormula(prefs, false).preamble.value, 'modified')
 })
+
+test('imported previews track the imported revision and survive edits, failed compilation and undo', async () => {
+  const formula = useFormula(defaults, false)
+  const released = [], requests = []
+  const output = useCompilation(formula.draft, {
+    async ReleaseImports(ids) { released.push(...ids) },
+    async Compile(input) {
+      requests.push(input)
+      return requests.length === 1 ? {revision:input.revision, message:'fail'} :
+        {revision:input.revision, resultID:1, image:'compiled'}
+    },
+  })
+  let zoom = 100
+  const history = useImports(formula, output, () => zoom, value => { zoom = value ?? 100 })
+  const source = id => ({ ...formula.draft.value, body:'x^' + -id, preview: {
+    image:'original', originalFormat:'png', resultID:id, revision:0,
+  } })
+  history.recover(source(-1))
+  assert.equal(output.stale.value,false)
+  zoom = 225
+  formula.body.value = 'edited'
+  assert.equal(output.stale.value,true)
+  history.recover(source(-2))
+  assert.equal(output.stale.value,false)
+  assert.equal(output.preview.value.resultID,-2)
+  history.step(false)
+  assert.equal(zoom,225)
+  assert.equal(output.stale.value,true)
+  assert.equal(output.preview.value.body,'x^1')
+  assert.equal(formula.body.value,'edited')
+  assert.equal(requests.length,0)
+  await history.compile()
+  assert.equal(output.preview.value.originalFormat,'png')
+  assert.equal(output.failure.value.message,'fail')
+  assert.deepEqual(released,[])
+  history.step(true)
+  assert.equal(output.preview.value.resultID,-2)
+  await history.compile()
+  assert.deepEqual(requests[1].retain,[])
+  assert.equal(output.preview.value.originalFormat,undefined)
+  assert.deepEqual(released,[-2])
+  history.step(false)
+  assert.equal(output.preview.value.resultID,-1)
+  history.step(true)
+  assert.equal(output.preview.value.image,'compiled')
+})
+
+test('original previews are released on eviction, discarded redo and rejected imports', async () => {
+  const formula = useFormula(defaults, false)
+  const released = []
+  const output = useCompilation(formula.draft, {async ReleaseImports(ids) { released.push(...ids) }})
+  const history = useImports(formula, output, () => null, () => {})
+  const source = id => ({ ...formula.draft.value, preview:{ resultID:id, originalFormat:'pdf', image:'x' } })
+  for (let i=1;i<=6;i++) history.recover(source(-i))
+  assert.deepEqual(released,[-1])
+  history.step(false)
+  formula.body.value = 'branch'
+  assert.deepEqual(released,[-1,-6])
+  output.busy.value=true
+  assert.equal(history.recover(source(-7)),false)
+  assert.deepEqual(released,[-1,-6,-7])
+  assert.equal(output.preview.value.resultID,-5)
+})

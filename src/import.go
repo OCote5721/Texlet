@@ -58,54 +58,63 @@ func (s *DesktopService) ImportFormula(ctx context.Context, clipboard bool) erro
 		return errChooseFormula
 	}
 	var data []byte
-	var plain bool
+	var ext string
 	var err error
 	if clipboard {
-		data, plain, err = pasteFormula()
+		data, ext, err = pasteFormula()
 	} else {
 		path, e := s.app.Dialog.OpenFile().AttachToWindow(win).SetTitle("打开公式").SetMessage("恢复到当前窗口，可撤销，不自动编译").
 			CanChooseFiles(true).CanChooseDirectories(false).AddFilter("公式文件", formulaFilter()).PromptForSingleSelection()
 		if e != nil || path == "" {
 			return e
 		}
-		plain = formats["text"].accepts(filepath.Ext(path))
+		ext = filepath.Ext(path)
 		data, err = readFormulaFile(path)
 	}
 	if err != nil {
 		return err
 	}
-	return s.openFormula(ctx, win, data, plain)
+	return s.openFormula(ctx, win, data, ext)
 }
 
 var importSlots = make(chan struct{}, 2)
 
-func (s *DesktopService) openFormula(ctx context.Context, win *application.WebviewWindow, data []byte, plain bool) error {
+func (s *DesktopService) openFormula(ctx context.Context, win *application.WebviewWindow, data []byte, ext string) error {
 	select {
 	case importSlots <- struct{}{}:
 		defer func() { <-importSlots }()
 	default:
 		return errors.New("正在读取公式，请稍后重试")
 	}
-	f, err := s.decodeFormula(ctx, data, plain)
+	var page latexit.PageInfo
+	plain := formats["text"].accepts(ext)
+	f, err := s.decodeFormula(ctx, data, plain, &page)
 	if err != nil {
 		return err
 	}
 	if !formulaid.Valid(f.FormulaID) {
 		f.FormulaID = formulaid.New()
 	}
-	draft := &CompileRequest{FormulaID: f.FormulaID, Body: f.Body, Preamble: f.Preamble, Mode: f.Mode, Size: f.Size, Color: f.Color}
+	if plain {
+		data = nil
+	}
+	draft, err := s.makeImport(ctx, win, f, data, page, formats["rtfd"].accepts(ext))
+	if err != nil {
+		return err
+	}
 	if ctx.Err() == nil && s.editors.contains(win) {
 		win.DispatchWailsEvent(&application.CustomEvent{Name: "workspace:import", Data: draft})
 	}
 	return ctx.Err()
 }
 
-func (s *DesktopService) droppedFormula(win *application.WebviewWindow, data []byte, name string, err error) {
+func (s *DesktopService) droppedFormula(win *application.WebviewWindow, data []byte, name, ext string, err error) {
 	if err == nil && name != "" {
+		ext = filepath.Ext(name)
 		data, err = readFormulaFile(name)
 	}
 	if err == nil {
-		err = s.openFormula(context.Background(), win, data, formats["text"].accepts(filepath.Ext(name)))
+		err = s.openFormula(context.Background(), win, data, ext)
 	}
 	if err != nil && s.editors.contains(win) {
 		win.DispatchWailsEvent(&application.CustomEvent{Name: "workspace:import-error", Data: err.Error()})
@@ -122,9 +131,9 @@ func formulaFilter() string {
 	return strings.Join(list, ";")
 }
 
-func (s *DesktopService) decodeFormula(ctx context.Context, data []byte, plain bool) (latexit.Formula, error) {
+func (s *DesktopService) decodeFormula(ctx context.Context, data []byte, plain bool, page *latexit.PageInfo) (latexit.Formula, error) {
 	if !plain {
-		return latexit.Read(ctx, data)
+		return latexit.ReadWithPage(ctx, data, page)
 	}
 	if len(data) > 1<<20 {
 		return latexit.Formula{}, latexit.ErrLimit

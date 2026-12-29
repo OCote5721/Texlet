@@ -31,7 +31,7 @@ function waitForCompile() {
 }
 const offImport = Events.On('workspace:import', e => {
   if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
-  if (!recover(e.data as CompileRequest)) waitForCompile()
+  if (!recover(e.data as Parameters<typeof recover>[0])) waitForCompile()
 })
 onUnmounted(offImport)
 

@@ -46,6 +46,10 @@ type compiledPage struct {
 // Only a registered editor can submit a job. The window comes from Wails,
 // never from a client-supplied window number or the currently focused window.
 type compileSession struct {
+	// Negative IDs are window-local originals. They never enter the compiler
+	// or its transformed-output cache.
+	imports      map[int]*originalPreview
+	nextImport   int
 	retained     map[int]compiledPage
 	resultID     int
 	output       preparedExport

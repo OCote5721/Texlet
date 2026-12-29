@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import type { SyntaxMode } from './texLanguage'
-import type { useCompilation } from './useCompilation'
+import type { ImportedImage, useCompilation } from './useCompilation'
 import type { CompileRequest, Settings } from './bridge'
 
 export const modes = ['Align', 'Display', 'Inline', 'Text'] as const
@@ -64,12 +64,16 @@ export function useImports<T>(
   type Snapshot = ReturnType<typeof snapshot>
   const past: Snapshot[] = []
   const future: Snapshot[] = []
+  function clearFuture() {
+    compilation.release(...future.map(item => item.output.preview))
+    future.length = 0
+  }
   let replacing = false
   watch([body, preamble, requested, color, size], () => {
-    if (!replacing) future.length = 0
+    if (!replacing) clearFuture()
   }, { flush: 'sync' })
 
-  function apply(data: Omit<CompileRequest, 'revision' | 'retain'>, saved?: Snapshot) {
+  function apply(data: Omit<CompileRequest, 'revision' | 'retain'>, saved?: Snapshot, image?: ImportedImage) {
     replacing = true
     try {
       formula.formulaID.value = data.formulaID
@@ -79,17 +83,21 @@ export function useImports<T>(
       color.value = data.color
       size.value = data.size
       imported.value = saved?.imported ?? true
-      compilation.restore(saved?.output)
+      if (saved) compilation.restore(saved.output)
+      else compilation.restoreImported(image)
       restore(saved?.ui)
     } finally { replacing = false }
   }
 
-  function recover(data: Omit<CompileRequest, 'revision' | 'retain'>) {
-    if (compilation.busy.value) return false
-    future.length = 0
+  function recover(data: Omit<CompileRequest, 'revision' | 'retain'> & { preview?: ImportedImage }) {
+    if (compilation.busy.value) {
+      compilation.release(data.preview)
+      return false
+    }
+    clearFuture()
     past.push(snapshot())
-    if (past.length > 4) past.shift()
-    apply(data)
+    if (past.length > 4) compilation.release(past.shift()?.output.preview)
+    apply(data, undefined, data.preview)
     return true
   }
   function step(redo: boolean) {
@@ -102,7 +110,7 @@ export function useImports<T>(
     return true
   }
   function compile() {
-    const ids = [...past, ...future].flatMap(s => s.output.preview ? [s.output.preview.resultID] : [])
+    const ids = [...past, ...future].flatMap(s => s.output.preview && s.output.preview.resultID > 0 ? [s.output.preview.resultID] : [])
     return compilation.compile(ids, requested.value === 'Auto', formula.formulaID.value)
   }
   return { imported, recover, step, compile, available: (redo: boolean) => !!(redo ? future : past).length }

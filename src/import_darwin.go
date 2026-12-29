@@ -3,7 +3,7 @@ package main
 /*
 #include <stdint.h>
 #include <stdlib.h>
-int texletPaste(void **bytes, int limit,int *plain);
+int texletPaste(void **bytes, int limit,int *kind);
 void texletRegisterDrop(void *window, uintptr_t handle, int limit);
 */
 import "C"
@@ -18,12 +18,12 @@ import (
 	"texlet.local/app/internal/latexit"
 )
 
-func pasteFormula() ([]byte, bool, error) {
-	var plain C.int
+func pasteFormula() ([]byte, string, error) {
+	var kind C.int
 	var data []byte
 	err := application.InvokeSyncWithError(func() error {
 		var p unsafe.Pointer
-		n := C.texletPaste(&p, latexit.MaxFile, &plain)
+		n := C.texletPaste(&p, latexit.MaxFile, &kind)
 		if n < 0 {
 			return latexit.ErrLimit
 		}
@@ -34,7 +34,14 @@ func pasteFormula() ([]byte, bool, error) {
 		data = C.GoBytes(p, n)
 		return nil
 	})
-	return data, plain != 0, err
+	var ext string
+	switch kind {
+	case 1:
+		ext = ".tex"
+	case 2:
+		ext = ".rtfd"
+	}
+	return data, ext, err
 }
 
 type formulaDrop struct {
@@ -60,7 +67,7 @@ func (s *DesktopService) registerFormulaDrop(win *application.WebviewWindow) {
 func texletReleaseDrop(h C.uintptr_t) { cgo.Handle(h).Delete() }
 
 //export texletDropped
-func texletDropped(h C.uintptr_t, p unsafe.Pointer, n C.int, path *C.char) {
+func texletDropped(h C.uintptr_t, p unsafe.Pointer, n C.int, path *C.char, rtfd C.int) {
 	target := cgo.Handle(h).Value().(formulaDrop)
 	var data []byte
 	var name string
@@ -75,5 +82,9 @@ func texletDropped(h C.uintptr_t, p unsafe.Pointer, n C.int, path *C.char) {
 	default:
 		err = errChooseFormula
 	}
-	go target.service.droppedFormula(target.win, data, name, err)
+	var ext string
+	if rtfd != 0 {
+		ext = ".rtfd"
+	}
+	go target.service.droppedFormula(target.win, data, name, ext, err)
 }

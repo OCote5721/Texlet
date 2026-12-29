@@ -14,9 +14,19 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
 
-// Read only embedded formula metadata. Never render an import or copy its pixels
-// or PDF into the trusted export cache.
-func Read(ctx context.Context, data []byte) (out Formula, err error) {
+// Read only embedded formula metadata. Never render an import in this parser.
+func Read(ctx context.Context, data []byte) (Formula, error) {
+	return ReadWithPage(ctx, data, nil)
+}
+
+// PageInfo describes the original sheet for a read-only preview. An invisible
+// curve envelope alone doesn't prove that all visible text was outlined.
+type PageInfo struct {
+	Width, Height float64
+	Outlined      bool
+}
+
+func ReadWithPage(ctx context.Context, data []byte, info *PageInfo) (out Formula, err error) {
 	if len(data) > MaxFile {
 		return Formula{}, ErrLimit
 	}
@@ -65,14 +75,33 @@ func Read(ctx context.Context, data []byte) (out Formula, err error) {
 	if pdf.Encrypt != nil || pdf.EnsurePageCount() != nil || pdf.PageCount != 1 {
 		return Formula{}, ErrPDF
 	}
-	page, _, _, err := pdf.PageDict(ctx, 1, false)
+	page, _, attrs, err := pdf.PageDict(ctx, 1, false)
 	if err != nil || page == nil {
 		return Formula{}, ErrPDF
+	}
+	if info != nil && attrs != nil {
+		*info = PageInfo{}
+		box := attrs.CropBox
+		if box == nil {
+			box = attrs.MediaBox
+		}
+		if box != nil {
+			info.Width, info.Height = box.Width(), box.Height()
+			if attrs.Rotate%180 != 0 {
+				info.Width, info.Height = info.Height, info.Width
+			}
+		}
 	}
 	if page["Contents"] != nil {
 		stream, e := pdf.PageContent(page, 1)
 		if e != nil && !errors.Is(e, model.ErrNoContent) {
 			return Formula{}, readError(e)
+		}
+		// LaTeXiT also stores source in annotations on outlined pages.
+		// Inspect the page's actual resources independently of the carrier.
+		if info != nil && attrs != nil && attrs.Resources["XObject"] == nil && bytes.Contains(stream, []byte(" c")) {
+			fonts, fontErr := pdf.DereferenceDict(attrs.Resources["Font"])
+			info.Outlined = fontErr == nil && len(fonts) == 0
 		}
 		if f, e := graphic(stream); !errors.Is(e, ErrMissing) {
 			return f, e

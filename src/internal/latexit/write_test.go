@@ -32,7 +32,11 @@ func TestEmbed(t *testing.T) {
 			if err = api.Validate(ctx, bytes.NewReader(out), cfg, nil); err != nil {
 				t.Fatal(err)
 			}
-			got, err := Read(ctx, out)
+			var info PageInfo
+			got, err := ReadWithPage(ctx, out, &info)
+			if info.Width != 100 || info.Height != 40 || info.Outlined != outlined {
+				t.Fatal(info, outlined)
+			}
 			if err != nil || got != f {
 				t.Fatal(got, err)
 			}

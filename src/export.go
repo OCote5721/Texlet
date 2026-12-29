@@ -176,41 +176,63 @@ func (v Settings) transferKey(action, override string) (exportKey, error) {
 
 // Only the native dialog chooses a destination. Never accept a path from JS.
 func (s *DesktopService) ExportPreview(ctx context.Context, id int, action, override, markup string) (string, error) {
-	key, err := s.Settings().transferKey(action, override)
-	if err != nil {
-		return "", err
-	}
-	if (key.format.Value == "mathml") != (markup != "") {
-		return "", errPreviewChanged
-	}
-	data, err := s.prepareTransfer(ctx, id, key, markup)
-	if err != nil {
-		return "", err
-	}
-	if current, e := s.Settings().transferKey(action, override); e != nil || key != current {
-		return "", errPreviewChanged
-	}
 	win := caller(ctx)
-	// Hold the immutable snapshot across dialogs and asynchronous drags.
-	page, err := s.jobs.page(win, id)
-	if err != nil {
-		return "", err
-	}
-	format := key.format
-	switch action {
-	case "save":
-		message := "导出当前预览（不含可编辑源码）"
+	var data []byte
+	var page compiledPage
+	var format exportFormat
+	var err error
+	var unchanged func() bool
+	var message string
+	if id < 0 {
+		original, e := s.originalForTransfer(ctx, id, override)
+		if e != nil {
+			return "", e
+		}
+		if !s.Settings().EmbedSource {
+			return "", errOriginalSource
+		}
+		format, data, page = original.format, original.data, original.record
+		message = "保留导入原件及其中的可编辑源码"
+		unchanged = func() bool { return s.Settings().EmbedSource }
+	} else {
+		key, e := s.Settings().transferKey(action, override)
+		if e != nil {
+			return "", e
+		}
+		if (key.format.Value == "mathml") != (markup != "") {
+			return "", errPreviewChanged
+		}
+		data, err = s.prepareTransfer(ctx, id, key, markup)
+		if err != nil {
+			return "", err
+		}
+		page, err = s.jobs.page(win, id)
+		if err != nil {
+			return "", err
+		}
+		format = key.format
+		message = "导出当前预览（不含可编辑源码）"
 		if format.Value == "text" {
 			message = "仅导出已编译的公式正文"
 		} else if key.embed {
 			message = "导出当前预览（含正文与完整导言区）"
 		}
+		unchanged = func() bool {
+			current, e := s.Settings().transferKey(action, override)
+			return e == nil && key == current
+		}
+	}
+	if !unchanged() {
+		return "", errPreviewChanged
+	}
+	switch action {
+	case "save":
 		path, err := s.app.Dialog.SaveFile().AttachToWindow(win).SetMessage(message).
 			SetFilename("TeXlet"+format.Extension).AddFilter(format.Name, format.filter()).CanCreateDirectories(true).SetButtonText("导出").PromptForSingleSelection()
 		if err != nil || path == "" {
 			return "", err
 		}
-		if current, e := s.Settings().transferKey(action, override); e != nil || key != current {
+		if !unchanged() {
 			return "", errPreviewChanged
 		}
 		if err = format.writeFile(path, data); err != nil {

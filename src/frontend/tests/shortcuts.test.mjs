@@ -139,3 +139,14 @@ test('per-format bindings stay independent from the default and the submenu foll
   assert.equal(groups[0].choices.find(item=>item.title==='SVG').shortcut,'alt+shift+c')
   assert.equal(groups[1].choices.find(item=>item.title.startsWith('MathML')).shortcut,'b')
 })
+
+test('the default transfer row names the imported original until compilation', () => {
+  const calls = []
+  const menu = previewMenu(true, true, 'pdf-outlined', {}, (...args)=>calls.push(args),
+    ()=>{}, ()=>{}, ()=>{}, 'tiff')
+  assert.equal(menu.items[0].choices[0].title, '原格式 · TIFF')
+  assert.equal(menu.items[1].choices[0].title, '原格式 · TIFF')
+  menu.run[0]()
+  menu.run[menu.items[0].choices.length]()
+  assert.deepEqual(calls,[['copy',''],['save','']])
+})

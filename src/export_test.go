@@ -335,7 +335,7 @@ func TestAdditionalFormatsLocal(t *testing.T) {
 				if err != nil || !bytes.Equal(b, data) {
 					t.Fatal("file mismatch", err)
 				}
-				got, err := s.decodeFormula(ctx, b, format == "text")
+				got, err := s.decodeFormula(ctx, b, format == "text", nil)
 				switch format {
 				case "text":
 					if err != nil || string(b) != req.Body || got.Body != req.Body || got.Size != v.DefaultSize {

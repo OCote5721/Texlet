@@ -1,7 +1,7 @@
 #import <Cocoa/Cocoa.h>
 
 extern void texletReleaseDrop(uintptr_t);
-extern void texletDropped(uintptr_t, void *, int, char *);
+extern void texletDropped(uintptr_t, void *, int, char *, int);
 
 static NSData *formulaData(NSPasteboard *pb) {
     for (NSString *type in @[NSPasteboardTypePDF, @"public.svg-image", @"com.adobe.encapsulated-postscript",
@@ -11,13 +11,14 @@ static NSData *formulaData(NSPasteboard *pb) {
     return nil;
 }
 
-int texletPaste(void **bytes, int limit, int *plain) {
+int texletPaste(void **bytes, int limit, int *kind) {
     @autoreleasepool {
         NSPasteboard *pb = NSPasteboard.generalPasteboard;
         NSData *data = formulaData(pb);
+        if (data && [pb.types containsObject:NSPasteboardTypePDF] && [pb.types containsObject:NSPasteboardTypeRTFD]) *kind = 2;
         if (!data) {
             data = [pb dataForType:NSPasteboardTypeString];
-            *plain = 1;
+            *kind = 1;
         }
         if (data.length > limit) return -1;
         if (!data.length) return 0;
@@ -56,17 +57,17 @@ int texletPaste(void **bytes, int limit, int *plain) {
     if (pb.pasteboardItems.count == 1) {
         NSData *data = formulaData(pb);
         if (data.length) {
-            texletDropped(self.handle, (void *)data.bytes, data.length > self.limit ? -1 : (int)data.length, NULL);
+            texletDropped(self.handle, (void *)data.bytes, data.length > self.limit ? -1 : (int)data.length, NULL, [pb.types containsObject:NSPasteboardTypePDF] && [pb.types containsObject:NSPasteboardTypeRTFD]);
             return YES;
         }
         NSString *fileURL = [pb stringForType:NSPasteboardTypeFileURL];
         NSURL *url = fileURL ? [NSURL URLWithString:fileURL] : nil;
         if (url.isFileURL && (!url.host.length || [url.host isEqualToString:@"localhost"])) {
-            texletDropped(self.handle, NULL, 0, (char *)url.fileSystemRepresentation);
+            texletDropped(self.handle, NULL, 0, (char *)url.fileSystemRepresentation, 0);
             return YES;
         }
     }
-    texletDropped(self.handle, NULL, 0, NULL);
+    texletDropped(self.handle, NULL, 0, NULL, 0);
     return NO;
 }
 - (void)dealloc {

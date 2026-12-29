@@ -9,13 +9,13 @@ type Command = { title: string; icon: string; divider: boolean; disabled: boolea
 // Capture the callbacks at popup time, including the one-shot format selection.
 export function previewMenu(mac: boolean, ready: boolean, current: string, changes: Overrides,
   transfer: (action: TransferAction, format: string) => void, open: (clipboard: boolean) => void,
-  duplicate: () => void, history: () => void) {
+  duplicate: () => void, history: () => void, original?: string) {
   const items: Command[] = []
   const run: (() => void)[] = []
   function group(action: 'copy' | 'save', title: string, icon: string) {
     const shortcut = binding(shortcuts.find(item => item.id === action)!, changes)
-    const label = formats.find(f => f.value === current)?.label ?? current
-    const choices = [{ title: '默认格式 · ' + label, divider: false, shortcut }]
+    const label = formats.find(f => f.value === (original || current))?.label ?? current
+    const choices = [{ title: (original ? '原格式 · ' : '默认格式 · ') + label, divider: false, shortcut }]
     run.push(() => transfer(action, ''))
     for (const f of formats) {
       const item = shortcuts.find(item => item.id === action + ':' + f.value)!

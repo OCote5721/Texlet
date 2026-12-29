@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Events } from '@wailsio/runtime'
 import { fitPercent, previewPaper } from '../zoom'
 import { previewMenu, type TransferAction } from '../previewMenu'
+import type { Preview } from '../useCompilation'
 import { mathMarkup } from '../mathml'
 import formats from '../formats.json'
 import PreviewZoom from './PreviewZoom.vue'
@@ -12,7 +13,7 @@ const props = defineProps<{
   imported: boolean
   mac: boolean
   settings: Settings
-  result?: CompileResult & { color: string; body: string; mode: string }
+  result?: Preview
   stale: boolean
   failure?: Pick<CompileResult, 'message' | 'section' | 'line' | 'log'>
 }>()
@@ -89,8 +90,11 @@ async function transfer(action: TransferAction, override = '') {
   if (!props.result) return inform('请先编译公式', true)
   transferring.value = true
   try {
-    const { resultID, body, mode } = props.result
-    const format = override || props.settings.exportFormat
+    const { resultID, body, mode, originalFormat } = props.result
+    if (originalFormat && override && override !== originalFormat) {
+      return inform('当前为导入原件，请先编译再更换格式', true)
+    }
+    const format = originalFormat || override || props.settings.exportFormat
     const markup = format === 'mathml' ? await mathMarkup(body, mode) : ''
     const message = await DesktopService.ExportPreview(resultID, action, override, markup)
     if (message) inform(message)
@@ -117,9 +121,10 @@ async function openFormula(clipboard: boolean) {
 
 const point = ref({ x: 0, y: 0 })
 const fallback = ref(false)
-const format = computed(() => formats.find(f => f.value === props.settings.exportFormat)?.name)
+const original = computed(() => props.result?.originalFormat)
+const format = computed(() => formats.find(f => f.value === (original.value || props.settings.exportFormat))?.name)
 const actions = computed(() => previewMenu(props.mac, !!props.result, props.settings.exportFormat,
-  props.settings.shortcuts, transfer, openFormula, () => emit('duplicate'), () => DesktopService.OpenHistory()))
+  props.settings.shortcuts, transfer, openFormula, () => emit('duplicate'), () => DesktopService.OpenHistory(), original.value))
 function choose(index: number) {
   fallback.value = false
   void actions.value.run[index]?.()
@@ -167,13 +172,15 @@ defineExpose({ manualZoom: manual, adjust, restore, transfer, openFormula, infor
         :title="result ? (mac ? `拖出 ${format}，或右键选择复制和导出` : `右键导出 ${format}`) : '拖入含源码的公式图片，或右键打开文件'"
         @pointerdown="down" @pointermove="move" @lostpointercapture="start=undefined"
         @contextmenu.prevent="menu">
-        <img v-if="result" :src="result.image" alt="XeLaTeX 排版结果" draggable="false"
+        <img v-if="result" :src="result.image" :alt="original ? '导入原件预览' : 'XeLaTeX 排版结果'" draggable="false"
           :style="{ width: result.width * zoom / 100 + 'px', height: result.height * zoom / 100 + 'px' }">
       </div>
       <div v-if="imported && !result && !failure" class="recovered" role="status">
         <strong>已恢复公式</strong>
         <span>请核对导言区和正文，确认来源可信后再编译。</span>
       </div>
+      <span v-if="original && !notice && !failure" class="original" role="status"
+        title="复制和导出保留原件及源码。请核对来源后再编译。">原件 · {{ format }}</span>
       <span v-if="notice" class="notice" :class="{ problem }" role="status">{{ notice }}</span>
       <span v-else-if="stale" class="stale" role="status">预览已过期</span>
       <div v-if="failure" class="diagnostic" role="alert">
@@ -222,11 +229,13 @@ defineExpose({ manualZoom: manual, adjust, restore, transfer, openFormula, infor
 .recovered strong { font-weight: 600; font-size: 13px; }
 .canvas.draggable { cursor: grab; }
 .canvas.draggable:active { cursor: grabbing; }
-.stale, .diagnostic, .notice {
+.original, .stale, .diagnostic, .notice {
   position: absolute; background: color-mix(in srgb, var(--surface) 96%, transparent);
   font-size: 11px; box-shadow: 0 1px 4px #0002;
 }
-.stale { right: 7px; top: 7px; border-radius: 5px; padding: 2px 6px; color: var(--muted); }
+.original { left: 7px; }
+.stale { right: 7px; }
+.original, .stale { top: 7px; border-radius: 5px; padding: 2px 6px; color: var(--muted); }
 .notice {
   left: 50%; top: 7px; transform: translateX(-50%); width: max-content; max-width: 94%;
   padding: 3px 8px; border-radius: 5px; overflow-wrap: anywhere; pointer-events: none;
