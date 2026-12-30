@@ -1,0 +1,30 @@
+(version 1)
+(deny default)
+(import "dyld-support.sb")
+
+;; No fork, shell, other executables, network, or access to the real home.
+(deny network*)
+(allow process-exec (literal (param "BIN")))
+(allow sysctl-read)
+(allow mach-lookup
+  (global-name "com.apple.FontObjectsServer")
+  (global-name "com.apple.FontServer")
+  (global-name "com.apple.system.notification_center"))
+(allow file-read-metadata
+  (literal "/") (literal "/usr") (literal "/usr/local")
+  (literal "/Library") (literal "/private") (literal "/private/var")
+  (literal "/private/etc") (literal "/etc") (literal "/var") (literal "/tmp"))
+(allow file-read* file-map-executable
+  (literal (param "BIN"))
+  (subpath "/System/Library") (subpath "/usr/lib")
+  (regex #"^/(opt/homebrew|usr/local)/(Cellar|opt)/[^/]+/([^/]+/)?lib/.*[.]dylib$"))
+(allow file-read*
+  (subpath "/usr/share") (subpath "/Library/Fonts") (subpath "/Library/TeX")
+  (subpath "/usr/local/texlive") (subpath "/private/etc/fonts")
+  (subpath "/private/etc/texmf") (literal "/private/etc/localtime")
+  (literal "/dev/urandom") (literal "/dev/random")
+  (regex #"^/(opt/homebrew|usr/local)/(Cellar|opt)/(ghostscript|fontconfig|poppler)/")
+  (regex #"^/(opt/homebrew|usr/local)/(etc/fonts|share/(ghostscript|poppler))/"))
+(allow file-read* file-write* (literal "/dev/null") (subpath (param "WORK")))
+(allow file-read* (require-all (vnode-type SYMLINK)
+  (require-any (subpath "/opt/homebrew") (subpath "/usr/local"))))

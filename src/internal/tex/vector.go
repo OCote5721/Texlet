@@ -85,9 +85,7 @@ func svgFromPDF(ctx context.Context, pdf []byte) ([]byte, error) {
 	cmd.Dir = dir
 	cmd.Stdin = bytes.NewReader(pdf)
 	cmd.Stdout = &out
-	cmd.WaitDelay = time.Second
-	configureCancellation(cmd)
-	err = cmd.Run()
+	err = runWorker(ctx, cmd)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}

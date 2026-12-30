@@ -2,7 +2,7 @@
 
 TeXlet 是面向科研写作和演示文稿的独立桌面公式编辑器项目。先在 macOS ARM64 上验证从 PowerPoint 取回 LaTeXiT 公式、修改源码并放回幻灯片的完整流程，再完善 Windows x64 版本。
 
-**0.1.0 DEV · Build 30 · 支持快捷收藏、管理文件夹和复制历史快照。** 首窗预填 `E=mc^2`。点击「LaTeX」或按 ⌘T，用本机 XeLaTeX 编译并预览裁切后的 PDF。⌘Enter 仍可编译。编辑不会自动编译，关窗即丢弃该窗口的草稿和预览。
+**0.1.0 DEV · Build 31 · macOS 编译及外部转换工具启用进程隔离。** 首窗预填 `E=mc^2`。点击「LaTeX」或按 ⌘T，用本机 XeLaTeX 编译并预览裁切后的 PDF。⌘Enter 仍可编译。编辑不会自动编译，关窗即丢弃该窗口的草稿和预览。
 
 按 ⌘O 打开含源码的公式文件，或将文件拖入工作台。macOS 支持 ⌘⇧V 粘贴公式图片，⌘V 仍粘贴文本。导入成功后，当前窗口恢复导言区、正文、模式、字号与前景色。导言区保持原来的开合状态与高度。按 ⌘Z 撤销导入，按 ⌘⇧Z 重做。如需单独编辑，先按 ⌘N。核对内容和来源后再手动编译。导入失败不会替换草稿。
 
@@ -33,7 +33,7 @@ macOS 可在历史和收藏中选中条目按 ⌘C，或拖出左侧缩略图。
 
 普通 PDF、轮廓字体 PDF、PNG、JPEG、TIFF、SVG 和 MathML 均可由 TeXlet 回读，并已通过 LaTeXiT 2.16.6 组件互读检查。第三方软件可能重写图形并清除源码，已有一次 Mac PowerPoint 的 PDF 往返成功反馈。其他格式经 PowerPoint 往返尚未验证。建议保留原始文件。
 
-编译需要 XeLaTeX、amsmath、amssymb、xcolor 和 Ghostscript。应用会自动探测，找不到时可在「设置 → 编译」中选择或填写完整路径。缺少工具仍可编辑。**系统沙盒尚未启用，只编译可信的正文与导言区。**
+编译需要 XeLaTeX、amsmath、amssymb、xcolor 和 Ghostscript。应用会自动探测，找不到时可在「设置 → 编译」中选择或填写完整路径。缺少工具仍可编辑。**请只编译可信的正文与导言区。** macOS 默认隔离 XeLaTeX、xdvipdfmx、Ghostscript 和 pdftocairo。导入后仍需手动编译。隔离不可用时会停止任务。建议使用系统级 MacTeX 和 Homebrew 安装的工具。用户目录中的宏包、字体、自定义路径及依赖外部命令的宏包可能不可用，可将所需宏定义直接放在导言中，或使用发行版提供的包和字体。Windows 和 Linux 尚未启用同等隔离。详见[隔离边界](docs/ARCHITECTURE.md#build-31-macos-编译隔离)。
 
 ## 从源码构建
 

@@ -1,6 +1,6 @@
 # 开发路线图
 
-当前验收包为 0.1.0 DEV · Build 30。普通和轮廓字体 PDF 支持源码嵌入与回读，已验证 LaTeXiT 2.16.6 组件互读。用户反馈 Mac 端 PowerPoint 往返能保留公式信息，具体 Office 版本与不同路径仍需分开记录。日常试用目标是在 Mac 上从保存并重开的 PowerPoint 中取回公式，修改后再放回原页。
+当前验收包为 0.1.0 DEV · Build 31。普通和轮廓字体 PDF 支持源码嵌入与回读，已验证 LaTeXiT 2.16.6 组件互读。用户反馈 Mac 端 PowerPoint 往返能保留公式信息，具体 Office 版本与不同路径仍需分开记录。日常试用目标是在 Mac 上从保存并重开的 PowerPoint 中取回公式，修改后再放回原页。
 
 下文按依赖安排工作，阶段号与 Build 号独立，不预设发布日期。各项取舍见 [LaTeXiT 功能对照](FEATURE_PARITY.md)，文件、剪贴板与拖放的测试记录按[兼容性研究](COMPATIBILITY.md)分别维护。
 
@@ -118,7 +118,12 @@ Build 29 使用独立 JSON 索引和外置 PNG、PDF，按需迁移 Build 28 并
 
 Build 30 增加收藏快捷键、按内容匹配的星标、名称与文件夹管理、导言搜索和 macOS 选中复制。删除文件夹保留公式。
 
-Build 31 计划优先处理编译安全隔离，继续保持导入后手动编译。
+## 首版收尾
+
+原则上冻结新增功能。Build 31 在 macOS 隔离 XeLaTeX、xdvipdfmx、Ghostscript 和 SVG 转换工具，导入后保持手动编译。测试范围与未覆盖风险见[编译隔离](ARCHITECTURE.md#build-31-macos-编译隔离)。
+
+1. 安全与稳定性。继续验证资源上限、异常退出清理、配置损坏恢复、导入解析边界和目标系统兼容性。Windows 评估 AppContainer 与 Job Object，并在实机验收。
+2. 发布准备。Windows x64、国际化、首次启动及依赖检测、安装包、图标、许可证、文档和跨平台回归。Beta 验证安全及 Windows 可用性，RC 冻结功能并修复问题，目标为 0.1.0。
 
 ## 阶段三 · Windows x64（P1）
 

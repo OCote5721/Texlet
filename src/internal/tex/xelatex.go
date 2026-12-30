@@ -95,28 +95,35 @@ func (x XeLaTeX) Typeset(ctx context.Context, s Source) (Page, string, error) {
 
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, path, "-no-shell-escape", "-no-parse-first-line",
-		"-interaction=nonstopmode", "-file-line-error", "-halt-on-error", "formula.tex")
-	cmd.Dir = dir
-	// GUI launches may lack the TeX bin directory needed by xdvipdfmx.
-	dirs := []string{filepath.Dir(path)}
-	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-		if filepath.IsAbs(dir) {
-			dirs = append(dirs, dir)
-		}
+	args := []string{"-no-shell-escape", "-no-parse-first-line",
+		"-interaction=nonstopmode", "-file-line-error", "-halt-on-error", "formula.tex"}
+	if runtime.GOOS == "darwin" {
+		args = append([]string{"-no-pdf"}, args...)
 	}
-	cmd.Env = append(cmd.Environ(), "PATH="+strings.Join(dirs, string(os.PathListSeparator)),
-		"openin_any=p", "openout_any=p", "TEXMFOUTPUT="+dir)
-	cmd.WaitDelay = time.Second
-	configureCancellation(cmd)
+	cmd := exec.CommandContext(ctx, path, args...)
+	cmd.Dir = dir
+	if runtime.GOOS != "darwin" {
+		// GUI launches may lack the TeX bin directory needed by xdvipdfmx.
+		dirs := []string{filepath.Dir(path)}
+		for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+			if filepath.IsAbs(dir) {
+				dirs = append(dirs, dir)
+			}
+		}
+		cmd.Env = append(cmd.Environ(), "PATH="+strings.Join(dirs, string(os.PathListSeparator)),
+			"openin_any=p", "openout_any=p", "TEXMFOUTPUT="+dir)
+	}
 	var output trace
 	cmd.Stdout, cmd.Stderr = &output, &output
-	err = cmd.Run()
+	err = runWorker(ctx, cmd)
 	log := string(output)
 	if ctx.Err() != nil {
 		return Page{}, log, ctx.Err()
 	}
 	if err != nil {
+		if strings.Contains(log, "sandbox-exec:") {
+			return Page{}, log, fmt.Errorf("无法启动隔离编译，请检查 macOS 版本和 TeX 安装路径 · %w", err)
+		}
 		if message := doc.diagnostic(log); message != nil {
 			return Page{}, log, message
 		}
@@ -129,6 +136,19 @@ func (x XeLaTeX) Typeset(ctx context.Context, s Source) (Page, string, error) {
 	size, err := documentSize(log)
 	if err != nil {
 		return Page{}, log, err
+	}
+	if runtime.GOOS == "darwin" {
+		// Keep the driver out of TeX's process tree and share the same deadline.
+		driver := exec.CommandContext(ctx, filepath.Join(filepath.Dir(path), "xdvipdfmx"), "-q", "-o", "formula.pdf", "formula.xdv")
+		driver.Dir, driver.Stdout, driver.Stderr = dir, &output, &output
+		err = runWorker(ctx, driver)
+		log = string(output)
+		if ctx.Err() != nil {
+			return Page{}, log, ctx.Err()
+		}
+		if err != nil {
+			return Page{}, log, fmt.Errorf("xdvipdfmx 生成 PDF 失败，请检查 TeX 安装与隔离日志 · %w", err)
+		}
 	}
 	data, err := readPDF(filepath.Join(dir, "formula.pdf"))
 	if err != nil {
@@ -150,7 +170,7 @@ func documentSize(log string) (float64, error) {
 	return 0, errors.New("无法读取导言区生效的字号")
 }
 
-var pageSummary = regexp.MustCompile(`(?m)^Output written on formula\.pdf \(1 page[),]`)
+var pageSummary = regexp.MustCompile(`(?m)^Output written on formula\.(?:pdf|xdv) \(1 page[),]`)
 var endPosition = regexp.MustCompile(`TEXLET-POS=(-?\d+),(-?\d+)`)
 
 func measure(log, mode string) (*float64, error) {

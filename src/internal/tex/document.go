@@ -1,5 +1,5 @@
 // Package tex prepares and runs the first typesetting pass for trusted drafts.
-// It is not a sandbox. Imported documents must never trigger it automatically.
+// Imported documents must never trigger it automatically.
 package tex
 
 import (

@@ -108,13 +108,13 @@ func runGS(ctx context.Context, path string, pdf []byte, stdout io.Writer, args 
 	cmd := exec.CommandContext(ctx, path, append(base, args...)...)
 	cmd.Stdout = stdout
 	cmd.Dir = dir
-	cmd.Env = append(cmd.Environ(), "GS_OPTIONS=", "TMPDIR="+dir, "TEMP="+dir, "TMP="+dir)
+	if runtime.GOOS != "darwin" {
+		cmd.Env = append(cmd.Environ(), "GS_OPTIONS=", "TMPDIR="+dir, "TEMP="+dir, "TMP="+dir)
+	}
 	cmd.Stdin = bytes.NewReader(pdf)
-	cmd.WaitDelay = time.Second
-	configureCancellation(cmd)
 	var output trace
 	cmd.Stderr = &output
-	err = cmd.Run()
+	err = runWorker(ctx, cmd)
 	if ctx.Err() != nil {
 		err = ctx.Err()
 	}
