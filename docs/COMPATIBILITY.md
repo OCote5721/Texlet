@@ -2,6 +2,19 @@
 
 **状态** 截至 Build 27，已验证 PDF、PNG、JPEG、TIFF、SVG 和 MathML 的 TeXlet 自读与 LaTeXiT 2.16.6 组件互读。用户反馈在 Mac 上的 PDF 经 PowerPoint 往返可保留信息。具体 Office 版本、保存重开步骤与各插入路径未分别核实。文件可见、元数据可读、在原版中可重新编辑是三项独立结果。
 
+## Windows 与 Office 验收记录
+
+截至 Build 31，Windows x64 只完成交叉编译。下列路径均待实测。既有 macOS 测试与用户反馈单独保留。具体轮次见 [Windows 专项清单](WINDOWS.md)。
+
+| 路径 | 待核对结果 |
+| --- | --- |
+| Windows TeXlet → 文件 → Windows TeXlet | 逐格式记录预览、源码、导言区和样式恢复，导入保持手动编译 |
+| LaTeXiT 2.16.6 ↔ Windows TeXlet | 按方向记录文件互读。分别注明组件测试与原版应用实际打开的结果 |
+| Windows TeXlet → Windows PowerPoint → Windows TeXlet | 分别经插入文件、粘贴和拖放，保存 PPTX、关闭并重开，取回并修改公式 |
+| macOS ↔ Windows PowerPoint | 双向测试同一份 PPTX，记录原始格式、实际媒体、剪贴板载体及源码保留情况 |
+
+每条结果注明 Build、Windows 与 Office 版本、架构、输入格式和操作路径。分别记录画面、源码恢复、重新编辑和放回幻灯片的结果。若 PDF 被转换为 EMF、SVG 或位图，记录实际载体及丢失信息的步骤。
+
 ## 参考版本
 
 以 [LaTeXiT 官方下载页](https://www.chachatelier.fr/latexit/latexit-downloads.php?lang=en) 的 2.16.6 源码为基准。压缩包 SHA-256 为 `056a3790ec3944b3848664bf6bfff7fb29d03ef10fffa3780382dec26ca82797`。本地可将解压后的源码目录放在 `references/LaTeXiT-2.16.6/`。该目录由 Git 忽略，正常构建无需下载。

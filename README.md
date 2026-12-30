@@ -1,6 +1,6 @@
 # TeXlet
 
-TeXlet 是面向科研写作和演示文稿的独立桌面公式编辑器项目。先在 macOS ARM64 上验证从 PowerPoint 取回 LaTeXiT 公式、修改源码并放回幻灯片的完整流程，再完善 Windows x64 版本。
+TeXlet 是面向科研写作和演示文稿的独立桌面公式编辑器项目。当前重点是 [Windows x64 适配](docs/WINDOWS.md)。macOS ARM64 继续用于日常试用和核心功能回归。下文快捷键以 macOS 为主。
 
 **0.1.0 DEV · Build 31 · macOS 编译及外部转换工具启用进程隔离。** 首窗预填 `E=mc^2`。点击「LaTeX」或按 ⌘T，用本机 XeLaTeX 编译并预览裁切后的 PDF。⌘Enter 仍可编译。编辑不会自动编译，关窗即丢弃该窗口的草稿和预览。
 
@@ -64,17 +64,17 @@ TEXLET_TEST_XELATEX=1 TEXLET_TEST_COMPILE=1 go test -count=1 -race -v ./...
 | 平台 | 当前用途 | 构建和验证边界 |
 | --- | --- | --- |
 | macOS 13+ | P0 · ARM64 本机试用与原版对照 | 本机打包 TeXlet.app，临时签名，未经公证 |
-| Windows x64 | P1 · 第二个正式支持平台 | Mac 可交叉编译 EXE，ZIP 打包与运行验收在 Windows 进行 |
+| Windows x64 | P1 · 当前开发重点，首版发布目标 | Build 31 已通过 Go 交叉编译，Windows 运行、Office 往返与打包待验 |
 | Windows ARM64 | P2 · 实验性 | 仅用于 Parallels Desktop 虚拟机 UI 检查，初期不承诺稳定性 |
 | Linux | P3 · 暂缓 | 待具备验证环境后再评估 |
 
 ### 从 Mac 交叉编译 Windows
 
-两个目标默认都生成 TeXlet.exe。在 `src/` 下分架构保存，避免后一次构建覆盖前一次。
+在 `src/` 下默认构建 x64。需要 Parallels Desktop 试用包时，将循环中的 `amd64` 改为 `amd64 arm64`。两个目标默认都生成 TeXlet.exe，按架构分目录保存。
 
 ```sh
 set -e
-for arch in amd64 arm64; do
+for arch in amd64; do
   wails3 build GOOS=windows GOARCH="$arch"
   mkdir -p "../tmp/bin/windows-$arch"
   mv ../tmp/bin/TeXlet.exe "../tmp/bin/windows-$arch/"

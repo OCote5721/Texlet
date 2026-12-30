@@ -4,6 +4,14 @@
 
 Go 模块 `texlet.local/app` 使用 Wails 3.0.0，前端为 Vue 3、TypeScript 和 Vite。macOS 启用 CGO 与 AppKit，Windows 关闭 CGO，使用 WebView2。单实例应用支持多个公式编辑窗口和可复用的设置、历史窗口，托盘关闭。以下路径相对仓库根目录或 src。
 
+### Windows 平台边界
+
+现有窗口通过 Wails 与 WebView2 承载 Vue。WindowsCaption 负责标题栏交互，frame_windows.go 负责置顶窗口避让及设置窗口层级，toolbar_windows.go 处理原生外观。独立菜单计划由 Go 管理窗口、归属、焦点与屏幕坐标，Vue 渲染菜单并将命令送回发起窗口。
+
+文件与公式内容沿用共享服务。Windows 原生传输接入时，在平台层处理剪贴板格式、拖放对象及其生命周期，沿用现有预览快照和元数据开关。保留文件操作回退。当前 import_other.go 已接入单文件拖入，transfer_other.go 仍返回文件操作提示。
+
+外部编译与转换统一经过 internal/tex/worker.go。Windows 暂沿用直接子进程取消。后续分别评估 AppContainer 的访问限制和 Job Object 的进程树管理，在目标机上独立验证两项能力。详见 [Windows 专项清单](WINDOWS.md)。
+
 ### 从启动读到页面
 
 1. `src/main.go` 通过 go:embed 读取 app.json。系统配置根目录由 os.UserConfigDir 返回，子目录采用应用标识符。读取配置后创建单实例应用、WebView、系统菜单及可选托盘。
