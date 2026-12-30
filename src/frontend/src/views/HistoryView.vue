@@ -114,7 +114,7 @@ function remove(row: HistoryItem, group: boolean) {
 function clearAll() {
   deleting.value = {
     title: '清空全部历史记录？',
-    message: '所有公式的全部版本都将从本机删除，包括未显示的记录。此操作无法撤销。',
+    message: '将删除所有历史版本，保留收藏和旧版迁移备份。此操作无法撤销。',
     run: () => DesktopService.ClearHistory(),
   }
 }

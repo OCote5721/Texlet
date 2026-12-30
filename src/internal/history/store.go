@@ -2,11 +2,8 @@
 package history
 
 import (
-	"bytes"
-	"encoding/json"
+	"encoding/base64"
 	"errors"
-	"io"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -39,8 +36,9 @@ func (f Formula) valid() bool {
 // Only locally compiled pages may supply a reusable PDF. Imported originals
 // continue to store their trusted raster preview or just their source.
 type Snapshot struct {
-	PDF      []byte `json:"pdf,omitempty"`
-	Outlined bool   `json:"outlined,omitempty"`
+	Baseline float64 `json:"baseline,omitempty"`
+	PDF      []byte  `json:"pdf,omitempty"`
+	Outlined bool    `json:"outlined,omitempty"`
 }
 
 type Entry struct {
@@ -73,108 +71,28 @@ type Page struct {
 	Skipped int      `json:"skipped"`
 }
 
-// Only the index stays in memory. Thumbnails and full preambles are read on demand.
-type indexRow struct {
-	id, group, body, folder string
-	used                    int64
-}
-
 type Store struct {
-	mu      sync.Mutex
-	dir     string
-	loaded  bool
-	rows    []indexRow
-	skipped int
+	mu              sync.Mutex
+	dir             string
+	loaded, library bool
+	rows            []indexRow
+	skipped         int
 }
 
 func New(profile string) *Store { return &Store{dir: filepath.Join(profile, "history")} }
-
-const maxEntry = 10 << 20
+func NewLibrary(profile string) *Store {
+	return &Store{dir: filepath.Join(profile, "library"), library: true}
+}
 
 var errDamaged = errors.New("无法读取这条历史记录")
 var errMissing = errors.New("该版本不存在或已清除")
 
-func (s *Store) read(id string) (Entry, error) {
-	if !formulaid.Valid(id) {
-		return Entry{}, errMissing
+func (s *Store) key(f Formula) Formula {
+	f.Color = strings.ToLower(f.Color)
+	if s.library {
+		f.FormulaID = ""
 	}
-	f, err := os.Open(filepath.Join(s.dir, id+".json"))
-	if err != nil {
-		return Entry{}, err
-	}
-	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, maxEntry+1))
-	var e Entry
-	if err != nil || len(data) > maxEntry || json.Unmarshal(data, &e) != nil {
-		return Entry{}, errDamaged
-	}
-	if len(e.PDF) > 2<<20 || (len(e.PDF) > 0 && !bytes.HasPrefix(e.PDF, []byte("%PDF-"))) {
-		return Entry{}, errDamaged
-	}
-	if e.ID != id || !e.Formula.valid() || e.Used <= 0 || time.UnixMilli(e.Used).Year() > 9999 {
-		return Entry{}, errDamaged
-	}
-	return e, nil
-}
-
-func index(e Entry) indexRow {
-	return indexRow{e.ID, e.Formula.FormulaID, e.Formula.Body, e.Folder, e.Used}
-}
-
-func (s *Store) load() error {
-	if s.loaded {
-		return nil
-	}
-	files, err := os.ReadDir(s.dir)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	for _, file := range files {
-		id, ok := strings.CutSuffix(file.Name(), ".json")
-		if !ok || !formulaid.Valid(id) || !file.Type().IsRegular() {
-			continue
-		}
-		e, err := s.read(id)
-		if err != nil {
-			s.skipped++
-			continue
-		}
-		s.rows = append(s.rows, index(e))
-	}
-	slices.SortFunc(s.rows, func(a, b indexRow) int {
-		if a.used > b.used {
-			return -1
-		}
-		if a.used < b.used {
-			return 1
-		}
-		return strings.Compare(a.id, b.id)
-	})
-	s.loaded = true
-	return nil
-}
-
-func (s *Store) write(e Entry) error {
-	data, err := json.Marshal(e)
-	if err != nil {
-		return err
-	}
-	if len(data) > maxEntry {
-		return errors.New("公式过大，无法保留历史记录")
-	}
-	if err := os.MkdirAll(s.dir, 0700); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(s.dir, ".version-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	_, err = f.Write(data)
-	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), filepath.Join(s.dir, e.ID+".json"))
+	return f
 }
 
 // Reusing a snapshot moves it to the top without creating a duplicate.
@@ -193,52 +111,47 @@ func (s *Store) Save(f Formula, preview string, snapshot Snapshot, now time.Time
 		return err
 	}
 	f.Color = strings.ToLower(f.Color)
-	if len(snapshot.PDF) > 2<<20 || !bytes.HasPrefix(snapshot.PDF, []byte("%PDF-")) {
-		snapshot = Snapshot{}
-	}
 	e := Entry{ID: formulaid.New(), Used: now.UnixMilli(), Formula: f, Preview: preview, Snapshot: snapshot}
-	if len(s.rows) > 0 {
-		e.Used = max(e.Used, s.rows[0].used+1)
-	}
-	duplicate := -1
-	for i, r := range s.rows {
-		if r.group != f.FormulaID || r.body != f.Body {
-			continue
-		}
-		existing, err := s.read(r.id)
-		if err != nil {
-			return err
-		}
-		if existing.Formula == f {
-			duplicate = i
-			e.ID = r.id
-			e.Folder = existing.Folder
-			if len(e.PDF) == 0 && e.Preview == existing.Preview {
-				e.Snapshot = existing.Snapshot
-			}
-			break
+	rows := make([]indexRow, 1, len(s.rows)+1)
+	key := s.key(f)
+	var old indexRow
+	for _, r := range s.rows {
+		if s.key(r.Formula) == key {
+			old = r
+			e.ID, e.Folder = r.ID, r.Folder
+			e.Formula.FormulaID = r.Formula.FormulaID
+		} else {
+			rows = append(rows, r)
 		}
 	}
-	if err := s.write(e); err != nil {
+	row, err := s.split(e, old)
+	if err != nil {
 		return err
 	}
-	if duplicate >= 0 {
-		s.rows = slices.Delete(s.rows, duplicate, duplicate+1)
-	}
-	s.rows = slices.Insert(s.rows, 0, index(e))
-	return nil
+	rows[0] = row
+	return s.commit(rows)
 }
 
-func (s *Store) Get(id string) (Entry, error) {
+// Metadata restores editable fields without loading either attachment.
+func (s *Store) Metadata(id string) (Entry, error) { return s.get(id, false) }
+func (s *Store) Get(id string) (Entry, error)      { return s.get(id, true) }
+
+func (s *Store) get(id string, attachments bool) (Entry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.load(); err != nil {
 		return Entry{}, err
 	}
 	for _, r := range s.rows {
-		if r.id == id {
-			return s.read(id)
+		if r.ID != id {
+			continue
 		}
+		e := Entry{ID: r.ID, Formula: r.Formula, Used: r.Used, Folder: r.Folder, Snapshot: Snapshot{Baseline: r.Baseline, Outlined: r.Outlined}}
+		if attachments {
+			e.PDF = s.asset(r.PDF, true)
+			e.Preview = base64.StdEncoding.EncodeToString(s.asset(r.PNG, false))
+		}
+		return e, nil
 	}
 	return Entry{}, errMissing
 }
@@ -264,50 +177,47 @@ func (s *Store) list(query, group string, offset int, library bool) (Page, error
 	counts := map[string]int{}
 	folders := map[string]bool{}
 	for _, r := range s.rows {
-		counts[r.group]++
-		if library && r.folder != "" && !folders[r.folder] {
-			folders[r.folder] = true
-			page.Folders = append(page.Folders, r.folder)
+		counts[r.Formula.FormulaID]++
+		if library && r.Folder != "" && !folders[r.Folder] {
+			folders[r.Folder] = true
+			page.Folders = append(page.Folders, r.Folder)
 		}
 	}
 	slices.Sort(page.Folders)
 	seen := map[string]bool{}
 	for _, r := range s.rows {
 		if library {
-			if group != "" && group != r.folder {
+			if group != "" && group != r.Folder {
 				continue
 			}
-			if query != "" && !strings.Contains(strings.ToLower(r.body+" "+r.folder), query) {
+			if query != "" && !strings.Contains(strings.ToLower(r.Formula.Body+" "+r.Folder), query) {
 				continue
 			}
 		} else if group != "" {
-			if r.group != group {
+			if r.Formula.FormulaID != group {
 				continue
 			}
 		} else {
-			if seen[r.group] || (query != "" && !strings.Contains(strings.ToLower(r.body), query)) {
+			if seen[r.Formula.FormulaID] || (query != "" && !strings.Contains(strings.ToLower(r.Formula.Body), query)) {
 				continue
 			}
-			seen[r.group] = true
+			seen[r.Formula.FormulaID] = true
 		}
 		page.Total++
 		if page.Total <= offset || len(page.Items) >= PageSize {
 			continue
 		}
-		e, err := s.read(r.id)
-		if err != nil {
-			return Page{}, err
-		}
-		f := e.Formula
+		preview := base64.StdEncoding.EncodeToString(s.asset(r.PNG, false))
+		f := r.Formula
 		body := []rune(f.Body)
 		if len(body) > 240 {
 			body = append(body[:240], '…')
 		}
-		count := counts[r.group]
+		count := counts[r.Formula.FormulaID]
 		if library {
 			count = 1
 		}
-		page.Items = append(page.Items, Item{Folder: e.Folder, Vector: len(e.PDF) > 0, ID: e.ID, FormulaID: r.group, Used: e.Used, Body: string(body), Mode: f.Mode, Size: f.Size, Color: f.Color, Preview: e.Preview, Count: count})
+		page.Items = append(page.Items, Item{Folder: r.Folder, Vector: r.PDF != "", ID: r.ID, FormulaID: r.Formula.FormulaID, Used: r.Used, Body: string(body), Mode: f.Mode, Size: f.Size, Color: f.Color, Preview: preview, Count: count})
 	}
 	return page, nil
 }
@@ -316,21 +226,11 @@ func (s *Store) remove(match func(indexRow) bool) error {
 	if err := s.load(); err != nil {
 		return err
 	}
-	var first error
-	s.rows = slices.DeleteFunc(s.rows, func(r indexRow) bool {
-		if !match(r) {
-			return false
-		}
-		err := os.Remove(filepath.Join(s.dir, r.id+".json"))
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			if first == nil {
-				first = err
-			}
-			return false
-		}
-		return true
-	})
-	return first
+	rows := slices.DeleteFunc(slices.Clone(s.rows), match)
+	if len(rows) == len(s.rows) {
+		return nil
+	}
+	return s.commit(rows)
 }
 
 func (s *Store) Prune(days int, now time.Time) error {
@@ -340,7 +240,7 @@ func (s *Store) Prune(days int, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cutoff := now.AddDate(0, 0, -days).UnixMilli()
-	return s.remove(func(r indexRow) bool { return r.used < cutoff })
+	return s.remove(func(r indexRow) bool { return r.Used < cutoff })
 }
 
 func (s *Store) Delete(id string, group bool) error {
@@ -351,38 +251,28 @@ func (s *Store) Delete(id string, group bool) error {
 	}
 	return s.remove(func(r indexRow) bool {
 		if group {
-			return r.group == id
+			return r.Formula.FormulaID == id
 		}
-		return r.id == id
+		return r.ID == id
 	})
 }
 
 func (s *Store) Clear() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	// Include corrupt entries when explicitly clearing history, never unrelated files.
-	files, err := os.ReadDir(s.dir)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := s.load(); err != nil {
 		return err
 	}
-	s.loaded = false
-	s.rows = nil
+	skipped := s.skipped
 	s.skipped = 0
-	for _, file := range files {
-		id, ok := strings.CutSuffix(file.Name(), ".json")
-		if !ok || !formulaid.Valid(id) || !file.Type().IsRegular() {
-			continue
+	if err := s.commit([]indexRow{}); err != nil {
+		if len(s.rows) > 0 {
+			s.skipped = skipped
 		}
-		if err := os.Remove(filepath.Join(s.dir, file.Name())); err != nil {
-			return err
-		}
+		return err
 	}
 	return nil
 }
-
-// Library entries live outside the history retention and cleanup directory.
-// Folder names are labels, never filesystem paths.
-func NewLibrary(profile string) *Store { return &Store{dir: filepath.Join(profile, "library")} }
 
 func (s *Store) Move(id, folder string) error {
 	folder = strings.TrimSpace(folder)
@@ -395,19 +285,12 @@ func (s *Store) Move(id, folder string) error {
 		return err
 	}
 	for i, r := range s.rows {
-		if r.id != id {
+		if r.ID != id {
 			continue
 		}
-		e, err := s.read(id)
-		if err != nil {
-			return err
-		}
-		e.Folder = folder
-		if err = s.write(e); err != nil {
-			return err
-		}
-		s.rows[i].folder = folder
-		return nil
+		rows := slices.Clone(s.rows)
+		rows[i].Folder = folder
+		return s.commit(rows)
 	}
 	return errMissing
 }

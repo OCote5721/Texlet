@@ -69,6 +69,9 @@ func storedFormula(a compiledPage) (history.Formula, history.Snapshot) {
 		}
 		c.mu.Unlock()
 	}
+	if a.BaselineBP != nil {
+		snap.Baseline = *a.BaselineBP
+	}
 	return f, snap
 }
 
@@ -112,7 +115,7 @@ func (s *DesktopService) ClearHistory() error {
 // A restore never overwrites an unsaved editor or runs TeX. The new window
 // consumes its seed once, after the frontend is ready to initialise its draft.
 func (s *DesktopService) RestoreVersion(id string) error {
-	e, err := s.history.Get(id)
+	e, err := s.history.Metadata(id)
 	if err != nil {
 		return err
 	}

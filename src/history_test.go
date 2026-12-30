@@ -223,8 +223,8 @@ func TestLibraryCompiledLocal(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, err := latexit.Read(ctx, b)
-		if embed && (err != nil || got.Body != req.Body || got.Preamble != req.Preamble) {
-			t.Fatal("source lost", err)
+		if embed && (err != nil || got.Body != req.Body || got.Preamble != req.Preamble || e.Baseline <= 0 || got.Baseline != e.Baseline) {
+			t.Fatal("source or baseline lost", e.Baseline, got.Baseline, err)
 		}
 		if !embed && err != latexit.ErrMissing {
 			t.Fatal("unexpected source", err)

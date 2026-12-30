@@ -56,7 +56,7 @@ func (s *DesktopService) RemoveFavorite(id string) error {
 	return s.libraryChanged(s.library.Delete(id, false))
 }
 func (s *DesktopService) RestoreFavorite(id string) error {
-	e, err := s.library.Get(id)
+	e, err := s.library.Metadata(id)
 	if err != nil {
 		return err
 	}
@@ -66,7 +66,7 @@ func (s *DesktopService) RestoreFavorite(id string) error {
 // Never recompile a stored source or start an external converter on drag.
 func storedTransfer(ctx context.Context, e history.Entry, embed bool) (exportFormat, []byte, error) {
 	f := e.Formula
-	meta := latexit.Formula{FormulaID: f.FormulaID, Body: f.Body, Preamble: f.Preamble, Mode: f.Mode, Size: f.Size, Color: f.Color}
+	meta := latexit.Formula{FormulaID: f.FormulaID, Body: f.Body, Preamble: f.Preamble, Mode: f.Mode, Size: f.Size, Color: f.Color, Baseline: e.Baseline}
 	if len(e.PDF) > 0 {
 		data := e.PDF
 		var err error

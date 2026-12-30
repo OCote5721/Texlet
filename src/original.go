@@ -178,6 +178,7 @@ func (s *DesktopService) makeImport(ctx context.Context, win *application.Webvie
 		return result, ctx.Err()
 	}
 	record.Source = tex.Source{Body: f.Body, Preamble: f.Preamble, Mode: f.Mode, Color: f.Color}
+	record.BaselineBP = &f.Baseline
 	record.SizePT, record.Auto = f.Size, f.Mode == "Auto"
 	o := &originalPreview{format: formats[preview.OriginalFormat], data: data, record: record}
 	id, err := s.registerOriginal(win, o)
