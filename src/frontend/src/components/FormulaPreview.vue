@@ -142,8 +142,8 @@ const format = computed(() => formats.find(f => f.value === (original.value || p
 async function favorite() {
   if (!props.result) return
   try {
-    await DesktopService.FavoritePreview(props.result.resultID)
-    inform('已收藏当前预览')
+    const added = await DesktopService.FavoritePreview(props.result.resultID)
+    inform(added ? '已加入收藏库' : '已在收藏库中')
   } catch (err) { inform(String(err), true) }
 }
 const actions = computed(() => previewMenu(props.mac, !!props.result, props.settings.exportFormat,
@@ -184,7 +184,7 @@ function move(e: PointerEvent) {
 }
 
 onUnmounted(() => { window.clearTimeout(hideNotice) })
-defineExpose({ manualZoom: manual, adjust, restore, transfer, openFormula, inform })
+defineExpose({ favorite, manualZoom: manual, adjust, restore, transfer, openFormula, inform })
 </script>
 
 <template>

@@ -39,7 +39,7 @@ extern void texletReleaseTitleActions(uintptr_t handle);
     [(NSButtonCell *)self.completion.cell setShowsStateBy:NSContentsCellMask];
     [slot addSubview:self.completion];
 
-    NSButton *history = [self buttonWithSymbol:@"clock.arrow.circlepath" label:@"历史记录" x:30 action:@selector(openHistory:)];
+    NSButton *history = [self buttonWithSymbol:@"clock.arrow.circlepath" label:@"历史记录与收藏库" x:30 action:@selector(openHistory:)];
     self.history = history;
     [slot addSubview:history];
 
@@ -136,7 +136,7 @@ void teXletHistoryKey(void *ptr, int modifier, char key) {
     NSWindow *window = (NSWindow *)ptr;
     for (NSTitlebarAccessoryViewController *item in window.titlebarAccessoryViewControllers) {
         if ([item isKindOfClass:TeXletTitlebar.class]) {
-            ((TeXletTitlebar *)item).history.toolTip = !key ? @"历史记录" : [NSString stringWithFormat:@"历史记录  ⌘%@%c", modifier==3 ? @"⌥⇧" : modifier==2 ? @"⌥" : modifier==1 ? @"⇧" : @"", key];
+            ((TeXletTitlebar *)item).history.toolTip = !key ? @"历史记录与收藏库" : [NSString stringWithFormat:@"历史记录与收藏库  ⌘%@%c", modifier==3 ? @"⌥⇧" : modifier==2 ? @"⌥" : modifier==1 ? @"⇧" : @"", key];
         }
     }
 }

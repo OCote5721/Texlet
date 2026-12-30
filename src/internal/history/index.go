@@ -24,6 +24,8 @@ const (
 // Asset identifiers are generated locally. The index never holds image bytes
 // or filesystem paths. Array order is the recency order, independent of clocks.
 type indexRow struct {
+	Name string `json:"name,omitempty"`
+
 	ID       string  `json:"id"`
 	Formula  Formula `json:"formula"`
 	Folder   string  `json:"folder,omitempty"`
@@ -96,7 +98,7 @@ func (s *Store) asset(id string, pdf bool) []byte {
 }
 
 func (s *Store) split(e Entry, old indexRow) (indexRow, error) {
-	r := indexRow{ID: e.ID, Formula: e.Formula, Folder: e.Folder, Used: e.Used, Baseline: e.Baseline}
+	r := indexRow{Name: old.Name, ID: e.ID, Formula: e.Formula, Folder: e.Folder, Used: e.Used, Baseline: e.Baseline}
 	if !formulaid.Valid(r.ID) || !r.Formula.valid() || r.Used <= 0 || time.UnixMilli(r.Used).Year() > 9999 {
 		return r, errDamaged
 	}

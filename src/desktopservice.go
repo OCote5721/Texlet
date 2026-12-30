@@ -25,6 +25,7 @@ func (s *DesktopService) SyncAppearance() {
 
 // ActionMenuItem contains presentation data only. Vue retains the actual actions.
 type ActionMenuItem struct {
+	Shortcut string       `json:"shortcut,omitempty"`
 	Title    string       `json:"title"`
 	Icon     string       `json:"icon"`
 	Disabled bool         `json:"disabled"`

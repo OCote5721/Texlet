@@ -26,7 +26,7 @@ func (s *DesktopService) openActionMenu(parent *application.WebviewWindow, sessi
 	defer C.free(unsafe.Pointer(payload))
 	return application.InvokeSyncWithResult(func() int {
 		// Right-clicking a background editor need not change the key window.
-		if parent == nil || !s.editors.contains(parent) {
+		if parent == nil || (parent != s.historyWindow && !s.editors.contains(parent)) {
 			return -1
 		}
 		return int(C.showTeXletActionMenu(parent.NativeWindow(), C.int(session), C.double(right), C.double(top), C.double(bottom), payload))

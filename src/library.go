@@ -16,6 +16,17 @@ func (s *DesktopService) LibraryPage(query, folder string, offset int) (history.
 	return s.library.Library(query, folder, offset)
 }
 
+func (s *DesktopService) UnfiledPage(query string, offset int) (history.Page, error) {
+	return s.library.Unfiled(query, offset)
+}
+
+func (s *DesktopService) EditFavorite(id, name, folder string) error {
+	return s.libraryChanged(s.library.Edit(id, name, folder))
+}
+func (s *DesktopService) RenameFolder(folder, name string) error {
+	return s.libraryChanged(s.library.RenameFolder(folder, name))
+}
+
 func (s *DesktopService) libraryChanged(err error) error {
 	if err == nil {
 		s.notifyHistory(nil)
@@ -23,23 +34,30 @@ func (s *DesktopService) libraryChanged(err error) error {
 	return err
 }
 
-func (s *DesktopService) FavoritePreview(ctx context.Context, id int) error {
+func (s *DesktopService) FavoritePreview(ctx context.Context, id int) (bool, error) {
 	var a compiledPage
 	if id < 0 {
 		o, err := s.originalForTransfer(ctx, id, "")
 		if err != nil {
-			return err
+			return false, err
 		}
 		a = o.record
 	} else {
 		p, err := s.jobs.page(caller(ctx), id)
 		if err != nil {
-			return err
+			return false, err
 		}
 		a = p
 	}
 	f, snap := storedFormula(a)
-	return s.libraryChanged(s.library.Save(f, a.thumbnail, snap, time.Now()))
+	return s.addFavorite(f, a.thumbnail, snap)
+}
+func (s *DesktopService) addFavorite(f history.Formula, preview string, snapshot history.Snapshot) (bool, error) {
+	added, err := s.library.AddFavorite(f, preview, snapshot, time.Now())
+	if added {
+		s.notifyHistory(nil)
+	}
+	return added, err
 }
 
 func (s *DesktopService) FavoriteVersion(id string) error {
@@ -47,10 +65,8 @@ func (s *DesktopService) FavoriteVersion(id string) error {
 	if err != nil {
 		return err
 	}
-	return s.libraryChanged(s.library.Save(e.Formula, e.Preview, e.Snapshot, time.Now()))
-}
-func (s *DesktopService) MoveFavorite(id, folder string) error {
-	return s.libraryChanged(s.library.Move(id, folder))
+	_, err = s.addFavorite(e.Formula, e.Preview, e.Snapshot)
+	return err
 }
 func (s *DesktopService) RemoveFavorite(id string) error {
 	return s.libraryChanged(s.library.Delete(id, false))
@@ -90,6 +106,13 @@ func storedTransfer(ctx context.Context, e history.Entry, embed bool) (exportFor
 }
 
 func (s *DesktopService) DragStored(ctx context.Context, id string, library bool) error {
+	return s.transferStored(ctx, id, library, false)
+}
+
+func (s *DesktopService) CopyStored(ctx context.Context, id string, library bool) error {
+	return s.transferStored(ctx, id, library, true)
+}
+func (s *DesktopService) transferStored(ctx context.Context, id string, library, copying bool) error {
 	win := caller(ctx)
 	if win == nil || win != s.historyWindow {
 		return errors.New("请从历史记录或收藏库拖出")
@@ -107,8 +130,14 @@ func (s *DesktopService) DragStored(ctx context.Context, id string, library bool
 	if err != nil {
 		return err
 	}
+	if e.MissingPDF || (len(e.PDF) == 0 && e.MissingPNG) {
+		return errors.New("快照文件丢失，请恢复后手动编译")
+	}
 	if embed != s.Settings().EmbedSource {
 		return errPreviewChanged
+	}
+	if copying {
+		return format.copyToPasteboard(data, "")
 	}
 	return format.drag(win, data, func() {})
 }

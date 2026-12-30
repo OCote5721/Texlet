@@ -163,6 +163,15 @@ func readSettings(dir string) (Settings, error) {
 	if !product.Tray {
 		v.HideOnClose = false
 	}
+	// Earlier versions allowed assigning D to another action.
+	if _, set := v.Shortcuts["favorite"]; !set {
+		for _, key := range v.Shortcuts {
+			if key == "d" {
+				v.Shortcuts["favorite"] = ""
+				break
+			}
+		}
+	}
 	if err := v.checkShortcuts(); err != nil {
 		v.Shortcuts = defaults().Shortcuts
 		return v, fmt.Errorf("%w，已恢复默认快捷键", err)

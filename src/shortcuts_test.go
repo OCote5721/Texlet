@@ -137,3 +137,21 @@ func TestFormatShortcuts(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestFavoriteShortcutMigration(t *testing.T) {
+	if defaults().accelerator("favorite") != "CmdOrCtrl+d" {
+		t.Fatal("missing favorite shortcut")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte("{\"shortcuts\":{\"compile\":\"d\",\"history\":\"b\"}}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	v, err := readSettings(dir)
+	if err != nil || v.shortcut("favorite") != "" || v.shortcut("compile") != "d" || v.shortcut("history") != "b" {
+		t.Fatal(v.Shortcuts, err)
+	}
+	v.Shortcuts["favorite"] = "d"
+	if v.checkShortcuts() == nil {
+		t.Fatal("accepted a conflict")
+	}
+}

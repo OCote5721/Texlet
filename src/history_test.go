@@ -152,7 +152,7 @@ func TestLibraryTransfers(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.prefs.HistoryMode = "off"
-	if err = s.FavoritePreview(ctx, evt.Preview.ResultID); err != nil {
+	if _, err = s.FavoritePreview(ctx, evt.Preview.ResultID); err != nil {
 		t.Fatal(err)
 	}
 	p, err := s.LibraryPage("", "", 0)
@@ -202,7 +202,7 @@ func TestLibraryCompiledLocal(t *testing.T) {
 	if err = s.FavoriteVersion(h.Items[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	if err = s.FavoritePreview(ctx, r.ResultID); err != nil {
+	if _, err = s.FavoritePreview(ctx, r.ResultID); err != nil {
 		t.Fatal(err)
 	}
 	if err = s.ClearHistory(); err != nil {

@@ -42,6 +42,7 @@ type Snapshot struct {
 }
 
 type Entry struct {
+	MissingPDF, MissingPNG bool `json:"-"`
 	Snapshot
 	Folder  string  `json:"folder,omitempty"`
 	ID      string  `json:"id"`
@@ -51,6 +52,13 @@ type Entry struct {
 }
 
 type Item struct {
+	formula      Formula
+	Name         string `json:"name,omitempty"`
+	FavoriteID   string `json:"favoriteID,omitempty"`
+	Outlined     bool   `json:"outlined,omitempty"`
+	Matched      bool   `json:"matched,omitempty"`
+	PreambleHint string `json:"preambleHint,omitempty"`
+
 	Folder    string  `json:"folder,omitempty"`
 	Vector    bool    `json:"vector,omitempty"`
 	ID        string  `json:"id"`
@@ -104,6 +112,27 @@ func (s *Store) Record(f Formula, preview string, now time.Time) error {
 func (s *Store) Save(f Formula, preview string, snapshot Snapshot, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.saveLocked(f, preview, snapshot, now)
+}
+
+// AddFavorite does not alter an existing favorite, even across editor IDs.
+func (s *Store) AddFavorite(f Formula, preview string, snapshot Snapshot, now time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.load(); err != nil {
+		return false, err
+	}
+	key := s.key(f)
+	for _, r := range s.rows {
+		if s.key(r.Formula) == key {
+			return false, nil
+		}
+	}
+	err := s.saveLocked(f, preview, snapshot, now)
+	return err == nil, err
+}
+
+func (s *Store) saveLocked(f Formula, preview string, snapshot Snapshot, now time.Time) error {
 	if !f.valid() {
 		return errDamaged
 	}
@@ -150,6 +179,8 @@ func (s *Store) get(id string, attachments bool) (Entry, error) {
 		if attachments {
 			e.PDF = s.asset(r.PDF, true)
 			e.Preview = base64.StdEncoding.EncodeToString(s.asset(r.PNG, false))
+			e.MissingPDF = r.PDF != "" && len(e.PDF) == 0
+			e.MissingPNG = r.PNG != "" && e.Preview == ""
 		}
 		return e, nil
 	}
@@ -166,6 +197,10 @@ func (s *Store) List(query, group string, offset int) (Page, error) {
 func (s *Store) Library(query, folder string, offset int) (Page, error) {
 	return s.list(query, folder, offset, true)
 }
+func (s *Store) Unfiled(query string, offset int) (Page, error) {
+	return s.list(query, "\x00", offset, true)
+}
+
 func (s *Store) list(query, group string, offset int, library bool) (Page, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -176,21 +211,36 @@ func (s *Store) list(query, group string, offset int, library bool) (Page, error
 	query = strings.ToLower(strings.TrimSpace(query))
 	counts := map[string]int{}
 	folders := map[string]bool{}
+	var common string
 	for _, r := range s.rows {
 		counts[r.Formula.FormulaID]++
+		if !library && group != "" && r.Formula.FormulaID == group {
+			// Skip shared lines so expanded versions show the first changed line.
+			source := r.Formula.Preamble
+			if counts[group] == 1 {
+				common = source
+			} else {
+				i := 0
+				for i < len(common) && i < len(source) && common[i] == source[i] {
+					i++
+				}
+				common = common[:i]
+			}
+		}
 		if library && r.Folder != "" && !folders[r.Folder] {
 			folders[r.Folder] = true
 			page.Folders = append(page.Folders, r.Folder)
 		}
 	}
+	common = common[:strings.LastIndexByte(common, '\n')+1]
 	slices.Sort(page.Folders)
 	seen := map[string]bool{}
 	for _, r := range s.rows {
+		match := query == "" || strings.Contains(strings.ToLower(r.Formula.Body), query) ||
+			strings.Contains(strings.ToLower(r.Formula.Preamble), query) ||
+			(library && (strings.Contains(strings.ToLower(r.Name), query) || strings.Contains(strings.ToLower(r.Folder), query)))
 		if library {
-			if group != "" && group != r.Folder {
-				continue
-			}
-			if query != "" && !strings.Contains(strings.ToLower(r.Formula.Body+" "+r.Folder), query) {
+			if !match || (group == "\x00" && r.Folder != "") || (group != "" && group != "\x00" && group != r.Folder) {
 				continue
 			}
 		} else if group != "" {
@@ -198,7 +248,7 @@ func (s *Store) list(query, group string, offset int, library bool) (Page, error
 				continue
 			}
 		} else {
-			if seen[r.Formula.FormulaID] || (query != "" && !strings.Contains(strings.ToLower(r.Formula.Body), query)) {
+			if seen[r.Formula.FormulaID] || !match {
 				continue
 			}
 			seen[r.Formula.FormulaID] = true
@@ -217,7 +267,16 @@ func (s *Store) list(query, group string, offset int, library bool) (Page, error
 		if library {
 			count = 1
 		}
-		page.Items = append(page.Items, Item{Folder: r.Folder, Vector: r.PDF != "", ID: r.ID, FormulaID: r.Formula.FormulaID, Used: r.Used, Body: string(body), Mode: f.Mode, Size: f.Size, Color: f.Color, Preview: preview, Count: count})
+		item := Item{formula: f, Name: r.Name, Folder: r.Folder, Vector: r.PDF != "", Outlined: r.Outlined, Matched: query != "" && match,
+			ID: r.ID, FormulaID: f.FormulaID, Used: r.Used, Body: string(body), Mode: f.Mode, Size: f.Size, Color: f.Color, Preview: preview, Count: count}
+		if !library && group != "" {
+			source := f.Preamble
+			if query == "" && source != common {
+				source = strings.TrimPrefix(source, common)
+			}
+			item.PreambleHint = preambleHint(source, query)
+		}
+		page.Items = append(page.Items, item)
 	}
 	return page, nil
 }
@@ -274,7 +333,8 @@ func (s *Store) Clear() error {
 	return nil
 }
 
-func (s *Store) Move(id, folder string) error {
+func (s *Store) Move(id, folder string) error { return s.updateFavorite(id, nil, folder) }
+func (s *Store) updateFavorite(id string, name *string, folder string) error {
 	folder = strings.TrimSpace(folder)
 	if len([]rune(folder)) > 48 || strings.ContainsAny(folder, "\r\n\x00") {
 		return errors.New("文件夹名称最多 48 个字符")
@@ -290,7 +350,83 @@ func (s *Store) Move(id, folder string) error {
 		}
 		rows := slices.Clone(s.rows)
 		rows[i].Folder = folder
+		if name != nil {
+			rows[i].Name = *name
+		}
 		return s.commit(rows)
 	}
 	return errMissing
+}
+
+// Resolve the active page in one pass, without returning full sources to Vue.
+func (s *Store) MarkFavorites(page *Page) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.load(); err != nil {
+		return err
+	}
+	ids := make(map[Formula]string, len(s.rows))
+	for _, r := range s.rows {
+		ids[s.key(r.Formula)] = r.ID
+	}
+	for i := range page.Items {
+		item := &page.Items[i]
+		item.FavoriteID = ids[s.key(item.formula)]
+	}
+	return nil
+}
+
+func preambleHint(source, query string) string {
+	var hint string
+	for line := range strings.Lines(source) {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		hint = line
+		if query == "" || strings.Contains(strings.ToLower(line), query) {
+			break
+		}
+	}
+	runes := []rune(hint)
+	if len(runes) > 120 {
+		return string(runes[:120]) + "…"
+	}
+	return hint
+}
+
+func (s *Store) Edit(id, name, folder string) error {
+	name, folder = strings.TrimSpace(name), strings.TrimSpace(folder)
+	if len([]rune(name)) > 80 || strings.ContainsAny(name, "\r\n\x00") {
+		return errors.New("名称最多 80 个字符")
+	}
+	return s.updateFavorite(id, &name, folder)
+}
+
+// Empty destination dissolves a folder without removing its members.
+func (s *Store) RenameFolder(folder, destination string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	destination = strings.TrimSpace(destination)
+	if folder == "" || len([]rune(destination)) > 48 || strings.ContainsAny(destination, "\r\n\x00") {
+		return errors.New("文件夹名称无效")
+	}
+	if err := s.load(); err != nil {
+		return err
+	}
+	rows := slices.Clone(s.rows)
+	found := false
+	for i, r := range rows {
+		if destination != "" && r.Folder == destination && folder != destination {
+			return errors.New("文件夹名称已存在")
+		}
+		if r.Folder == folder {
+			rows[i].Folder = destination
+			found = true
+		}
+	}
+	if !found {
+		return errMissing
+	}
+	return s.commit(rows)
 }

@@ -93,7 +93,11 @@ func (s *DesktopService) HistoryPage(query, group string, offset int) (history.P
 	if err := s.history.Prune(s.Settings().HistoryDays, time.Now()); err != nil {
 		return history.Page{}, err
 	}
-	return s.history.List(query, group, offset)
+	page, err := s.history.List(query, group, offset)
+	if err == nil && s.library != nil {
+		err = s.library.MarkFavorites(&page)
+	}
+	return page, err
 }
 
 func (s *DesktopService) DeleteHistory(id string, group bool) error {

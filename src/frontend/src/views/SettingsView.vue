@@ -276,7 +276,7 @@ onUnmounted(() => {
               <SettingNumber label="保留天数" :model-value="settings.historyDays" :min="0" :max="3650" automatic="不限"
                 :reset-key="daysKey" :active="section===key" :disabled="saving" @update:model-value="changeDays"/>
             </div>
-            <button class="open-history" @click="DesktopService.OpenHistory()">打开历史记录…</button>
+            <button class="open-history" @click="DesktopService.OpenHistory()">打开历史记录与收藏库…</button>
           </template>
           <ShortcutSettings v-else-if="key==='快捷键'" :active="section===key" :windows="windows"
             :changes="settings.shortcuts" :saving="saving" @save="$emit('save',{...settings,shortcuts:$event})"/>

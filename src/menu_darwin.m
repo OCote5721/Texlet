@@ -79,6 +79,13 @@ int showTeXletActionMenu(void *ptr, int session, double right, double top, doubl
                 item.action = nil;
                 item.submenu = submenu;
             } else {
+                NSString *shortcut = row[@"shortcut"];
+                if (shortcut.length) {
+                    item.keyEquivalent = [shortcut componentsSeparatedByString:@"+"].lastObject;
+                    item.keyEquivalentModifierMask = NSEventModifierFlagCommand |
+                        ([shortcut containsString:@"shift+"] ? NSEventModifierFlagShift : 0) |
+                        ([shortcut containsString:@"alt+"] ? NSEventModifierFlagOption : 0);
+                }
                 item.tag = leaf++;
                 item.target = selection;
             }

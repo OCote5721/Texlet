@@ -57,6 +57,7 @@ function command(action: string) {
   if (format && (kind === 'copy' || kind === 'save')) return void preview.value?.transfer(kind, format)
   switch (action) {
     case 'duplicate': void duplicate(); break
+    case 'favorite': void preview.value?.favorite(); break
     case 'history': void DesktopService.OpenHistory(); break
     case 'open': case 'paste-pdf': void preview.value?.openFormula(action === 'paste-pdf'); break
     case 'save': case 'copy': void preview.value?.transfer(action); break

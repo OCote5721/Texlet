@@ -58,7 +58,7 @@ test('recorded keys use the same spelling and conflicts as the native and WebVie
       assert.deepEqual(result, {key:expected,error:''})
       assert.equal(press(key,{...changes,compile:result.key},mac,{shiftKey:shift}), 'compile')
     }
-    for (const [key, shift, label] of [['S',false,'导出预览'],['w',false,'关闭窗口'],['b',false,'历史记录'],
+    for (const [key, shift, label] of [['S',false,'导出预览'],['w',false,'关闭窗口'],['b',false,'历史记录与收藏库'],
       ['Enter',false,'编译公式（备用）'],['+',true,'放大预览'],['=',false,'放大预览'],['/',false,'切换行注释']]) {
       assert.equal(recordedShortcut('compile',key,shift,mac,changes).error, '已用于「' + label + '」')
     }
@@ -161,5 +161,16 @@ test('favorite targets the preview and leaves the nested transfer indices intact
     assert.equal(index, mac ? 2 : 1)
     run[items.slice(0,index).reduce((n,i) => n + i.choices.length,0)]()
     assert.equal(saved, 1)
+  }
+})
+
+test('favorite follows both platform shortcuts and current menu binding', () => {
+  for (const mac of [true, false]) {
+    assert.equal(press('d', {}, mac), 'favorite')
+    assert.equal(press('d', {}, mac, {shiftKey:true}), 'duplicate')
+    assert.equal(press('d', {favorite:''}, mac), undefined)
+    assert.equal(press('b', {favorite:'b'}, mac), 'favorite')
+    const menu = previewMenu(mac,true,'png',{favorite:'b'},()=>{},()=>{},()=>{},()=>{},undefined,()=>{})
+    assert.equal(menu.items.find(i => i.icon==='star').shortcut, 'b')
   }
 })
